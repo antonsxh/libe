@@ -184,6 +184,7 @@
 					placeholder={t.tasks.addTask}
 					{quests}
 					otherOption
+					repeat
 					row
 					day={col.day}
 					{form}

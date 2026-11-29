@@ -3,6 +3,7 @@ import { todayLog } from '#lib/server/stats.ts';
 import { loadStreakBase } from '#lib/server/streak.ts';
 import { getTimerSnapshot } from '#lib/server/timer.ts';
 import { taskCounts } from '#lib/server/tasks.ts';
+import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { nextDayStart, todayISO } from '#lib/dates.ts';
 import { DEFAULT_POMODORO, type TimerSnapshot } from '#lib/timer.ts';
 import type { LayoutServerLoad } from './$types';
@@ -17,7 +18,8 @@ import type { LayoutServerLoad } from './$types';
  * `todayLog`: minutes logged today (Home's stat, the avatar's goal ring) — one indexed query.
  * `badge` / `overdue`: today's open + overdue tasks — the app icon badge (`syncAppBadge`,
  * `#lib/push-client.ts`) — and the overdue ones alone (the nav's Home dot, the palette's
- * "Move overdue tasks to today"); one query on `tasks_day_idx` (`taskCounts`).
+ * "Move overdue tasks to today"); one query on `tasks_day_idx` (`taskCounts`), after today's
+ * occurrences of repeating tasks exist (`ensureOccurrences`).
  * `today` / `dayEndsAt`: the server's day and when it ends (epoch ms, server clock) — the
  * layout refreshes all data once it has passed (an app left open over midnight).
  * `streak`: the streak through yesterday (`#lib/streak.ts`; pages add today live with
@@ -34,7 +36,8 @@ export const load = (async ({ locals, cookies, url }) => {
 				getTimerSnapshot(),
 				todayLog(),
 				loadStreakBase(locals.dailyGoalMin, locals.streakRestDays),
-				taskCounts(day)
+				// Today's occurrences of repeating tasks first: they count for the badge.
+				ensureOccurrences(day, day, day).then(() => taskCounts(day))
 			])
 		: [
 				{ now: Date.now(), timer: null, settings: DEFAULT_POMODORO } satisfies TimerSnapshot,

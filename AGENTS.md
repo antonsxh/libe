@@ -291,6 +291,13 @@ timer.serverNow)` so today moves live with the timer.
   (Home's `OverdueGroup` with `grouped`, Plan's rail group); nav dot from root layout `overdueCount`; colour
   only via `--overdue` (dots/markers). The root layout refreshes all data once the server's
   day ends (`dayEndsAt`, `nextDayStart`).
+- **Repeating tasks** (#45): a series in `task_series` (rule, start/end day, skipped days),
+  each occurrence an ordinary task (`series_id` + `occurrence_day`). Rules in
+  `#lib/recurrence.ts` (RRULE subset, presets), data access in `server/recurrence.ts`. A load
+  that lists the tasks of a day must `await ensureOccurrences(from, to)` first (never before
+  today, idempotent). Deleting an occurrence goes through `deleteTask` (records the skip);
+  "Stop repeating" is the shared `stopRepeat` action. A missed occurrence stops being overdue
+  once a later one is due (`superseded` / `notSuperseded`).
 - **Durations as text** (planned or logged: task cards, backlogs, Next up, Calendar totals,
   Review day bars, session lists, goal texts) only via `formatDurationMin` / `formatDurationMs`
   (`#lib/duration.ts`: `25 min`, `1 h 30 min`; i18n `goal.duration` uses it). Clock style
@@ -438,7 +445,8 @@ timer.serverNow)` so today moves live with the timer.
 
 Playwright (`@playwright/test`, pinned) in `e2e/`: config `e2e/playwright.config.ts`, specs per
 feature in `e2e/specs/` (quests, home, plan, focus, calendar, review, auth, pwa, pages, mobile,
-i18n, palette, profile, streak, mobile-polish, day-view, push, overdue, onboarding, settings),
+i18n, palette, profile, streak, mobile-polish, day-view, push, overdue, onboarding, settings,
+recurring),
 helpers in `e2e/support/` (`settings.ts`: `openSettings` — the sheet on phones, the pane
 on wider screens — `choose`, `closeSheet`), the Tauri spec in `e2e/tauri/`. Artefacts (traces/screenshots only on
 failure, HTML report, auth state) go to the ignored `e2e/.output/`.

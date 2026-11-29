@@ -13,6 +13,8 @@
 		Inbox,
 		Pause,
 		Play,
+		Repeat,
+		RepeatOff,
 		Trash2
 	} from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
@@ -22,6 +24,7 @@
 	import { useTimer } from '#lib/timer-store.svelte.ts';
 	import { timerLabelText } from '#lib/timer.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { rulePreset } from '#lib/recurrence.ts';
 
 	/**
 	 * One task of a Plan day (AB3): a row of the day's inset grouped list — like Home's Today
@@ -63,6 +66,10 @@
 	const t = useI18n();
 	const timer = useTimer();
 	const done = $derived(task.doneAt !== null);
+	/** "Every day" etc. for an occurrence of a repeating task. */
+	const repeatLabel = $derived(
+		task.repeat ? t.tasks.repeat[rulePreset(task.repeat.rule, task.repeat.startDay)] : null
+	);
 	/** Live timer view when this task owns the active timer. */
 	const live = $derived(timer.view?.taskId === task.id ? timer.view : null);
 
@@ -120,6 +127,12 @@
 
 	<span class="head">
 		<span class="title"><span class="strike">{task.title}</span></span>
+		{#if repeatLabel}
+			<span class="rep" title={t.tasks.repeat.marker(repeatLabel)}>
+				<Repeat size={11} aria-hidden="true" />
+				<span class="sr-only">{t.tasks.repeat.marker(repeatLabel)}</span>
+			</span>
+		{/if}
 		{#if overdue}
 			<span class="overdue" title={t.overdue.marker}>
 				<span class="sr-only">{t.overdue.marker}</span>
@@ -265,6 +278,15 @@
 							{t.tasks.moveToBacklog}
 						</button>
 					</form>
+					{#if task.repeat}
+						<form method="POST" action={formAction('stopRepeat')} use:enhance={() => close()}>
+							<input type="hidden" name="taskId" value={task.id} />
+							<button type="submit" class="item" role="menuitem">
+								<RepeatOff size={14} />
+								{t.tasks.repeat.stop}
+							</button>
+						</form>
+					{/if}
 					<form method="POST" action={formAction('deleteTask')} use:enhance={() => close()}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<button type="submit" class="item danger" role="menuitem">
@@ -384,6 +406,12 @@
 	}
 	.done .title {
 		color: var(--text-faint);
+	}
+	.rep {
+		display: inline-flex;
+		margin-left: var(--space-1);
+		color: var(--text-faint);
+		vertical-align: -1px;
 	}
 	.overdue {
 		display: inline-block;

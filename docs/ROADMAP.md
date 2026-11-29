@@ -13,8 +13,11 @@ Defined in `src/lib/server/db/schema.ts` (initial migration `drizzle/0000_init.s
 ```
 quests(id, name, description, icon emoji, color key, weekly_budget_h, closed_at, sort_order, created_at)
 tasks(id, quest_id NULL, kind quest|other, title, description, duration_min,
-      day NULL  ← NULL = backlog, recurrence_rule (RRULE), done_at, sort_order, created_at)
-      CHECK kind='quest' ⇔ quest_id IS NOT NULL
+      day NULL  ← NULL = backlog, series_id NULL → task_series, occurrence_day NULL,
+      done_at, sort_order, created_at)
+      CHECK kind='quest' ⇔ quest_id IS NOT NULL; UNIQUE (series_id, occurrence_day)
+task_series(id, quest_id NULL, kind, title, duration_min, recurrence_rule (RRULE), start_day,
+            end_day NULL, skipped_days date[], created_at)   -- repeating tasks (0009, #45)
 blocks(id, task_id, day, start_min, end_min, created_at)        -- planned time on the timeline
 sessions(id, task_id, state running|paused|completed, started_at, duration_min,
          paused_ms, paused_at, ended_at, source focus|manual|pomodoro, created_at)   -- logged time
@@ -2248,3 +2251,28 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   reloads and navigation; a second context without the cookie stays dark (per device); Automatic
   follows `emulateMedia` light/dark, also after reload; an unknown cookie value falls back to
   Dark. Each fails with the bug reintroduced.
+
+## Repeating tasks — what exists (#45)
+
+- **Model** (`drizzle/0009_recurring_tasks.sql`): a series (`task_series`) is the template —
+  rule, start day, optional end day, skipped days; every occurrence is an ordinary `tasks` row
+  (`series_id` + `occurrence_day`, unique together), so done state, sessions, blocks, moves,
+  stats and streaks need no special case. The unused `tasks.recurrence_rule` column moved there.
+- **Rules** (`#lib/recurrence.ts`): an RRULE subset — `FREQ=DAILY|WEEKLY|MONTHLY`, `INTERVAL`,
+  `BYDAY` (weekly), `BYMONTHDAY` (monthly; months without that day are skipped). The start day
+  is always the first occurrence. The UI offers presets: Never · Every day · Every weekday ·
+  Every week · Every month (`REPEAT_PRESETS`, anchored on the day the task is added on).
+- **Occurrences are made lazily** (`ensureOccurrences`, `server/recurrence.ts`) when a day is
+  shown: the root layout and Home/Focus/quest detail for today, Plan for the shown week, the
+  push badge for today. Never for a day before today (a missed day is not back-filled), never
+  twice, appended to the end of the day's list. A closed quest's series makes nothing.
+- **Adding**: the day add rows (Home, Plan) have a ↻ picker (`RepeatPicker`, field `repeat`);
+  backlog adds ignore it. Rows of a running series show a small ↻ ("Repeats: Every day").
+- **Deleting** one occurrence remembers its day as skipped (`deleteTask`), so it never comes
+  back. **Stop repeating** (row ⋯) ends the series on that occurrence and removes the later
+  untouched ones (not done, no sessions, no pomodoro run).
+- **Overdue**: a missed occurrence is overdue only until a later occurrence of its series is due
+  (on or before today) — a daily task never piles up (`superseded` in `#lib/overdue.ts`, SQL
+  `notSuperseded` in `server/tasks.ts`).
+- Not yet: editing a series' rule/title, custom weekday sets in the UI, making an existing task
+  repeat.

@@ -100,6 +100,7 @@
 				quests={pickable}
 				otherOption
 				showDuration
+				repeat
 				row
 				{form}
 			/>

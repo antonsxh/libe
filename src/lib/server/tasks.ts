@@ -22,7 +22,7 @@ import {
 	sql
 } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
-import { quests, tasks, type Task } from '#lib/server/db/schema.ts';
+import { quests, taskSeries, tasks, type Task } from '#lib/server/db/schema.ts';
 import { dropIntoList, moveWithinGroup, orderAtBottom, orderAtTop } from '#lib/ordering.ts';
 import { addDays } from '#lib/dates.ts';
 import { appendOrders } from '#lib/overdue.ts';
@@ -39,6 +39,9 @@ export interface TaskInput {
 	durationMin?: number | null;
 	/** ISO day; null/undefined = backlog. */
 	day?: string | null;
+	/** Occurrence of a repeating task (`server/recurrence.ts`): its series and series day. */
+	seriesId?: string | null;
+	occurrenceDay?: string | null;
 }
 
 export type TaskTarget = { kind: 'quest'; questId: string } | { kind: 'other' };
@@ -48,16 +51,41 @@ export async function getTask(id: string): Promise<Task | undefined> {
 	return task;
 }
 
-/** A task joined with its quest's name/colour (both null for tasks of kind `other`). */
+/**
+ * A task joined with its quest's name/colour (both null for tasks of kind `other`) and, for an
+ * occurrence of a series that still repeats, the series' rule and start day (`#lib/recurrence.ts`;
+ * null for one-off tasks and once the series was stopped).
+ */
 export interface TaskWithQuest extends Task {
 	questName: string | null;
 	questColor: string | null;
+	repeat: { rule: string; startDay: string } | null;
 }
 
-const taskWithQuestSelect = { task: tasks, questName: quests.name, questColor: quests.color };
+const taskWithQuestSelect = {
+	task: tasks,
+	questName: quests.name,
+	questColor: quests.color,
+	repeatRule: sql<
+		string | null
+	>`case when ${taskSeries.endDay} is null then ${taskSeries.recurrenceRule} end`,
+	repeatStart: taskSeries.startDay
+};
 
-function flattenTask(row: { task: Task; questName: string | null; questColor: string | null }) {
-	return { ...row.task, questName: row.questName, questColor: row.questColor };
+function flattenTask(row: {
+	task: Task;
+	questName: string | null;
+	questColor: string | null;
+	repeatRule: string | null;
+	repeatStart: string | null;
+}): TaskWithQuest {
+	return {
+		...row.task,
+		questName: row.questName,
+		questColor: row.questColor,
+		repeat:
+			row.repeatRule && row.repeatStart ? { rule: row.repeatRule, startDay: row.repeatStart } : null
+	};
 }
 
 /** One task with its quest's name/colour. */
@@ -66,6 +94,7 @@ export async function getTaskWithQuest(id: string): Promise<TaskWithQuest | unde
 		.select(taskWithQuestSelect)
 		.from(tasks)
 		.leftJoin(quests, eq(quests.id, tasks.questId))
+		.leftJoin(taskSeries, eq(taskSeries.id, tasks.seriesId))
 		.where(eq(tasks.id, id));
 	return row ? flattenTask(row) : undefined;
 }
@@ -76,6 +105,7 @@ export async function listDayTasks(day: string, kind: TaskKind): Promise<TaskWit
 		.select(taskWithQuestSelect)
 		.from(tasks)
 		.leftJoin(quests, eq(quests.id, tasks.questId))
+		.leftJoin(taskSeries, eq(taskSeries.id, tasks.seriesId))
 		.where(and(eq(tasks.day, day), eq(tasks.kind, kind)))
 		.orderBy(asc(tasks.order), asc(tasks.createdAt));
 	return rows.map(flattenTask);
@@ -87,6 +117,7 @@ export async function listOpenBacklog(): Promise<TaskWithQuest[]> {
 		.select(taskWithQuestSelect)
 		.from(tasks)
 		.innerJoin(quests, eq(quests.id, tasks.questId))
+		.leftJoin(taskSeries, eq(taskSeries.id, tasks.seriesId))
 		.where(and(isNull(tasks.day), isNull(quests.closedAt)))
 		.orderBy(asc(quests.order), asc(quests.createdAt), asc(tasks.order), asc(tasks.createdAt));
 	return rows.map(flattenTask);
@@ -98,6 +129,7 @@ export async function listOtherBacklog(): Promise<TaskWithQuest[]> {
 		.select(taskWithQuestSelect)
 		.from(tasks)
 		.leftJoin(quests, eq(quests.id, tasks.questId))
+		.leftJoin(taskSeries, eq(taskSeries.id, tasks.seriesId))
 		.where(and(isNull(tasks.day), eq(tasks.kind, 'other')))
 		.orderBy(asc(tasks.order), asc(tasks.createdAt));
 	return rows.map(flattenTask);
@@ -109,21 +141,30 @@ export async function listWeekTasks(monday: string): Promise<TaskWithQuest[]> {
 		.select(taskWithQuestSelect)
 		.from(tasks)
 		.leftJoin(quests, eq(quests.id, tasks.questId))
+		.leftJoin(taskSeries, eq(taskSeries.id, tasks.seriesId))
 		.where(and(gte(tasks.day, monday), lte(tasks.day, addDays(monday, 6))))
 		.orderBy(asc(tasks.day), asc(tasks.order), asc(tasks.createdAt));
 	return rows.map(flattenTask);
 }
 
 /**
- * SQL twin of `isOverdue` (`#lib/overdue.ts`): planned before `today`, not done, and of kind
- * `other` or of an open quest. Needs `quests` left-joined on the task's quest.
+ * SQL twin of `isOverdue` (`#lib/overdue.ts`): planned before `today`, not done, of kind
+ * `other` or of an open quest, and — for an occurrence of a repeating task — not superseded by
+ * a later occurrence of the same series due by today. Needs `quests` left-joined on the task's
+ * quest.
  */
 function overdueCondition(today: string) {
 	return and(
 		lt(tasks.day, today),
 		isNull(tasks.doneAt),
-		or(eq(tasks.kind, 'other'), isNull(quests.closedAt))
+		or(eq(tasks.kind, 'other'), isNull(quests.closedAt)),
+		notSuperseded(today)
 	);
+}
+
+/** No later occurrence of the task's series lies on or before `today` (true for one-offs). */
+function notSuperseded(today: string) {
+	return sql`not exists (select 1 from ${tasks} as later where later.series_id = ${tasks.seriesId} and later.occurrence_day > ${tasks.occurrenceDay} and later.occurrence_day <= ${today})`;
 }
 
 /**
@@ -135,6 +176,7 @@ export async function listOverdue(today: string): Promise<TaskWithQuest[]> {
 		.select(taskWithQuestSelect)
 		.from(tasks)
 		.leftJoin(quests, eq(quests.id, tasks.questId))
+		.leftJoin(taskSeries, eq(taskSeries.id, tasks.seriesId))
 		.where(overdueCondition(today))
 		.orderBy(desc(tasks.day), asc(tasks.order), asc(tasks.createdAt));
 	return rows.map(flattenTask);
@@ -157,7 +199,8 @@ export async function taskCounts(today: string): Promise<{ overdue: number; badg
 			and(
 				lte(tasks.day, today),
 				isNull(tasks.doneAt),
-				or(eq(tasks.kind, 'other'), isNull(quests.closedAt))
+				or(eq(tasks.kind, 'other'), isNull(quests.closedAt)),
+				or(eq(tasks.day, today), notSuperseded(today))
 			)
 		);
 	return { overdue: row?.overdue ?? 0, badge: row?.badge ?? 0 };
@@ -258,6 +301,8 @@ export async function createTask(
 			description: input.description ?? '',
 			durationMin: input.durationMin ?? null,
 			day,
+			seriesId: input.seriesId ?? null,
+			occurrenceDay: input.occurrenceDay ?? null,
 			order
 		})
 		.returning();
@@ -328,9 +373,26 @@ export async function setTaskDone(id: string, done: boolean): Promise<void> {
 		.where(eq(tasks.id, id));
 }
 
-/** Delete a task (cascades to blocks/sessions/pomodoro runs) and tell timer clients. */
+/**
+ * Delete a task (cascades to blocks/sessions/pomodoro runs) and tell timer clients. An
+ * occurrence of a repeating task is remembered as skipped, so it is never created again.
+ */
 export async function deleteTask(id: string): Promise<void> {
-	await db.delete(tasks).where(eq(tasks.id, id));
+	await db.transaction(async (tx) => {
+		const [task] = await tx.delete(tasks).where(eq(tasks.id, id)).returning();
+		if (task?.seriesId && task.occurrenceDay)
+			await tx
+				.update(taskSeries)
+				.set({
+					skippedDays: sql`array_append(${taskSeries.skippedDays}, ${task.occurrenceDay}::date)`
+				})
+				.where(
+					and(
+						eq(taskSeries.id, task.seriesId),
+						sql`not (${task.occurrenceDay}::date = any(${taskSeries.skippedDays}))`
+					)
+				);
+	});
 	// The active timer may have belonged to this task — push the fresh state.
 	await broadcastTimer();
 }

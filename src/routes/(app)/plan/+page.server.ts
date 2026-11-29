@@ -26,6 +26,7 @@ import {
 	sharedTaskActions
 } from '#lib/server/task-actions.ts';
 import { doneLast } from '#lib/ordering.ts';
+import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { i18n } from '#lib/i18n/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -37,6 +38,8 @@ export const load = (async ({ url, locals }) => {
 	const today = todayISO();
 	const weekMonday = isISODay(weekParam) ? startOfWeek(weekParam) : startOfWeek(today);
 	const days = weekDays(weekMonday);
+	// This week's occurrences of repeating tasks from today on (past days are never back-filled).
+	await ensureOccurrences(weekMonday, addDays(weekMonday, 6), today);
 
 	const [quests_, weekTasks, questBacklog, otherBacklog, overdue] = await Promise.all([
 		listOpenQuests(),

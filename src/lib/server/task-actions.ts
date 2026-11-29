@@ -18,7 +18,9 @@ import {
 	setTaskDone,
 	type TaskTarget
 } from '#lib/server/tasks.ts';
+import { createRepeatingTask, stopRepeating } from '#lib/server/recurrence.ts';
 import { parseTaskDuration, validateTaskTitle } from '#lib/task-form.ts';
+import { parseRepeatPreset, presetRule } from '#lib/recurrence.ts';
 import { overdueTargetDay, parseOverdueSelection, parseOverdueTarget } from '#lib/overdue.ts';
 import { todayISO } from '#lib/dates.ts';
 import { i18n, type ErrorCode, type Locale } from '#lib/i18n/index.ts';
@@ -34,6 +36,7 @@ export function taskEcho(action: string, form: FormData) {
 		intent: action,
 		title: formStr(form, 'title'),
 		duration: formStr(form, 'duration'),
+		repeat: formStr(form, 'repeat') || undefined,
 		// Empty string fields become undefined so add-form echoes can match their column.
 		day: formStr(form, 'day') || undefined,
 		questId: formStr(form, 'questId') || undefined
@@ -71,9 +74,11 @@ export type AddResolution =
 	| { ok: false; errors: { title?: ErrorCode; duration?: ErrorCode } };
 
 /**
- * Build an "add task" action: validates title/duration and the `pos` field (top|bottom),
- * then delegates target/day resolution (page-specific) and inserts via `createTask`.
- * Errors go back translated (`locals.locale`).
+ * Build an "add task" action: validates title/duration, the `pos` field (top|bottom) and
+ * `repeat` (a `RepeatPreset`, `#lib/recurrence.ts`; empty = once), then delegates target/day
+ * resolution (page-specific) and inserts via `createTask` — or, for a repeating task on a day,
+ * `createRepeatingTask` (a backlog add ignores `repeat`). Errors go back translated
+ * (`locals.locale`).
  */
 export function addTaskAction(
 	intent: string,
@@ -86,11 +91,12 @@ export function addTaskAction(
 		const text = (code: ErrorCode | undefined) => (code ? t.errors[code] : undefined);
 		const title = validateTaskTitle(formStr(form, 'title'));
 		const duration = parseTaskDuration(formStr(form, 'duration'));
-		if (!title.ok || !duration.ok)
+		const repeat = parseRepeatPreset(form.get('repeat'));
+		if (!title.ok || !duration.ok || !repeat)
 			return fail(400, {
 				...echo,
 				errors: {
-					title: text(title.ok ? undefined : title.error),
+					title: text(title.ok ? (repeat ? undefined : 'repeatInvalid') : title.error),
 					duration: text(duration.ok ? undefined : duration.error)
 				}
 			});
@@ -100,11 +106,11 @@ export function addTaskAction(
 				...echo,
 				errors: { title: text(res.errors.title), duration: text(res.errors.duration) }
 			});
-		await createTask(
-			res.target,
-			{ title: title.title, durationMin: duration.minutes, day: res.day },
-			form.get('pos') === 'top' ? 'top' : 'bottom'
-		);
+		const position = form.get('pos') === 'top' ? 'top' : 'bottom';
+		const rule = res.day ? presetRule(repeat, res.day) : null;
+		const input = { title: title.title, durationMin: duration.minutes };
+		if (rule && res.day) await createRepeatingTask(res.target, input, res.day, rule, position);
+		else await createTask(res.target, { ...input, day: res.day }, position);
 	};
 }
 
@@ -134,6 +140,12 @@ export async function deleteTaskAction({ request }: { request: Request }) {
 	if (id) await deleteTask(id);
 }
 
+/** A row's "Stop repeating" (`stopRepeating`): this occurrence stays, later untouched ones go. */
+export async function stopRepeatAction({ request }: { request: Request }) {
+	const id = await taskIdFrom(request);
+	if (id) await stopRepeating(id);
+}
+
 /**
  * Overdue tasks → `to` (today | tomorrow): `all=1` (every overdue task — "All to today"), or
  * one or more `taskId` fields (a row's "Today" / "Tomorrow"). Invalid input does nothing;
@@ -155,5 +167,6 @@ export const sharedTaskActions = {
 	moveUp: moveUpTaskAction,
 	moveDown: moveDownTaskAction,
 	toBacklog: toBacklogTaskAction,
-	deleteTask: deleteTaskAction
+	deleteTask: deleteTaskAction,
+	stopRepeat: stopRepeatAction
 };

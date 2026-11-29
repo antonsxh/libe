@@ -23,6 +23,7 @@ import {
 	deleteBlock
 } from '#lib/server/blocks.ts';
 import { homeTime } from '#lib/server/stats.ts';
+import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { createQuestAction } from '#lib/server/quest-actions.ts';
 import { doneLast } from '#lib/ordering.ts';
 import { addDays, todayISO, formatDayLabel, minuteOfDay } from '#lib/dates.ts';
@@ -34,6 +35,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load = (async ({ url, locals }) => {
 	const day = todayISO();
 	const intl = intlLocale(locals.locale);
+	await ensureOccurrences(day, day, day);
 
 	const [quests_, questTasksAll, otherTasksAll, backlog, otherBacklog, blocks, time, overdue] =
 		await Promise.all([

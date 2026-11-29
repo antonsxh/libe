@@ -5,6 +5,8 @@
  * overdue right after midnight), it is not done, and it is of kind `other` or its quest is
  * still open (a closed quest's tasks stay hidden, like its backlog). Overdue is computed, never
  * stored: the planned day is only rewritten by an explicit action (Today, Tomorrow, Backlog).
+ * An occurrence of a repeating task stops being overdue once a later occurrence of its series
+ * is due (on or before today): a missed daily task never piles up, the newest one stands in.
  * The SQL twin of `isOverdue` is `overdueCondition` in `server/tasks.ts`.
  */
 import { addDays, formatDayLabel, isISODay } from '#lib/dates.ts';
@@ -23,10 +25,12 @@ export interface OverdueCandidate {
 	kind: 'quest' | 'other';
 	/** The quest's `closed_at` (null/undefined: open quest, or a task of kind `other`). */
 	questClosedAt?: Date | string | null;
+	/** A repeating task's occurrence with a later occurrence of its series due by today. */
+	superseded?: boolean;
 }
 
 export function isOverdue(task: OverdueCandidate, today: string): boolean {
-	if (task.day === null || task.day >= today || task.doneAt) return false;
+	if (task.day === null || task.day >= today || task.doneAt || task.superseded) return false;
 	return task.kind === 'other' || !task.questClosedAt;
 }
 

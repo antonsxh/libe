@@ -18,6 +18,7 @@ import {
 } from '#lib/server/db/schema.ts';
 import { getLanguageSetting } from '#lib/server/settings.ts';
 import { taskCounts } from '#lib/server/tasks.ts';
+import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { todayISO } from '#lib/dates.ts';
 import { i18n, isLocale, type Locale } from '#lib/i18n/index.ts';
 import {
@@ -146,7 +147,10 @@ export async function hasSubscriptions(): Promise<boolean> {
  * closed quests left out) — see `taskCounts`.
  */
 export async function badgeCount(): Promise<number> {
-	return (await taskCounts(todayISO())).badge;
+	const today = todayISO();
+	// Today's occurrences of repeating tasks count even before any page showed them.
+	await ensureOccurrences(today, today, today);
+	return (await taskCounts(today)).badge;
 }
 
 // ─── Sending ────────────────────────────────────────────────────────────────

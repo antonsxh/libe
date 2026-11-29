@@ -57,6 +57,44 @@ export const quests = pgTable('quests', {
 	createdAt: createdAt()
 });
 
+// ─── Recurring tasks ────────────────────────────────────────────────────────
+
+/**
+ * A repeating task: the template its occurrences are made from. Each occurrence is an ordinary
+ * `tasks` row (`series_id` + `occurrence_day`), created when its day is first shown
+ * (`ensureOccurrences`, `server/recurrence.ts`) — so done state, sessions, blocks, moves and
+ * stats work per occurrence exactly like for one-off tasks. Rules: `#lib/recurrence.ts`.
+ */
+export const taskSeries = pgTable(
+	'task_series',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		questId: uuid('quest_id').references(() => quests.id, { onDelete: 'cascade' }),
+		kind: taskKind('kind').notNull(),
+		title: text('title').notNull(),
+		durationMin: integer('duration_min'),
+		/** iCalendar RRULE subset (e.g. `FREQ=WEEKLY;BYDAY=MO,WE`), see `#lib/recurrence.ts`. */
+		recurrenceRule: text('recurrence_rule').notNull(),
+		/** DTSTART: the day the series was added on (always its first occurrence). */
+		startDay: date('start_day', { mode: 'string' }).notNull(),
+		/** Last day with an occurrence ("Stop repeating"); null = repeats forever. */
+		endDay: date('end_day', { mode: 'string' }),
+		/** Occurrences deleted by hand — never created again. */
+		skippedDays: date('skipped_days', { mode: 'string' })
+			.array()
+			.notNull()
+			.default(sql`'{}'`),
+		createdAt: createdAt()
+	},
+	(t) => [
+		check(
+			'task_series_kind_quest_chk',
+			sql`(${t.kind} = 'quest' AND ${t.questId} IS NOT NULL) OR (${t.kind} = 'other' AND ${t.questId} IS NULL)`
+		),
+		check('task_series_duration_chk', sql`${t.durationMin} IS NULL OR ${t.durationMin} > 0`)
+	]
+);
+
 // ─── Tasks ──────────────────────────────────────────────────────────────────
 
 export const tasks = pgTable(
@@ -72,8 +110,10 @@ export const tasks = pgTable(
 		durationMin: integer('duration_min'),
 		/** Planned day. Null = backlog (not scheduled yet). */
 		day: date('day', { mode: 'string' }),
-		/** iCalendar RRULE string (e.g. `FREQ=WEEKLY;BYDAY=MO,WE`), null = one-off. */
-		recurrenceRule: text('recurrence_rule'),
+		/** The repeating task this row is an occurrence of; null = one-off. */
+		seriesId: uuid('series_id').references(() => taskSeries.id, { onDelete: 'set null' }),
+		/** The series day this occurrence stands for (`day` may move; this never does). */
+		occurrenceDay: date('occurrence_day', { mode: 'string' }),
 		doneAt: timestamp('done_at', { withTimezone: true }),
 		order: integer('sort_order').notNull().default(0),
 		createdAt: createdAt()
@@ -81,6 +121,7 @@ export const tasks = pgTable(
 	(t) => [
 		index('tasks_day_idx').on(t.day),
 		index('tasks_quest_idx').on(t.questId),
+		uniqueIndex('tasks_series_occurrence_idx').on(t.seriesId, t.occurrenceDay),
 		check(
 			'tasks_kind_quest_chk',
 			sql`(${t.kind} = 'quest' AND ${t.questId} IS NOT NULL) OR (${t.kind} = 'other' AND ${t.questId} IS NULL)`
@@ -389,6 +430,7 @@ export type Quest = typeof quests.$inferSelect;
 export type NewQuest = typeof quests.$inferInsert;
 export type Task = typeof tasks.$inferSelect;
 export type NewTask = typeof tasks.$inferInsert;
+export type TaskSeries = typeof taskSeries.$inferSelect;
 export type Block = typeof blocks.$inferSelect;
 export type NewBlock = typeof blocks.$inferInsert;
 export type Session = typeof sessions.$inferSelect;
