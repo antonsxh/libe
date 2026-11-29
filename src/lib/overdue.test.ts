@@ -24,6 +24,10 @@ describe('isOverdue', () => {
 		expect(isOverdue({ ...base, day: '2025-01-01' }, today)).toBe(true);
 		expect(isOverdue({ ...base, kind: 'other' }, today)).toBe(true);
 	});
+	test('a superseded occurrence of a repeating task is not overdue', () => {
+		expect(isOverdue({ ...base, superseded: true }, today)).toBe(false);
+		expect(isOverdue({ ...base, superseded: false }, today)).toBe(true);
+	});
 	test('today, the future and the backlog are not overdue', () => {
 		expect(isOverdue({ ...base, day: today }, today)).toBe(false);
 		expect(isOverdue({ ...base, day: '2026-11-23' }, today)).toBe(false);

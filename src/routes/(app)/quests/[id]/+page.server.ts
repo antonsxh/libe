@@ -5,6 +5,7 @@ import { questSummary } from '#lib/quest-detail.ts';
 import { getQuest } from '#lib/server/quests.ts';
 import { updateQuestAction } from '#lib/server/quest-actions.ts';
 import { questDetailTime } from '#lib/server/stats.ts';
+import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { addTaskAction, formStr } from '#lib/server/task-actions.ts';
 import {
 	deleteTask,
@@ -28,6 +29,8 @@ async function loadQuest(id: string, locale: Locale) {
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	const quest = await loadQuest(params.id, locals.locale);
+	const today = todayISO();
+	await ensureOccurrences(today, today, today);
 	const [backlog, scheduled, time] = await Promise.all([
 		listQuestBacklog(quest.id),
 		listQuestScheduled(quest.id),
@@ -38,7 +41,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		quarterH: time.quarterH,
 		weeklyBudgetH: quest.weeklyBudgetH,
 		closed: quest.closedAt !== null,
-		today: todayISO()
+		today
 	});
 	return { quest, backlog, scheduled, summary, loggedMs: time.byTaskMs };
 };

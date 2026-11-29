@@ -21,6 +21,8 @@ export interface TaskFormResult {
 	errors?: { title?: string; duration?: string };
 	title?: string;
 	duration?: string;
+	/** Repeat preset of a failed add (`#lib/recurrence.ts`), so the picker keeps it. */
+	repeat?: string;
 }
 
 export function validateTaskTitle(

@@ -142,7 +142,19 @@ export const de: Messages = {
 		loggedDuration: (duration) => `${duration} erfasst`,
 		addToBacklog: 'Ins Backlog …',
 		addTask: 'Neue Aufgabe …',
-		backlogEmpty: 'Im Backlog wartet nichts.'
+		backlogEmpty: 'Im Backlog wartet nichts.',
+		repeat: {
+			none: 'Nie',
+			daily: 'Jeden Tag',
+			weekdays: 'Jeden Werktag',
+			weekly: 'Jede Woche',
+			monthly: 'Jeden Monat',
+			custom: 'Wiederholt sich',
+			label: 'Wiederholen',
+			picker: (choice: string) => `Wiederholen: ${choice} (ändern)`,
+			marker: (choice: string) => `Wiederholt sich: ${choice}`,
+			stop: 'Nicht mehr wiederholen'
+		}
 	},
 	home: {
 		// Name nur im Vokativ („…, Anton“), nie als Genitiv.
@@ -838,6 +850,7 @@ export const de: Messages = {
 		// Aufgaben
 		taskTitleRequired: 'Schreib auf, was zu tun ist.',
 		taskTitleTooLong: `Der Titel darf höchstens ${TASK_TITLE_MAX} Zeichen lang sein.`,
+		repeatInvalid: 'Wähle, wie oft sich die Aufgabe wiederholt.',
 		taskDurationInvalid: `Die Dauer muss eine ganze Zahl von Minuten zwischen 1 und ${TASK_DURATION_MAX_MIN} sein.`,
 		unknownDay: 'Unbekannter Tag.',
 		taskGone: 'Diese Aufgabe gibt es nicht mehr.',

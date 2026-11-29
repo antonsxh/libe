@@ -8,7 +8,9 @@
 		OTHER_VALUE,
 		type QuestOption
 	} from '#lib/components/tasks/QuestPicker.svelte';
+	import RepeatPicker from '#lib/components/tasks/RepeatPicker.svelte';
 	import type { TaskFormResult } from '#lib/task-form.ts';
+	import { parseRepeatPreset, type RepeatPreset } from '#lib/recurrence.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 
 	let {
@@ -18,6 +20,7 @@
 		day,
 		compact = false,
 		showDuration = false,
+		repeat = false,
 		row = false,
 		quests,
 		form
@@ -32,6 +35,8 @@
 		/** Narrow board columns: one row with a dot-only quest picker and an icon-only Add. */
 		compact?: boolean;
 		showDuration?: boolean;
+		/** Day lists (not backlogs): a repeat choice (`RepeatPicker`, posts `repeat`). */
+		repeat?: boolean;
 		/**
 		 * The last row of an inset grouped list (Home's "Today"): "+ placeholder" only; the quest
 		 * picker, duration and Add unfold below the title while the row is in use (focused, the
@@ -65,6 +70,7 @@
 
 	// Restore the picked quest after a no-JS validation failure (fresh page render).
 	let questId = $state(untrack(() => echo?.questId ?? ''));
+	let repeatChoice = $state<RepeatPreset>(untrack(() => parseRepeatPreset(echo?.repeat) ?? 'none'));
 
 	// Keep the picker selection valid (e.g. when the quest filter removes the current one).
 	$effect(() => {
@@ -82,6 +88,7 @@
 			await update();
 			if (result.type === 'success') {
 				hasTitle = false;
+				repeatChoice = 'none';
 				el?.querySelector<HTMLInputElement>('input[name=title]')?.focus({ preventScroll: true });
 			}
 		};
@@ -145,6 +152,10 @@
 			name="questId"
 			value={questId || quests[0]?.id || (otherOption ? OTHER_VALUE : '')}
 		/>
+	{/if}
+	{#if repeat}
+		<span class="rep"><RepeatPicker bind:value={repeatChoice} /></span>
+		<input type="hidden" name="repeat" value={repeatChoice === 'none' ? '' : repeatChoice} />
 	{/if}
 	{#if day !== undefined}<input type="hidden" name="day" value={day} />{/if}
 	<input
@@ -215,7 +226,8 @@
 	.add:focus-within {
 		border-color: var(--border-strong);
 	}
-	.pick {
+	.pick,
+	.rep {
 		display: contents;
 	}
 	.add .title {
@@ -302,8 +314,12 @@
 	.add.row > .duration {
 		width: 56px;
 	}
+	.add.row > .rep > :global(*),
 	.add.row > .duration {
 		order: 3;
+	}
+	.add.row > .rep > :global(*) {
+		flex: none;
 	}
 	.add.row > :global(.btn) {
 		order: 4;
@@ -342,11 +358,13 @@
 		margin-left: calc(var(--row-check) + var(--space-3));
 	}
 	.add.row:not(.unfolded, :focus-within) > .pick,
+	.add.row:not(.unfolded, :focus-within) > .rep,
 	.add.row:not(.unfolded, :focus-within) > .duration,
 	.add.row:not(.unfolded, :focus-within) > :global(.btn) {
 		display: none;
 	}
 	.add.row.unfolded > .pick > :global(*),
+	.add.row.unfolded > .rep > :global(*),
 	.add.row.unfolded > .duration,
 	.add.row.unfolded > :global(.btn) {
 		animation: fade-in var(--dur) var(--ease-out);

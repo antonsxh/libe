@@ -12,6 +12,8 @@
 		Inbox,
 		Pause,
 		Play,
+		Repeat,
+		RepeatOff,
 		Trash2
 	} from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
@@ -22,6 +24,7 @@
 	import { timerLabelText } from '#lib/timer.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 	import { rowIn } from '#lib/motion.ts';
+	import { rulePreset } from '#lib/recurrence.ts';
 
 	/**
 	 * One row of Home's "Today" list (quest work and Other alike): a round check in the quest
@@ -46,6 +49,10 @@
 	const t = useI18n();
 	const timer = useTimer();
 	const done = $derived(task.doneAt !== null);
+	/** "Every day" etc. for an occurrence of a repeating task. */
+	const repeatLabel = $derived(
+		task.repeat ? t.tasks.repeat[rulePreset(task.repeat.rule, task.repeat.startDay)] : null
+	);
 	/** Live timer view when this task owns the active timer. */
 	const live = $derived(timer.view?.taskId === task.id ? timer.view : null);
 
@@ -102,6 +109,12 @@
 		<span class="sub">
 			<span class="dot" aria-hidden="true"></span>
 			<span class="quest">{task.questName ?? t.common.other}</span>
+			{#if repeatLabel}
+				<span class="rep" title={t.tasks.repeat.marker(repeatLabel)}>
+					<Repeat size={11} aria-hidden="true" />
+					<span class="sr-only">{t.tasks.repeat.marker(repeatLabel)}</span>
+				</span>
+			{/if}
 		</span>
 	</span>
 
@@ -209,6 +222,15 @@
 						{t.tasks.moveToTomorrow}
 					</button>
 				</form>
+				{#if task.repeat}
+					<form method="POST" action={formAction('stopRepeat')} use:enhance={() => close()}>
+						<input type="hidden" name="taskId" value={task.id} />
+						<button type="submit" class="item" role="menuitem">
+							<RepeatOff size={14} />
+							{t.tasks.repeat.stop}
+						</button>
+					</form>
+				{/if}
 				<form method="POST" action={formAction('deleteTask')} use:enhance={() => close()}>
 					<input type="hidden" name="taskId" value={task.id} />
 					<button type="submit" class="item danger" role="menuitem">
@@ -323,6 +345,11 @@
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
+	}
+	.rep {
+		flex: none;
+		display: inline-flex;
+		margin-left: var(--space-1);
 	}
 	.done .sub {
 		opacity: 0.6;

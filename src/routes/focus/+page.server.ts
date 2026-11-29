@@ -11,6 +11,7 @@ import {
 	type TaskWithQuest
 } from '#lib/server/tasks.ts';
 import { updatePomodoroSettings } from '#lib/server/timer.ts';
+import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { parsePomodoroSettings } from '#lib/timer.ts';
 import { i18n } from '#lib/i18n/index.ts';
 import { pomodoroSettingsFailure } from '#lib/server/settings.ts';
@@ -24,7 +25,7 @@ export interface PickTask {
 	durationMin: number | null;
 }
 
-const pick = (t: TaskWithQuest): PickTask => ({
+const pick = (t: Omit<TaskWithQuest, 'repeat'>): PickTask => ({
 	id: t.id,
 	title: t.title,
 	questName: t.questName,
@@ -35,6 +36,7 @@ const pick = (t: TaskWithQuest): PickTask => ({
 export const load = (async ({ url, locals }) => {
 	const day = todayISO();
 	const g = i18n(locals.locale).focus.groups;
+	await ensureOccurrences(day, day, day);
 	const [questToday, otherToday, questBacklog, otherBacklog] = await Promise.all([
 		listDayTasks(day, 'quest'),
 		listDayTasks(day, 'other'),

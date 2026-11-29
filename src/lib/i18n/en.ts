@@ -149,7 +149,20 @@ export const en = {
 		loggedDuration: (duration: string) => `${duration} logged`,
 		addToBacklog: 'Add to backlog…',
 		addTask: 'Add a task…',
-		backlogEmpty: 'Nothing waiting in the backlog.'
+		backlogEmpty: 'Nothing waiting in the backlog.',
+		/** Repeating tasks (`#lib/recurrence.ts`): the add row's picker, the rows' marker. */
+		repeat: {
+			none: 'Never',
+			daily: 'Every day',
+			weekdays: 'Every weekday',
+			weekly: 'Every week',
+			monthly: 'Every month',
+			custom: 'Repeats',
+			label: 'Repeat',
+			picker: (choice: string) => `Repeat: ${choice} (change)`,
+			marker: (choice: string) => `Repeats: ${choice}`,
+			stop: 'Stop repeating'
+		}
 	},
 	home: {
 		/** Greeting above the date (hour from the server's `TZ`); `name` = display name or null. */
@@ -875,6 +888,7 @@ export const en = {
 		// tasks
 		taskTitleRequired: 'Write what needs to be done.',
 		taskTitleTooLong: `Keep the title to at most ${TASK_TITLE_MAX} characters.`,
+		repeatInvalid: 'Choose how often the task repeats.',
 		taskDurationInvalid: `Duration must be a whole number of minutes between 1 and ${TASK_DURATION_MAX_MIN}.`,
 		unknownDay: 'Unknown day.',
 		taskGone: 'Task no longer exists.',
