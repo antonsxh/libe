@@ -40,18 +40,34 @@
       # `0.2.0+src.1a2b3c4`. Not the git revision: then every commit would be a new derivation,
       # and the cache (CI pushes main's builds) could never serve a commit that leaves
       # `src-tauri/` alone.
+      #
+      # One exception: the version bump a stable release commits to main also writes
+      # `nix/stable-source.json` (the released version and the store hash of the source its Nix
+      # commit built). While the source is exactly that one, main builds the release's
+      # derivation (plain version, no `+src`) and substitutes it from the cache instead of
+      # compiling the same code again under another name. Any change to the source ends it.
       committed = (lib.importJSON ./src-tauri/tauri.conf.json).version;
       release =
         if builtins.pathExists ./nix/release.json then lib.importJSON ./nix/release.json else null;
-      sourceName = builtins.unsafeDiscardStringContext (baseNameOf "${src}");
-      sourceHash = builtins.substring 0 7 sourceName;
-      version =
-        if release == null then
-          "${committed}+src.${sourceHash}"
-        else if release.version == committed then
-          release.version
+      stable =
+        if builtins.pathExists ./nix/stable-source.json then
+          lib.importJSON ./nix/stable-source.json
         else
-          throw "nix/release.json names ${release.version}, but tauri.conf.json has ${committed}";
+          null;
+      sourceName = builtins.unsafeDiscardStringContext (baseNameOf "${src}");
+      sourceId = builtins.substring 0 32 sourceName;
+      sourceHash = builtins.substring 0 7 sourceName;
+      isStableSource = stable != null && stable.source == sourceId && stable.version == committed;
+      version =
+        if release != null then
+          if release.version == committed then
+            release.version
+          else
+            throw "nix/release.json names ${release.version}, but tauri.conf.json has ${committed}"
+        else if isStableSource then
+          committed
+        else
+          "${committed}+src.${sourceHash}";
     in
     {
       packages = forAllSystems (
