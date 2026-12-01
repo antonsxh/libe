@@ -73,7 +73,7 @@ ran_steps() {
 
 declare -A secs ran
 for v in before after; do
-	docker buildx create -q --name "bench-$v" --driver docker-container > /dev/null
+	docker buildx create --name "bench-$v" --driver docker-container > /dev/null
 	docker buildx inspect --bootstrap "bench-$v" > /dev/null
 	for s in "${scenarios[@]}"; do
 		reset_tree "$v"
