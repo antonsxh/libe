@@ -10,3 +10,13 @@ e2e
 src-tauri
 .github
 *.md
+# Not used by the image build; listed so edits to them don't change the build context.
+**/*.test.ts
+nix
+flake.nix
+flake.lock
+assets
+Caddyfile
+compose*.yaml
+Dockerfile
+.dockerignore
