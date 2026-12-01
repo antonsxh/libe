@@ -11,6 +11,7 @@
 import { formatDayLabel, type ISODay } from '#lib/dates.ts';
 import { dayBounds } from '#lib/manual-log.ts';
 import { layoutBlocks } from '#lib/timeline.ts';
+import { coversDay, type FeedEvent } from '#lib/calendar-feeds.ts';
 
 /** A logged (or the live active) session, serialisable (ms timestamps). */
 export interface CalendarSession {
@@ -274,4 +275,50 @@ export function sessionSpanLabel(
 	if (a === b) return `${wallClock(s.startedAt, timeZone)} – ${wallClock(s.endedAt, timeZone)}`;
 	const wd = (d: string) => formatDayLabel(d, { weekday: 'short' }, locale);
 	return `${wd(a)} ${wallClock(s.startedAt, timeZone)} – ${wd(b)} ${wallClock(s.endedAt, timeZone)}`;
+}
+
+/* ── Subscribed calendars (#46) ──────────────────────────────────────────── */
+
+/** The part of a timed feed event that falls on one day (wall-clock minutes). */
+export interface FeedSegment {
+	key: string;
+	event: Extract<FeedEvent, { allDay: false }>;
+	day: ISODay;
+	startMin: number;
+	endMin: number;
+}
+
+/**
+ * Timed events of subscribed calendars cut into per-day segments (like sessions: actual wall
+ * clock span, split at midnight), and the all-day ones listed per day. Index = `days` index.
+ * A zero-length event stays a point at its start (drawn at the grid's minimum height).
+ */
+export function feedWeek(
+	events: readonly FeedEvent[],
+	days: ISODay[],
+	timeZone?: string,
+	spans = daySpans(days, timeZone)
+): { segments: FeedSegment[][]; allDay: Array<Array<Extract<FeedEvent, { allDay: true }>>> } {
+	const segments: FeedSegment[][] = days.map(() => []);
+	const allDay: Array<Array<Extract<FeedEvent, { allDay: true }>>> = days.map(() => []);
+	for (const ev of events) {
+		if (ev.allDay) {
+			days.forEach((day, i) => {
+				if (coversDay(ev, day)) allDay[i].push(ev);
+			});
+			continue;
+		}
+		days.forEach((day, i) => {
+			const { start, end } = spans[i];
+			const a = Math.max(ev.start, start);
+			const b = Math.min(ev.end, end);
+			const point = ev.end <= ev.start && ev.start >= start && ev.start < end;
+			if (b <= a && !point) return;
+			const startMin = a === start ? 0 : wallMinutes(a, timeZone);
+			let endMin = point ? startMin : b === end ? 1440 : wallMinutes(b, timeZone);
+			if (endMin < startMin) endMin = Math.min(1440, startMin + (b - a) / 60_000);
+			segments[i].push({ key: `${ev.key}:${day}`, event: ev, day, startMin, endMin });
+		});
+	}
+	return { segments, allDay };
 }

@@ -76,7 +76,8 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
 - Env vars are declared in **`src/env.ts`** via `defineEnvVars` and imported from
   **`$app/env/private`** / `$app/env/public`. Add new vars there. Current: `DATABASE_URL`,
   `LIBE_SETUP_SECRET` (≥ 12 chars; unset = `/setup` disabled; the UI calls it "server
-  password"), `LIBE_PUSH_TEST_ENDPOINT_ORIGIN`
+  password"), `LIBE_CALENDAR_ALLOW_PRIVATE` (`true` = subscribed calendars may be fetched
+  from private/loopback addresses; off by default), `LIBE_PUSH_TEST_ENDPOINT_ORIGIN`
   (e2e only: one loopback origin push subscriptions may use; unset in production). adapter-node reads `ORIGIN`,
   `PROTOCOL_HEADER`, `ADDRESS_HEADER`, `XFF_DEPTH`, `PORT`, `HOST` itself.
 - Kit 3 CSRF: non-GET requests that are form-encoded **or have no body/content-type** must come
@@ -157,8 +158,8 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
   ("Nice work, Anton"), never in the genitive.
 - **Settings** (AB1, `routes/(app)/settings`, pieces in `components/settings/`): phones
   (≤ 720px) show one large title and inset grouped sections like iOS Settings — the profile
-  row, "Your day" (Daily goal, Rest days), "Focus" (Pomodoro, the Auto-start switch), "This
-  device" (Notifications switch, Appearance, Language), "Devices" (rows + "Pair a device"), and "Desktop
+  row, "Your day" (Daily goal, Rest days), "Focus" (Pomodoro, the Auto-start switch), "Calendars"
+  (subscribed ICS feeds + "Add calendar"), "This device" (Notifications switch, Appearance, Language), "Devices" (rows + "Pair a device"), and "Desktop
   app" only inside the app; rows show the current value and open a `Dialog` sheet with the
   editor. Wider screens show macOS System Settings: a sidebar (profile on top, then the
   sections with their tiles, the selected one on `--sidebar-active-bg`) and the section's
@@ -298,6 +299,15 @@ timer.serverNow)` so today moves live with the timer.
   today, idempotent). Deleting an occurrence goes through `deleteTask` (records the skip);
   "Stop repeating" is the shared `stopRepeat` action. A missed occurrence stops being overdue
   once a later one is due (`superseded` / `notSuperseded`).
+- **Subscribed calendars** (#46): ICS feeds in `calendar_feeds`, added/edited in Settings →
+  Calendars (`components/settings/CalendarFeedList.svelte`, actions `addCalendar`,
+  `updateCalendar`, `refreshCalendar`, `deleteCalendar`), shown read-only in the Calendar
+  (`.event.feed` blocks sharing the lanes with sessions, all-day chips in the day header,
+  `FeedEventDialog` with "Log this time"; `feedWeek` in `#lib/calendar.ts`). Parsing and
+  recurrence in `#lib/ics.ts` (no dependency), rules and the SSRF address check in
+  `#lib/calendar-feeds.ts`, fetching/caching in `server/calendar-feeds.ts`. Every feed request
+  goes through `fetchFeed` (public addresses only unless `LIBE_CALENDAR_ALLOW_PRIVATE`, manual
+  redirects, timeout, size cap) — never a plain `fetch` of a stored URL.
 - **Durations as text** (planned or logged: task cards, backlogs, Next up, Calendar totals,
   Review day bars, session lists, goal texts) only via `formatDurationMin` / `formatDurationMs`
   (`#lib/duration.ts`: `25 min`, `1 h 30 min`; i18n `goal.duration` uses it). Clock style
@@ -382,7 +392,7 @@ timer.serverNow)` so today moves live with the timer.
   `--fs-label`, semibold, muted — no uppercase; only the Focus screen keeps uppercase), `.card`,
   `.muted`, `.tabular`, `.event` (a block on a time grid like an Apple Calendar event: a soft
   fill in `--q` with a colour edge; `.event.planned` only outlined, dashed — Calendar, Home's
-  day plan), `.sr-only`, `.strike` (animatable strike-through, full under `.struck`).
+  day plan; `.event.feed` a softer fill for a subscribed calendar's event), `.sr-only`, `.strike` (animatable strike-through, full under `.struck`).
 - Charts are plain divs/SVG (no chart library); sizes come from the `--chart-*` tokens and every
   chart needs a text alternative (aria-label or `.sr-only` text).
 - Shared primitives: `Button` (primary/secondary/ghost, sm/md, icon), `QuestPill`, `PageHeader`,
@@ -446,7 +456,7 @@ timer.serverNow)` so today moves live with the timer.
 Playwright (`@playwright/test`, pinned) in `e2e/`: config `e2e/playwright.config.ts`, specs per
 feature in `e2e/specs/` (quests, home, plan, focus, calendar, review, auth, pwa, pages, mobile,
 i18n, palette, profile, streak, mobile-polish, day-view, push, overdue, onboarding, settings,
-recurring),
+recurring, calendar-feeds),
 helpers in `e2e/support/` (`settings.ts`: `openSettings` — the sheet on phones, the pane
 on wider screens — `choose`, `closeSheet`), the Tauri spec in `e2e/tauri/`. Artefacts (traces/screenshots only on
 failure, HTML report, auth state) go to the ignored `e2e/.output/`.
@@ -461,6 +471,8 @@ failure, HTML report, auth state) go to the ignored `e2e/.output/`.
   `reset` refuses any database not named `libe_e2e*`. `push.spec.ts` runs a fake push
   service on :3129 (`e2e/support/fake-push.ts`, allowed via `LIBE_PUSH_TEST_ENDPOINT_ORIGIN`
   in `serverEnv`) and decrypts what it receives (`e2e/support/web-push.ts`).
+  `calendar-feeds.spec.ts` serves ICS feeds from a fake calendar host on :3130
+  (`e2e/support/fake-ics.ts`; `serverEnv` sets `LIBE_CALENDAR_ALLOW_PRIVATE`).
 - **Projects**: `desktop` (1600×1000 Chromium, everything except `@mobile-only`),
   `mobile-iphone` / `mobile-ipad` (`isMobile`, `hasTouch`, iOS UA; only tests whose title
   contains `@mobile` or `@mobile-only`). `workers: 1` — one DB, one active timer.

@@ -23,6 +23,11 @@ export const variables = defineEnvVars({
 			return secret;
 		}
 	},
+	LIBE_CALENDAR_ALLOW_PRIVATE: {
+		description:
+			'Set to `true` to let subscribed calendars (Settings → Calendars) be fetched from private, loopback or link-local addresses — e.g. a Nextcloud on your LAN. Off by default: feed URLs may only reach the public internet.',
+		schema: (value) => /^(1|true|yes)$/i.test(value?.trim() ?? '')
+	},
 	LIBE_PUSH_TEST_ENDPOINT_ORIGIN: {
 		description:
 			'Tests only (e2e): one extra origin push subscriptions may point to, besides the known push services — e.g. http://127.0.0.1:3129 for a fake push endpoint. Loopback only. Leave unset in production.',

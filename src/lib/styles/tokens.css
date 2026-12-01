@@ -223,6 +223,7 @@
 	--event-edge: 3px; /* the quest-colour left edge (planned blocks too) */
 	--event-dash-mix: 70%; /* a planned block's dashed outline: quest colour over transparent */
 	--event-time-mix: 55%; /* a block's time line: quest colour mixed into --text */
+	--event-feed-tint: 12%; /* an event of a subscribed calendar: a softer fill than logged time */
 	--cal-today-num: 28px; /* calendar head: today's date in a filled accent circle */
 	--now-line-w: 2px; /* now line thickness … */
 	--now-dot: 8px; /* … and the dot at its start */
@@ -304,6 +305,7 @@
 	--tile-language: var(--quest-blue);
 	--tile-appearance: var(--bar-muted); /* Appearance (R3); a darker grey in light, see below */
 	--tile-devices: var(--success); /* Devices, this device */
+	--tile-calendars: var(--quest-red); /* Calendars (subscribed ICS feeds, #46) */
 	--tile-neutral: var(--bar-muted); /* Auto-start, other devices, the desktop app */
 	--tile-sm: 22px; /* the sidebar's tiles (rows use --row-icon) */
 	--tile-radius: 7px;
@@ -404,6 +406,7 @@
 	--round-btn-bg: color-mix(in srgb, var(--text) 8%, var(--bg));
 	--round-btn-bg-hover: color-mix(in srgb, var(--text) 12%, var(--bg));
 	--event-tint: 18%;
+	--event-feed-tint: 10%;
 	--switch-on: #34c759;
 	--switch-off: #e3e3e8;
 
@@ -480,6 +483,7 @@
 		--round-btn-bg: color-mix(in srgb, var(--text) 8%, var(--bg));
 		--round-btn-bg-hover: color-mix(in srgb, var(--text) 12%, var(--bg));
 		--event-tint: 18%;
+		--event-feed-tint: 10%;
 		--switch-on: #34c759;
 		--switch-off: #e3e3e8;
 

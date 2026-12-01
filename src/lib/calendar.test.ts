@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
 	calendarWeek,
 	emptyWeekLogStart,
+	feedWeek,
 	gridStartHour,
 	layoutDay,
 	sessionSpanLabel,
@@ -265,5 +266,46 @@ describe('emptyWeekLogStart', () => {
 	test('a future week: nothing to log', () => {
 		expect(emptyWeekLogStart(week, '2026-11-10', 600)).toBeNull();
 		expect(emptyWeekLogStart([], '2026-11-10', 600)).toBeNull();
+	});
+});
+
+describe('feedWeek', () => {
+	const days = weekDays('2026-11-30');
+	const base = { feedId: 'f', calendar: 'Uni', color: 'teal', location: null };
+	test('timed events split at midnight; points stay; all-day events per covered day', () => {
+		const { segments, allDay } = feedWeek(
+			[
+				{
+					...base,
+					key: 'a',
+					title: 'Night',
+					allDay: false,
+					start: Date.parse('2026-11-30T22:00:00Z'),
+					end: Date.parse('2026-12-01T01:00:00Z')
+				},
+				{
+					...base,
+					key: 'p',
+					title: 'Point',
+					allDay: false,
+					start: Date.parse('2026-12-02T09:00:00Z'),
+					end: Date.parse('2026-12-02T09:00:00Z')
+				},
+				{
+					...base,
+					key: 'h',
+					title: 'Trip',
+					allDay: true,
+					startDay: '2026-12-05',
+					endDay: '2026-12-08'
+				}
+			],
+			days,
+			TZ
+		);
+		expect(segments[0].map((x) => [x.startMin, x.endMin])).toEqual([[23 * 60, 1440]]);
+		expect(segments[1].map((x) => [x.startMin, x.endMin])).toEqual([[0, 2 * 60]]);
+		expect(segments[2].map((x) => [x.startMin, x.endMin])).toEqual([[10 * 60, 10 * 60]]);
+		expect(allDay.map((l) => l.length)).toEqual([0, 0, 0, 0, 0, 1, 1]);
 	});
 });

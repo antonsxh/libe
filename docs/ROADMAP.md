@@ -37,6 +37,8 @@ push_config(id = 1, vapid_public_key, vapid_private_key, subject, last_event_key
             created_at)                                   -- Web Push (0007_web_push), single row
 push_subscriptions(id, device_id → devices UNIQUE, endpoint UNIQUE, p256dh, auth, locale en|de,
                    created_at, last_success_at, last_failure_at, last_failure_status)
+calendar_feeds(id, name, url, color key, enabled, sort_order, body NULL, synced_at, checked_at,
+               error NULL, created_at)          -- subscribed ICS calendars (0010, #46)
 ```
 
 Notes / decisions taken in M0:
@@ -2276,3 +2278,40 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   `notSuperseded` in `server/tasks.ts`).
 - Not yet: editing a series' rule/title, custom weekday sets in the UI, making an existing task
   repeat.
+
+## Subscribed calendars — what exists (#46)
+
+- **What**: an external calendar (a class timetable, Google/iCloud/Outlook/Nextcloud via its
+  iCal/ICS subscription link) shown in the Calendar beside the logged time. Read-only; libe
+  never writes to it and never turns its events into tasks or sessions.
+- **Model** (`drizzle/0010_calendar_feeds.sql`): `calendar_feeds` — name, URL (`webcal://`
+  stored as `https://`), colour key, `enabled`, the last good feed text (`body`), `synced_at`
+  (last success), `checked_at` (last attempt), `error` (`ErrorCode` of the last failure). Up to
+  20 subscriptions.
+- **Parsing** (`#lib/ics.ts`, no dependency): line unfolding, parameters, text escapes; dates
+  in UTC, with `TZID` (IANA, common Windows names, prefixed ids) or floating (the feed's
+  `X-WR-TIMEZONE`, else the server zone). Repeats: `RRULE` DAILY/WEEKLY/MONTHLY/YEARLY with
+  INTERVAL, COUNT, UNTIL, BYDAY (ordinals), BYMONTHDAY, BYMONTH, BYSETPOS; `RDATE`, `EXDATE`,
+  moved/cancelled occurrences (`RECURRENCE-ID`, `STATUS:CANCELLED`). Expanded per shown week in
+  the event's own zone (a weekly 08:15 class stays at 08:15 across DST). Other rule parts are
+  ignored.
+- **Fetching** (`server/calendar-feeds.ts`) is the SSRF surface: http(s) only, redirects
+  followed by hand (≤ 3, each re-checked), every resolved address must be public
+  (`isPrivateAddress`, `#lib/calendar-feeds.ts`) unless `LIBE_CALENDAR_ALLOW_PRIVATE=true` (a
+  calendar on the LAN; the e2e suite sets it), 10 s timeout, 5 MB cap. Known gap: the address
+  is checked before the request, so DNS rebinding between check and connect is not prevented.
+- **Freshness**: adding a feed fetches it first (nothing is stored unless it answers with a
+  calendar). Opening the Calendar fetches feeds whose last attempt is ≥ 15 min old, waiting at
+  most 1.5 s (a slow feed shows its stored copy and is fresh next time); a failing feed keeps
+  showing its stored events. Parsed events are cached in memory per `synced_at`.
+- **Settings → Calendars** (`CalendarFeedList`): rows with the colour tile and the last update
+  ("Couldn't update" in red); a row's sheet edits name, "Show in Calendar" and colour
+  (autosave), shows link and last update, "Update now", "Remove calendar…" (confirmation).
+  "Add calendar" is a dialog: link, optional name (blank = the feed's `X-WR-CALNAME`, else the
+  host), colour.
+- **Calendar**: timed events are `.event.feed` blocks (a softer fill than logged time,
+  secondary text) sharing the overlap lanes with sessions; all-day events sit as chips in the
+  day's sticky header. A tap opens the details (time, place, calendar) with "Log this time" for
+  an event that has begun (the log dialog with its span, up to now). A week with only feed
+  events is not empty.
+- Not yet: feed events on Home's day plan, per-event colours, editing a feed's link.

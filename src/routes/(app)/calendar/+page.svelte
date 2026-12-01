@@ -11,6 +11,8 @@
 	import WeekNav from '#lib/components/WeekNav.svelte';
 	import WeekGrid from '#lib/components/calendar/WeekGrid.svelte';
 	import SessionDialog, { type SessionEditor } from '#lib/components/calendar/SessionDialog.svelte';
+	import FeedEventDialog from '#lib/components/calendar/FeedEventDialog.svelte';
+	import type { FeedEvent } from '#lib/calendar-feeds.ts';
 	import {
 		calendarWeek,
 		emptyWeekLogStart,
@@ -140,13 +142,40 @@
 	 * A week without any session (none logged, no live one, no planned blocks shown): one
 	 * symbol, one sentence and "Log time" instead of an empty grid. The week nav stays.
 	 */
-	const empty = $derived(!live && data.sessions.length === 0 && data.blocks.length === 0);
+	const empty = $derived(
+		!live && data.sessions.length === 0 && data.blocks.length === 0 && data.feedEvents.length === 0
+	);
 	const emptyLog = $derived(
 		emptyWeekLogStart(dayList, data.today, wallMinutes(data.now, data.timeZone))
 	);
 	function logFromEmpty() {
 		const at = emptyWeekLogStart(dayList, data.today, wallMinutes(serverNow(), data.timeZone));
 		if (at) openLog(at.day, at.minute);
+	}
+
+	/* ── A subscribed calendar's event (#46): details, "Log this time" ─────── */
+	let feedEvent = $state<FeedEvent | null>(null);
+	/** "Log this time" was tapped: the log dialog opens once the details are gone. */
+	let pendingLog: SessionEditor | null = null;
+	function logFeedEvent(ev: Extract<FeedEvent, { allDay: false }>) {
+		// Up to now at most — a log can't reach into the future.
+		const end = Math.min(ev.end, serverNow());
+		const endMs = Math.max(end, ev.start + 60_000);
+		pendingLog = {
+			taskId: null,
+			day: dayOf(ev.start),
+			start: wallClock(ev.start, data.timeZone),
+			endDay: dayOf(endMs),
+			end: wallClock(endMs, data.timeZone)
+		};
+	}
+	function feedClosed() {
+		feedEvent = null;
+		if (pendingLog) {
+			editorKey++;
+			editor = pendingLog;
+			pendingLog = null;
+		}
 	}
 
 	/** Empty slot: that day at the clicked time, 30 minutes. */
@@ -233,13 +262,27 @@
 			days={data.days}
 			{week}
 			blocks={data.blocks}
+			feedEvents={data.feedEvents}
 			timeZone={data.timeZone}
 			{now}
 			{selected}
 			onedit={openEdit}
 			onlog={openLog}
+			onfeed={(ev) => (feedEvent = ev)}
 		/>
 	</DaySwipe>
+{/if}
+
+{#if feedEvent}
+	{#key feedEvent.key}
+		<FeedEventDialog
+			event={feedEvent}
+			timeZone={data.timeZone}
+			{now}
+			onclose={feedClosed}
+			onlog={logFeedEvent}
+		/>
+	{/key}
 {/if}
 
 {#if editor}
