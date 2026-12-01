@@ -25,10 +25,11 @@ pomodoro_runs(id, task_id, phase focus|short_break|long_break, round, phase_star
               phase_min, ended_at, created_at)                     -- M4, active run = ended_at NULL
 settings(id = 1, pomodoro_focus_min, pomodoro_short_break_min, pomodoro_long_break_min,
          pomodoro_long_break_every, pomodoro_auto_start, language auto|en|de, display_name,
-         avatar_color, avatar_emoji, daily_goal_min, streak_rest_days, onboarded_at, updated_at)
+         avatar_color, avatar_emoji, daily_goal_min, streak_rest_days, onboarded_at, labs text[],
+         updated_at)
                                                        -- M4, single row; language: 0003_ui_language;
                                                        -- profile 0004/0005; rest days 0006;
-                                                       -- first-run flow 0008 (O2)
+                                                       -- first-run flow 0008 (O2); labs 0011 (#48)
 devices(id, token_hash UNIQUE, name, kind browser|pwa|tauri, user_agent, paired_at, last_seen_at,
         cookie_renewed_at, revoked_at)                                    -- M7 (0002_devices)
 pairing_codes(id, code_hash, expires_at, used_at, attempts, created_by_device_id → devices,
@@ -39,6 +40,10 @@ push_subscriptions(id, device_id → devices UNIQUE, endpoint UNIQUE, p256dh, au
                    created_at, last_success_at, last_failure_at, last_failure_status)
 calendar_feeds(id, name, url, color key, enabled, sort_order, body NULL, synced_at, checked_at,
                error NULL, created_at)          -- subscribed ICS calendars (0010, #46)
+webhooks(id, name, url, secret, events text[], enabled, created_at)  -- Labs webhooks (0011, #48)
+webhook_deliveries(id, webhook_id → webhooks, event, key, body, status pending|delivered|failed,
+                   attempts, next_attempt_at, last_status, error, delivered_at, created_at)
+                   UNIQUE (webhook_id, key)
 ```
 
 Notes / decisions taken in M0:
@@ -2315,3 +2320,40 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   an event that has begun (the log dialog with its span, up to now). A week with only feed
   events is not empty.
 - Not yet: feed events on Home's day plan, per-event colours, editing a feed's link.
+
+## Labs and accountability webhooks — what exists (#48)
+
+- **Settings → Labs** (`?section=labs`, a purple flask tile; on phones a group near the end of
+  the list): experimental features that stay off until switched on and may change or go away.
+  The choice is global — `settings.labs`, the enabled keys of `LAB_FEATURES` (`#lib/labs.ts`);
+  unknown keys are dropped when read, so retiring a lab needs no migration. One switch per lab,
+  autosaved (`labs` action). A lab that is off hides its UI and stops its background work, but
+  keeps its data.
+- **First lab — accountability webhooks**: libe sends its reviews as signed JSON to up to five
+  URLs, e.g. a T3 Code scheduled task "On webhook" whose agent reviews them and talks them
+  through with you (setup: `docs/WEBHOOKS.md`).
+  - **Events**: `daily_review` (yesterday, sent after midnight in the server's `TZ`),
+    `weekly_review` (last Monday–Sunday, sent on Monday), `test` ("Send test": today so far,
+    `partial: true`, not retried). Only the latest finished period is sent, and only if the
+    webhook existed before it ended (`dueReviews`) — no backfill after downtime.
+  - **Payload** `libe.review.v1` (`buildReviewPayload`, `#lib/webhooks.ts`): period, goal and
+    rest days, totals (logged/quest/Other minutes, planned minutes, tasks planned/done/open,
+    overdue count, goal days reached), per day, per quest (with weekly budget), Other, the
+    period's tasks (title, quest, planned/logged minutes, done), the overdue tasks and the
+    streak through yesterday (live for a test). Same attribution as stats/streaks (a session
+    counts on the day it started). Lists are capped at 200 tasks / 100 overdue (`truncated`).
+  - **Requests**: `POST`, `x-libe-event`, `x-libe-delivery-id` (stable per review and webhook
+    — the receiver's duplicate key), `x-libe-signature: sha256=<hex HMAC-SHA256 of the body>`
+    with a server-generated secret (shown in the webhook's sheet, "New secret" rotates it).
+  - **Delivery** (`server/webhooks.ts`, `server/webhook-scheduler.ts`): a pass every minute and
+    right after Labs/webhook changes queues due reviews once (`UNIQUE (webhook_id, key)`, body
+    built once, so retries send identical bytes) and sends pending ones, each attempt claimed
+    by a compare-and-set lease. 2xx = delivered; no answer, 408/409/425/429 and 5xx retry after
+    1 min, 5 min, 15 min, 1 h, 3 h; anything else (incl. redirects, which are not followed)
+    fails. The newest 20 deliveries per webhook are kept; the sheet shows the last five.
+  - **SSRF guard**: https and public addresses only (`checkPublicHost`, `server/outbound.ts`,
+    shared with the calendar feeds) unless `LIBE_WEBHOOK_ALLOW_PRIVATE=true` (a receiver on
+    the same host, the LAN or Tailscale; it also allows plain http). 10 s timeout, the answer's
+    body is never read. Same DNS-rebinding gap as the calendar fetch.
+- Not yet: a configurable send time, per-webhook choice of what is included, backfilling
+  missed periods.

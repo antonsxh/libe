@@ -77,7 +77,8 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
   **`$app/env/private`** / `$app/env/public`. Add new vars there. Current: `DATABASE_URL`,
   `LIBE_SETUP_SECRET` (≥ 12 chars; unset = `/setup` disabled; the UI calls it "server
   password"), `LIBE_CALENDAR_ALLOW_PRIVATE` (`true` = subscribed calendars may be fetched
-  from private/loopback addresses; off by default), `LIBE_PUSH_TEST_ENDPOINT_ORIGIN`
+  from private/loopback addresses; off by default), `LIBE_WEBHOOK_ALLOW_PRIVATE` (`true` =
+  Labs webhooks may go to private/loopback addresses and plain http), `LIBE_PUSH_TEST_ENDPOINT_ORIGIN`
   (e2e only: one loopback origin push subscriptions may use; unset in production). adapter-node reads `ORIGIN`,
   `PROTOCOL_HEADER`, `ADDRESS_HEADER`, `XFF_DEPTH`, `PORT`, `HOST` itself.
 - Kit 3 CSRF: non-GET requests that are form-encoded **or have no body/content-type** must come
@@ -159,8 +160,8 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
 - **Settings** (AB1, `routes/(app)/settings`, pieces in `components/settings/`): phones
   (≤ 720px) show one large title and inset grouped sections like iOS Settings — the profile
   row, "Your day" (Daily goal, Rest days), "Focus" (Pomodoro, the Auto-start switch), "Calendars"
-  (subscribed ICS feeds + "Add calendar"), "This device" (Notifications switch, Appearance, Language), "Devices" (rows + "Pair a device"), and "Desktop
-  app" only inside the app; rows show the current value and open a `Dialog` sheet with the
+  (subscribed ICS feeds + "Add calendar"), "This device" (Notifications switch, Appearance, Language), "Devices" (rows + "Pair a device"), "Labs"
+  (see below), and "Desktop app" only inside the app; rows show the current value and open a `Dialog` sheet with the
   editor. Wider screens show macOS System Settings: a sidebar (profile on top, then the
   sections with their tiles, the selected one on `--sidebar-active-bg`) and the section's
   editors inline. The section is `?section=` (`#lib/settings-sections.ts`: `requestedSection`,
@@ -299,6 +300,22 @@ timer.serverNow)` so today moves live with the timer.
   today, idempotent). Deleting an occurrence goes through `deleteTask` (records the skip);
   "Stop repeating" is the shared `stopRepeat` action. A missed occurrence stops being overdue
   once a later one is due (`superseded` / `notSuperseded`).
+- **Labs** (#48, `?section=labs`, `components/settings/LabsSection.svelte`): experimental
+  features, off until switched on — `settings.labs` holds the enabled keys of `LAB_FEATURES`
+  (`#lib/labs.ts`; unknown keys are dropped when read, so retiring a lab needs no migration).
+  One `Switch` per lab (the `labs` action, autosave); a lab that is off hides its UI and stops
+  its background work. A new experiment goes here first.
+- **Accountability webhooks** (the first lab, `docs/WEBHOOKS.md`): reviews as signed JSON to up
+  to five URLs (e.g. a T3 Code "On webhook" task). Rules, payload (`libe.review.v1`,
+  `buildReviewPayload`), `dueReviews`, retries in `#lib/webhooks.ts`; data, review building and
+  sending in `server/webhooks.ts`; a minute pass in `server/webhook-scheduler.ts` (started by
+  `init`, `kickWebhooks()` after Settings changes). A delivery's body is built once and every
+  attempt is claimed by a compare-and-set, so retries resend the same bytes and nothing goes
+  out twice at once. Outbound URLs go through `checkPublicHost` (`server/outbound.ts`, shared
+  with the calendar feeds) — https and public addresses only unless
+  `LIBE_WEBHOOK_ALLOW_PRIVATE`; never a plain `fetch` of a stored URL. UI:
+  `components/settings/WebhookList.svelte` (rows, sheet with secret, T3 Code values, "Send
+  test", deliveries).
 - **Subscribed calendars** (#46): ICS feeds in `calendar_feeds`, added/edited in Settings →
   Calendars (`components/settings/CalendarFeedList.svelte`, actions `addCalendar`,
   `updateCalendar`, `refreshCalendar`, `deleteCalendar`), shown read-only in the Calendar
@@ -456,7 +473,7 @@ timer.serverNow)` so today moves live with the timer.
 Playwright (`@playwright/test`, pinned) in `e2e/`: config `e2e/playwright.config.ts`, specs per
 feature in `e2e/specs/` (quests, home, plan, focus, calendar, review, auth, pwa, pages, mobile,
 i18n, palette, profile, streak, mobile-polish, day-view, push, overdue, onboarding, settings,
-recurring, calendar-feeds),
+recurring, calendar-feeds, webhooks),
 helpers in `e2e/support/` (`settings.ts`: `openSettings` — the sheet on phones, the pane
 on wider screens — `choose`, `closeSheet`), the Tauri spec in `e2e/tauri/`. Artefacts (traces/screenshots only on
 failure, HTML report, auth state) go to the ignored `e2e/.output/`.
@@ -473,6 +490,8 @@ failure, HTML report, auth state) go to the ignored `e2e/.output/`.
   in `serverEnv`) and decrypts what it receives (`e2e/support/web-push.ts`).
   `calendar-feeds.spec.ts` serves ICS feeds from a fake calendar host on :3130
   (`e2e/support/fake-ics.ts`; `serverEnv` sets `LIBE_CALENDAR_ALLOW_PRIVATE`).
+  `webhooks.spec.ts` records reviews on a fake receiver on :3131
+  (`e2e/support/fake-webhook.ts`; `serverEnv` sets `LIBE_WEBHOOK_ALLOW_PRIVATE`).
 - **Projects**: `desktop` (1600×1000 Chromium, everything except `@mobile-only`),
   `mobile-iphone` / `mobile-ipad` (`isMobile`, `hasTouch`, iOS UA; only tests whose title
   contains `@mobile` or `@mobile-only`). `workers: 1` — one DB, one active timer.
@@ -498,7 +517,7 @@ failure, HTML report, auth state) go to the ignored `e2e/.output/`.
    "the page loads" belongs only in `pages.spec.ts` (one test per page).
 2. Create your own data with unique names (`uid()`), or read seed data without changing it.
    Never depend on test order or on another test's leftovers (`--repeat-each=2` must pass).
-   Global state (the timer, pomodoro settings, language, profile, daily goal, rest days) is reset in `beforeEach`/`afterEach`.
+   Global state (the timer, pomodoro settings, language, profile, daily goal, rest days, labs) is reset in `beforeEach`/`afterEach`.
 3. No fixed sleeps: Playwright's auto-waiting `expect`, `expect.poll` (DB), `actionDone`.
    Shift time in the DB (`started_at - interval '…'`) instead of waiting for it.
 4. Don't re-test pure logic the unit tests cover (`src/**/*.test.ts`) — test its integration.

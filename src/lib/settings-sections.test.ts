@@ -24,7 +24,8 @@ test('availableSections: notifications outside the desktop app, the app section 
 		'notifications',
 		'appearance',
 		'language',
-		'devices'
+		'devices',
+		'labs'
 	]);
 	expect(availableSections({ desktopApp: true })).toEqual([
 		'profile',
@@ -34,6 +35,7 @@ test('availableSections: notifications outside the desktop app, the app section 
 		'appearance',
 		'language',
 		'devices',
+		'labs',
 		'desktop'
 	]);
 });

@@ -30,6 +30,19 @@ import {
 	parseCalendarColor,
 	parseCalendarName
 } from '#lib/calendar-feeds.ts';
+import { parseLabsForm } from '#lib/labs.ts';
+import { parseWebhookEvents, parseWebhookName } from '#lib/webhooks.ts';
+import {
+	addWebhook,
+	deleteWebhook,
+	getLabs,
+	listWebhooks,
+	rotateWebhookSecret,
+	saveLabs,
+	sendTestWebhook,
+	updateWebhook
+} from '#lib/server/webhooks.ts';
+import { kickWebhooks } from '#lib/server/webhook-scheduler.ts';
 import { THEME_COOKIE, THEME_MAX_AGE_S, isTheme, parseTheme } from '#lib/theme.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -37,6 +50,9 @@ export const load = (async ({ cookies, locals, url }) => ({
 	devices: await listDevices(),
 	/** Subscribed calendars (#46). */
 	calendars: await listFeeds(),
+	/** Settings → Labs (#48): the experimental features turned on, and the webhooks. */
+	labs: await getLabs(),
+	webhooks: await listWebhooks(),
 	currentId: locals.device!.id,
 	now: Date.now(),
 	/** `?pair` (avatar menu "Pair new device") opens the pairing dialog. */
@@ -266,6 +282,113 @@ export const actions = {
 				error: i18n(locals.locale).errors.calendarUnknown
 			});
 		return { intent: 'deleteCalendar' as const };
+	},
+
+	/** Settings → Labs (#48): one switch per experimental feature (autosave). */
+	labs: async ({ request }) => {
+		await saveLabs(parseLabsForm(await request.formData()));
+		kickWebhooks();
+		return { intent: 'labs' as const, saved: true };
+	},
+
+	/**
+	 * Add an accountability webhook (Labs): `url`, optional `name` (blank = the host), the
+	 * checked `event`s. The URL is checked (https, a public host) before anything is stored.
+	 */
+	addWebhook: async ({ request, locals }) => {
+		const form = await request.formData();
+		const t = i18n(locals.locale);
+		const raw = String(form.get('name') ?? '');
+		const name = raw.trim() ? parseWebhookName(raw) : null;
+		const events = parseWebhookEvents(form.getAll('event'));
+		const failure = (error: ErrorCode) =>
+			fail(400, { intent: 'addWebhook' as const, id: null, error: t.errors[error] });
+		if (name && !name.ok) return failure(name.error);
+		if (!events.ok) return failure(events.error);
+		const added = await addWebhook({
+			url: form.get('url'),
+			name: name?.value ?? null,
+			events: events.value
+		});
+		if (!added.ok) return failure(added.error);
+		kickWebhooks();
+		return { intent: 'addWebhook' as const, saved: true, id: added.id };
+	},
+
+	/** A webhook's name, URL, reviews and switch (autosave). */
+	updateWebhook: async ({ request, locals }) => {
+		const form = await request.formData();
+		const id = form.get('id');
+		const t = i18n(locals.locale);
+		const failure = (status: number, error: ErrorCode) =>
+			fail(status, {
+				intent: 'updateWebhook' as const,
+				id: isUuid(id) ? id : null,
+				error: t.errors[error]
+			});
+		if (!isUuid(id)) return failure(404, 'webhookUnknown');
+		const name = parseWebhookName(form.get('name'));
+		const events = parseWebhookEvents(form.getAll('event'));
+		if (!name.ok) return failure(400, name.error);
+		if (!events.ok) return failure(400, events.error);
+		const updated = await updateWebhook(id, {
+			name: name.value,
+			url: form.get('url'),
+			events: events.value,
+			enabled: form.get('enabled') === 'on'
+		});
+		if (!updated.ok)
+			return updated.error === 'unknown'
+				? failure(404, 'webhookUnknown')
+				: failure(400, updated.error);
+		kickWebhooks();
+		return { intent: 'updateWebhook' as const, id, saved: true };
+	},
+
+	/** A new signing secret for a webhook. */
+	rotateWebhookSecret: async ({ request, locals }) => {
+		const id = (await request.formData()).get('id');
+		if (!isUuid(id) || !(await rotateWebhookSecret(id)))
+			return fail(404, {
+				intent: 'rotateWebhookSecret' as const,
+				id: null,
+				error: i18n(locals.locale).errors.webhookUnknown
+			});
+		return { intent: 'rotateWebhookSecret' as const, id, saved: true };
+	},
+
+	/** "Send test": today's review so far, sent now; the answer's status comes back. */
+	testWebhook: async ({ request, locals }) => {
+		const id = (await request.formData()).get('id');
+		const t = i18n(locals.locale);
+		const unknown = () =>
+			fail(404, {
+				intent: 'testWebhook' as const,
+				id: null,
+				error: t.errors.webhookUnknown,
+				status: null
+			});
+		if (!isUuid(id)) return unknown();
+		const result = await sendTestWebhook(id);
+		if (!result) return unknown();
+		if (!result.ok)
+			return fail(502, {
+				intent: 'testWebhook' as const,
+				id,
+				error: t.errors[result.error],
+				status: result.status || null
+			});
+		return { intent: 'testWebhook' as const, id, error: null, status: result.status };
+	},
+
+	deleteWebhook: async ({ request, locals }) => {
+		const id = (await request.formData()).get('id');
+		if (!isUuid(id) || !(await deleteWebhook(id)))
+			return fail(404, {
+				intent: 'deleteWebhook' as const,
+				error: i18n(locals.locale).errors.webhookUnknown
+			});
+		return { intent: 'deleteWebhook' as const };
 	},
 
 	/** Pomodoro settings (same dialog as the Focus screen's gear). */

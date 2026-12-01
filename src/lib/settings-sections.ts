@@ -18,6 +18,7 @@ export const SETTINGS_SECTIONS = [
 	'appearance',
 	'language',
 	'devices',
+	'labs',
 	'desktop'
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

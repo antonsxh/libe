@@ -6,6 +6,7 @@
 	import {
 		Bell,
 		CalendarDays,
+		FlaskConical,
 		ChevronLeft,
 		ChevronRight,
 		Contrast,
@@ -26,6 +27,7 @@
 	import DesktopAppSection from '#lib/components/settings/DesktopAppSection.svelte';
 	import DeviceList from '#lib/components/settings/DeviceList.svelte';
 	import GoalEditor from '#lib/components/settings/GoalEditor.svelte';
+	import LabsSection from '#lib/components/settings/LabsSection.svelte';
 	import LanguageEditor from '#lib/components/settings/LanguageEditor.svelte';
 	import NotificationsGroup from '#lib/components/settings/NotificationsGroup.svelte';
 	import PairDeviceDialog from '#lib/components/settings/PairDeviceDialog.svelte';
@@ -231,6 +233,21 @@
 			? { id: form.id ?? null, error: form.error }
 			: null
 	);
+	/** The last webhook action's answer (Labs): an inline error or a test result. */
+	const hookResult = $derived.by(() => {
+		if (
+			form?.intent !== 'updateWebhook' &&
+			form?.intent !== 'testWebhook' &&
+			form?.intent !== 'rotateWebhookSecret'
+		)
+			return null;
+		return {
+			intent: form.intent,
+			id: 'id' in form ? (form.id ?? null) : null,
+			error: 'error' in form ? (form.error ?? null) : null,
+			status: 'status' in form ? (form.status ?? null) : null
+		};
+	});
 	const renameError = $derived(
 		form?.intent === 'rename' && 'error' in form && form.error
 			? { id: form.id ?? null, error: form.error }
@@ -245,6 +262,7 @@
 		appearance: 'var(--tile-appearance)',
 		language: 'var(--tile-language)',
 		devices: 'var(--tile-devices)',
+		labs: 'var(--tile-labs)',
 		desktop: 'var(--tile-neutral)'
 	};
 	const SECTION_ICON = {
@@ -255,6 +273,7 @@
 		appearance: Contrast,
 		language: Globe,
 		devices: MonitorSmartphone,
+		labs: FlaskConical,
 		desktop: Monitor
 	};
 	const sidebarSections = $derived(
@@ -375,6 +394,14 @@
 				onpair={() => (pairOpen = true)}
 			/>
 
+			<LabsSection
+				header={t.settings.sections.labs}
+				labs={data.labs}
+				webhooks={data.webhooks}
+				{now}
+				{hookResult}
+			/>
+
 			{#if tauri}
 				<DesktopAppSection serverVersion={data.serverVersion} variant="group" />
 			{/if}
@@ -464,6 +491,8 @@
 						{renameError}
 						onpair={() => (pairOpen = true)}
 					/>
+				{:else if section === 'labs'}
+					<LabsSection labs={data.labs} webhooks={data.webhooks} {now} {hookResult} />
 				{:else if section === 'desktop'}
 					<DesktopAppSection serverVersion={data.serverVersion} variant="pane" />
 				{/if}
