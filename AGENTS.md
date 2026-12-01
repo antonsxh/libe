@@ -538,6 +538,12 @@ run on `main` and on a twice-hourly best-effort schedule: `main` moved and the l
 promotion of the latest nightly, or a `vX.Y.Z` tag): GitHub release with desktop installers +
 `ghcr.io/antonsxh/libe` tags (`nightly` / `stable`, `latest`, versions).
 
+- On pull requests `ci.yml` runs only the slow jobs (e2e, Tauri, Nix, Docker) the changed
+  files can affect (job `changes`, rules in `scripts/ci-scope.ts`); `verify` always runs, and
+  pushes to `main`, dispatches and releases run everything. A file no rule knows runs
+  everything, and `ci-scope.test.ts` fails on any tracked file without a rule: when a job starts
+  reading a new path, or you add a new kind of file, add its rule. The one check to require is
+  `CI result` (green when every job passed or was skipped).
 - Versions: `package.json` = last stable release; `scripts/release.ts set-version` keeps
   `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` equal — never bump by hand.
   Release logic lives in `scripts/release.ts` (unit tests next to it; `bun run test` covers `scripts/`).
