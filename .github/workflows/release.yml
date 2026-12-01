@@ -262,7 +262,7 @@ jobs:
           docker pull $image:$VERSION   # or :$channel_tag
           \`\`\`
 
-          In \`compose.yaml\` set \`LIBE_IMAGE=$image:$channel_tag\` (see the README).
+          In \`compose.yaml\` set \`LIBE_IMAGE=$image:$channel_tag\` (see docs/SELF_HOSTING.md).
 
           ### Desktop app
 

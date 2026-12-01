@@ -1,98 +1,105 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<p align="center">
+  <img src="assets/icon.svg" width="80" height="80" alt="">
+</p>
 
-# libe
+<h1 align="center">libe</h1>
 
-A calm, dark planner that ties every hour to a few quests.
-SvelteKit 3 · Svelte 5 · Bun · Drizzle + Postgres · Docker Compose · Tauri 2 desktop shell ·
-installable on iPhone/iPad as a home-screen web app.
+<p align="center">
+  <b>Every hour, tied to what matters.</b><br>
+  A calm, self-hosted planner: a few long-running quests, today's tasks, a focus timer<br>
+  and an honest look at where your week went.
+</p>
 
-## Run with Docker
+<p align="center">
+  <a href="#quick-start">Install</a> ·
+  <a href="https://github.com/antonsxh/libe/releases">Desktop app</a> ·
+  <a href="docs/SELF_HOSTING.md">Self-hosting guide</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a>
+</p>
 
-```sh
-cp .env.example .env          # set LIBE_SETUP_SECRET (openssl rand -base64 24)
-docker compose up -d          # pulls ghcr.io/antonsxh/libe:stable
-# → http://localhost:3000   (migrations run automatically on start)
-```
+<p align="center">
+  Self-hosted · No accounts, your devices are the login · Web, iPhone/iPad, macOS, Windows, Linux · English &amp; Deutsch
+</p>
 
-Images (linux/amd64 + arm64) are published by the release pipeline: `:stable` / `:latest`
-(newest stable release), `:nightly` (at most every 6 h when `main` changed), and exact
-versions (`:0.2.0`, `:0.2`, `:0.2.1-nightly.20261119.12`). Pick one with `LIBE_IMAGE` in
-`.env`; update with `docker compose pull && docker compose up -d`. `docker compose up --build`
-builds the checkout instead. Releases, channels and desktop installers:
-[docs/RELEASING.md](docs/RELEASING.md).
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/home-light.png">
+  <img src="docs/media/home-dark.png" alt="libe's Home: the greeting and today's date, a Next up card with Start focus, today's tasks coloured by quest, and the daily plan with the current time">
+</picture>
 
-Open the app, you land on **/setup**: enter `LIBE_SETUP_SECRET` and a name for this device.
-Every other device (browser, phone, desktop app) is then paired with a short code: on a paired
-device open the avatar menu → **Pair new device**, and type the 6-digit code (or scan the QR
-code) on the new one. There are no user accounts or passwords — devices are the sign-in.
-Paired devices are listed (and can be renamed or revoked) under **Settings**.
+## How it works
 
-`/setup` stays available as a recovery path if you lose every paired device — whoever knows
-the server's secret owns the server anyway. Unset `LIBE_SETUP_SECRET` to switch it off
-(`compose.yaml` requires it, so comment it out there too).
+1. **Pick a few quests.** Long-running goals — "Run a half marathon", "Launch my idea" — each
+   with a colour, an emoji and an optional weekly time budget.
+2. **Plan your days.** Give each quest small next steps and put them on the days of the week,
+   or keep them in the backlog. Tasks without a quest go under _Other_.
+3. **Focus.** Start a Pomodoro, a countdown or an open stopwatch on a task. Every minute is
+   logged against its quest.
+4. **Review.** See where the week and the quarter went, per quest and against your budgets.
 
-Env overrides: `POSTGRES_PASSWORD`, `LIBE_PORT`, `LIBE_ORIGIN`, `TZ`, `LIBE_SETUP_SECRET`, `LIBE_IMAGE`.
+<p align="center">
+  <img src="docs/media/plan.png" width="49%" alt="The Plan page: a backlog grouped by quest and one column of tasks per day of the week">
+  <img src="docs/media/review.png" width="49%" alt="The weekly review: quest hours against the target, hours per day and hours per quest against each budget">
+</p>
 
-### HTTPS (needed for iPhone/iPad, service worker and secure cookies)
+## Features
 
-The easiest way is the bundled Caddy overlay, which gets a Let's Encrypt certificate:
+- **Home** — the next step to take, today's tasks in one list, overdue tasks you can move to
+  today, and a small timeline of the day.
+- **Plan** — the week as columns with drag & drop, a backlog per quest and repeating tasks.
+- **Focus timer** — Pomodoro, countdown or open-ended; synced live between all your devices.
+- **Calendar** — the time you logged, your planned time blocks and your subscribed calendars
+  (ICS) in one week view; log or correct time by hand.
+- **Review** — week and quarter, per quest, compared with the time before.
+- **Daily goal and streaks** — a ring that fills as you work, with rest days that don't break
+  the streak.
+- **Command palette** — <kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>K</kbd> to jump to any page, quest
+  or task.
+- **Notifications** — when a focus phase ends, plus a badge with today's open tasks.
+- **Dark and light**, **English and German**, made for phones as much as for big screens.
 
-```sh
-# .env: LIBE_DOMAIN=libe.example.com  (DNS → this host, ports 80/443 open)
-docker compose -f compose.yaml -f compose.caddy.yaml up -d
-```
+<p align="center">
+  <img src="docs/media/phone-home.png" width="32%" alt="Home on an iPhone, with the Next up card and the tab bar">
+  <img src="docs/media/phone-review.png" width="32%" alt="The quarter review on an iPhone: three figures and quest hours per week">
+</p>
 
-Behind your own reverse proxy instead: set `LIBE_ORIGIN=https://libe.example.com` (→ the
-app's `ORIGIN`). SvelteKit derives the request protocol from `ORIGIN`, so the device cookie
-gets `Secure` and form posts pass the CSRF check. Alternatively set `PROTOCOL_HEADER=x-forwarded-proto`
-and `HOST_HEADER=x-forwarded-host` and make sure the proxy sends them. For correct client IPs
-in the pairing rate limit set `ADDRESS_HEADER=X-Forwarded-For` and `XFF_DEPTH=1` (one proxy).
-The timer is a server-sent event stream: disable response buffering for `/api/timer/stream`
-(Caddy does this automatically; nginx: `proxy_buffering off;`).
+## Quick start
 
-## iPhone / iPad (home-screen app)
-
-1. Open your libe **https** URL in Safari.
-2. Share → **Add to Home Screen** → Add.
-3. Open libe from the home screen and pair it there (enter a code from a paired device, or
-   scan the QR code with the Camera app and then continue inside the home-screen app).
-   The home-screen app has its own cookie store, separate from Safari, so it is paired as its
-   own device (shown as "Home-screen app" in Settings).
-
-The app runs full-screen (dark status bar, safe-area aware), keeps the timer in sync when you
-come back to it, and shows an offline page when the server can't be reached.
-
-**Notifications** (iOS 16.4+): in the home-screen app open Settings → Notifications → **Turn on
-notifications** and allow them. libe then tells you when a focus countdown or a pomodoro phase
-ends, and the app icon shows today's open tasks. Needs HTTPS; nothing to configure on the
-server (its push keys are generated on first use).
-
-## Desktop app (Tauri 2)
-
-A thin native window around your server (macOS, Windows, Linux) that keeps its device token in
-the OS keychain. Installers (unsigned) are attached to every
-[GitHub release](https://github.com/antonsxh/libe/releases). Build instructions, pairing and
-limitations: [docs/TAURI.md](docs/TAURI.md).
-
-**NixOS** (x86_64, aarch64): the repository is a flake, with released builds in the binary
-cache `libe.cachix.org`:
+You need Docker with Compose.
 
 ```sh
-nix run github:antonsxh/libe/channel/stable      # or channel/nightly
+git clone https://github.com/antonsxh/libe.git && cd libe
+cp .env.example .env    # set LIBE_SETUP_SECRET, e.g. openssl rand -base64 24
+docker compose up -d
 ```
 
-As a system package, with updates through `nix flake update libe` or `system.autoUpgrade`:
-[docs/NIXOS.md](docs/NIXOS.md).
+Open <http://localhost:3000>, enter the server password from `.env` and give this device a
+name — you're in. Add more devices with a 6-digit pairing code from **Settings → Devices**.
 
-## Develop
+For HTTPS (needed on iPhone/iPad and for notifications), updates, backups and running behind
+your own reverse proxy, see the **[self-hosting guide](docs/SELF_HOSTING.md)**.
 
-```sh
-bun install
-cp .env.example .env              # LIBE_SETUP_SECRET=dev-setup-secret is fine locally
-bun run db:dev                    # or: docker compose up -d db
-bun run db:migrate
-bun run dev                       # → open /setup, enter the secret
-```
+## Apps
 
-See [AGENTS.md](AGENTS.md) for conventions, [docs/ROADMAP.md](docs/ROADMAP.md) for the plan and
-[CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute — issues and pull requests are welcome.
+|                             |                                                                                                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Browser**                 | Any modern browser, on any device that reaches your server.                                                                                          |
+| **iPhone / iPad**           | Safari → Share → **Add to Home Screen**: full screen, notifications, an offline page. [Details](docs/SELF_HOSTING.md#iphone--ipad-home-screen-app)   |
+| **macOS · Windows · Linux** | A small native app with automatic updates (stable or nightly): [releases](https://github.com/antonsxh/libe/releases), [docs/TAURI.md](docs/TAURI.md) |
+| **NixOS**                   | `nix run github:antonsxh/libe/channel/stable`, or as a system package: [docs/NIXOS.md](docs/NIXOS.md)                                                |
+
+Every app is a window onto your server — the server is the one place your data lives.
+
+## Why libe?
+
+- **For one person's goals**, not for managing a team. Few quests, small steps, real time.
+- **Yours.** It runs on your server, with no accounts, no tracking and no cloud in between.
+- **Calm.** One list for today, one primary button per screen, numbers only where they help.
+
+## Built with
+
+SvelteKit · Svelte 5 · Bun · Postgres with Drizzle · Tauri 2 · Nix
+
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the development
+setup, [AGENTS.md](AGENTS.md) the conventions and [docs/ROADMAP.md](docs/ROADMAP.md) the plan.

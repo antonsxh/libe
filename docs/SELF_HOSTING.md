@@ -1,0 +1,117 @@
+# Self-hosting libe
+
+Everything you need to run libe on your own server: images and updates, configuration, first
+setup and pairing, HTTPS, the iPhone/iPad home-screen app and backups. The short version is in
+the [README](../README.md#quick-start).
+
+## Run with Docker
+
+```sh
+git clone https://github.com/antonsxh/libe.git && cd libe
+cp .env.example .env          # set LIBE_SETUP_SECRET (openssl rand -base64 24)
+docker compose up -d          # pulls ghcr.io/antonsxh/libe:stable
+# → http://localhost:3000   (migrations run automatically on start)
+```
+
+`compose.yaml` runs two containers: the app and Postgres 17 (data in the `pgdata` volume).
+
+### Images and updates
+
+Images (linux/amd64 + arm64) are published by the release pipeline:
+
+| Tag                                  | What                                  |
+| ------------------------------------ | ------------------------------------- |
+| `:stable` / `:latest`                | newest stable release (default)       |
+| `:nightly`                           | at most every 6 h when `main` changed |
+| `:0.2.0`, `:0.2`, `:0.2.1-nightly.…` | exact versions                        |
+
+Pick one with `LIBE_IMAGE` in `.env`; update with `docker compose pull && docker compose up -d`.
+`docker compose up --build` builds the checkout instead. Releases, channels and desktop
+installers: [RELEASING.md](RELEASING.md).
+
+### Configuration
+
+Set these in `.env` next to `compose.yaml`:
+
+| Variable            | Default                        | What                                                 |
+| ------------------- | ------------------------------ | ---------------------------------------------------- |
+| `LIBE_SETUP_SECRET` | — (required)                   | the server password for `/setup` (≥ 12 characters)   |
+| `LIBE_ORIGIN`       | `http://localhost:3000`        | the public URL; use the `https://` URL in production |
+| `LIBE_PORT`         | `3000`                         | host port of the app                                 |
+| `LIBE_IMAGE`        | `ghcr.io/antonsxh/libe:stable` | server image (see above)                             |
+| `POSTGRES_PASSWORD` | `libe`                         | database password                                    |
+| `TZ`                | `Europe/Berlin`                | timezone the server uses for "today"                 |
+| `LIBE_DOMAIN`       | —                              | domain for the bundled Caddy HTTPS proxy             |
+
+## First setup and pairing
+
+Open the app and you land on **/setup**: enter `LIBE_SETUP_SECRET` and a name for this device.
+Every other device (browser, phone, desktop app) is then paired with a short code: on a paired
+device open the avatar menu → **Pair new device**, and type the 6-digit code (or scan the QR
+code) on the new one. There are no user accounts or passwords — devices are the sign-in.
+Paired devices are listed (and can be renamed or revoked) under **Settings**.
+
+`/setup` stays available as a recovery path if you lose every paired device — whoever knows
+the server's secret owns the server anyway. Unset `LIBE_SETUP_SECRET` to switch it off
+(`compose.yaml` requires it, so comment it out there too).
+
+## HTTPS
+
+Needed for the iPhone/iPad home-screen app, notifications, the service worker and secure
+cookies. The easiest way is the bundled Caddy overlay, which gets a Let's Encrypt certificate:
+
+```sh
+# .env: LIBE_DOMAIN=libe.example.com  (DNS → this host, ports 80/443 open)
+docker compose -f compose.yaml -f compose.caddy.yaml up -d
+```
+
+### Behind your own reverse proxy
+
+- Set `LIBE_ORIGIN=https://libe.example.com` (→ the app's `ORIGIN`). SvelteKit derives the
+  request protocol from `ORIGIN`, so the device cookie gets `Secure` and form posts pass the
+  CSRF check. Alternatively set `PROTOCOL_HEADER=x-forwarded-proto` and
+  `HOST_HEADER=x-forwarded-host` and make sure the proxy sends them.
+- For correct client IPs in the pairing rate limit set `ADDRESS_HEADER=X-Forwarded-For` and
+  `XFF_DEPTH=1` (one proxy).
+- The timer is a server-sent event stream: disable response buffering for
+  `/api/timer/stream` (Caddy does this automatically; nginx: `proxy_buffering off;`).
+
+## iPhone / iPad (home-screen app)
+
+1. Open your libe **https** URL in Safari.
+2. Share → **Add to Home Screen** → Add.
+3. Open libe from the home screen and pair it there (enter a code from a paired device, or
+   scan the QR code with the Camera app and then continue inside the home-screen app).
+   The home-screen app has its own cookie store, separate from Safari, so it is paired as its
+   own device (shown as "Home-screen app" in Settings).
+
+The app runs full-screen (dark status bar, safe-area aware), keeps the timer in sync when you
+come back to it, and shows an offline page when the server can't be reached.
+
+**Notifications** (iOS 16.4+): in the home-screen app open Settings → Notifications → **Turn on
+notifications** and allow them. libe then tells you when a focus countdown or a pomodoro phase
+ends, and the app icon shows today's open tasks. Needs HTTPS; nothing to configure on the
+server (its push keys are generated on first use).
+
+## Desktop app
+
+A thin native window around your server (macOS, Windows, Linux) that keeps its device token in
+the OS keychain and updates itself. Installers (unsigned) are attached to every
+[GitHub release](https://github.com/antonsxh/libe/releases); details in [TAURI.md](TAURI.md).
+On NixOS use the flake instead: [NIXOS.md](NIXOS.md).
+
+## Backups
+
+All data lives in Postgres. A dump while the stack runs:
+
+```sh
+docker compose exec -T db pg_dump -U libe libe > libe-$(date +%F).sql
+```
+
+To restore into a fresh stack, start only the database, load the dump, then start the rest:
+
+```sh
+docker compose up -d db
+docker compose exec -T db psql -U libe libe < libe-YYYY-MM-DD.sql
+docker compose up -d
+```
