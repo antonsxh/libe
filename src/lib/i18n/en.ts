@@ -5,6 +5,7 @@
  */
 import { DEVICE_MODEL_NAMES, DEVICE_NAME_MAX } from '#lib/auth.ts';
 import { MANUAL_LOG_MAX_AGE_DAYS } from '#lib/manual-log.ts';
+import { CALENDAR_FEEDS_MAX, CALENDAR_NAME_MAX } from '#lib/calendar-feeds.ts';
 import { DISPLAY_NAME_MAX } from '#lib/profile.ts';
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_GOAL_STEP } from '#lib/daily-goal.ts';
 import { MAX_REST_DAYS } from '#lib/streak.ts';
@@ -270,6 +271,16 @@ export const en = {
 		now: 'now',
 		editAria: (title: string, span: string) => `Edit ${title}, ${span}`,
 		done: 'Done',
+		/** Events of subscribed calendars (#46, Settings → Calendars). */
+		feed: {
+			aria: (title: string, span: string, calendar: string) => `${title}, ${span} (${calendar})`,
+			allDay: 'All day',
+			untitled: 'Untitled event',
+			calendar: 'Calendar',
+			time: 'Time',
+			location: 'Location',
+			logTime: 'Log this time'
+		},
 		/** A week without any logged time: one sentence + one action (Log time). */
 		empty: {
 			title: 'This week is empty',
@@ -615,7 +626,34 @@ export const en = {
 			appearance: 'Appearance',
 			language: 'Language',
 			devices: 'Devices',
+			calendars: 'Calendars',
 			desktop: 'Desktop app'
+		},
+		/** Subscribed calendars (#46). */
+		calendars: {
+			desc: 'Show a timetable or any other calendar beside your logged time. libe only reads it and checks for changes every 15 minutes.',
+			add: 'Add calendar',
+			addTitle: 'Add calendar',
+			addHint:
+				'Paste the calendar’s subscription link (iCal / ICS) — e.g. from your school or university, Google Calendar (“Secret address in iCal format”), iCloud or Outlook.',
+			url: 'Link',
+			urlPlaceholder: 'https://… or webcal://…',
+			name: 'Name',
+			namePlaceholder: 'Name (optional)',
+			colour: 'Colour',
+			show: 'Show in Calendar',
+			updated: 'Updated',
+			updatedAgo: (ago: string) => `Updated ${ago}`,
+			never: 'Not updated yet',
+			hidden: 'Hidden',
+			failed: 'Couldn’t update',
+			updateNow: 'Update now',
+			updating: 'Updating…',
+			adding: 'Adding…',
+			remove: 'Remove calendar…',
+			removeTitle: 'Remove calendar?',
+			removeText: ' will no longer appear in your Calendar.',
+			removeConfirm: 'Remove'
 		},
 		sectionsLabel: 'Settings sections',
 		profileRowHint: 'Name, avatar',
@@ -961,7 +999,22 @@ export const en = {
 		pushEndpointInvalid: 'This push service is not supported.',
 		pushKeysInvalid: 'Invalid push subscription keys.',
 		pushNotSubscribed: 'Notifications are not turned on for this device.',
-		pushSendFailed: 'The push service did not accept the notification.'
+		pushSendFailed: 'The push service did not accept the notification.',
+		// subscribed calendars
+		calendarUrlRequired: 'Paste the calendar’s link.',
+		calendarUrlInvalid: 'Use a calendar link that starts with https://, http:// or webcal://.',
+		calendarUrlPrivate:
+			'This link points into a private network. libe only loads calendars from the internet.',
+		calendarUnreachable: 'The calendar couldn’t be reached. Check the link and try again.',
+		calendarHttpError:
+			'The server didn’t hand out the calendar. Check that the link is still valid.',
+		calendarNotIcs: 'This link doesn’t lead to a calendar (iCal / ICS).',
+		calendarTooLarge: 'This calendar is too large to load.',
+		calendarNameRequired: 'Give the calendar a name.',
+		calendarNameTooLong: `Keep the name to at most ${CALENDAR_NAME_MAX} characters.`,
+		calendarColorInvalid: 'Pick one of the colours.',
+		calendarLimit: `You can add up to ${CALENDAR_FEEDS_MAX} calendars.`,
+		calendarUnknown: 'This calendar no longer exists.'
 	},
 	/** Daily goal (the ring at Home in the nav, Home, Settings). */
 	goal: {

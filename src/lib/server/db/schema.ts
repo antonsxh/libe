@@ -402,6 +402,35 @@ export const pushSubscriptions = pgTable(
 	]
 );
 
+// ─── Subscribed calendars (#46) ─────────────────────────────────────────────
+
+/**
+ * An external calendar (ICS feed) shown in the Calendar beside the logged time. The server
+ * fetches `url` (SSRF-guarded, `server/calendar-feeds.ts`) and keeps the last good copy in
+ * `body`, so a feed that is briefly down still shows its events; rules in
+ * `#lib/calendar-feeds.ts`, parsing in `#lib/ics.ts`.
+ */
+export const calendarFeeds = pgTable('calendar_feeds', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	name: text('name').notNull(),
+	/** http(s) URL (`webcal://` stored as `https://`). */
+	url: text('url').notNull(),
+	/** Key of `QUEST_COLORS`. */
+	color: text('color').notNull().default('blue'),
+	/** Off = kept, but not shown in the Calendar (and not fetched). */
+	enabled: boolean('enabled').notNull().default(true),
+	order: integer('sort_order').notNull().default(0),
+	/** The last ICS text that parsed; null until the first successful fetch. */
+	body: text('body'),
+	/** Last successful fetch. */
+	syncedAt: timestamp('synced_at', { withTimezone: true }),
+	/** Last attempt (successful or not). */
+	checkedAt: timestamp('checked_at', { withTimezone: true }),
+	/** `ErrorCode` of the last failed attempt; null after a success. */
+	error: text('error'),
+	createdAt: createdAt()
+});
+
 // ─── Relations (for `db.query.*`) ───────────────────────────────────────────
 
 export const questsRelations = relations(quests, ({ many }) => ({ tasks: many(tasks) }));

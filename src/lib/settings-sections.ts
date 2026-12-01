@@ -13,6 +13,7 @@ export const SETTINGS_SECTIONS = [
 	'profile',
 	'goal',
 	'focus',
+	'calendars',
 	'notifications',
 	'appearance',
 	'language',

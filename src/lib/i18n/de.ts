@@ -6,6 +6,7 @@
  */
 import { DEVICE_NAME_MAX } from '#lib/auth.ts';
 import { MANUAL_LOG_MAX_AGE_DAYS } from '#lib/manual-log.ts';
+import { CALENDAR_FEEDS_MAX, CALENDAR_NAME_MAX } from '#lib/calendar-feeds.ts';
 import { DISPLAY_NAME_MAX } from '#lib/profile.ts';
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_GOAL_STEP } from '#lib/daily-goal.ts';
 import { MAX_REST_DAYS } from '#lib/streak.ts';
@@ -249,6 +250,15 @@ export const de: Messages = {
 		now: 'jetzt',
 		editAria: (title, span) => `${title} bearbeiten, ${span}`,
 		done: 'Erledigt',
+		feed: {
+			aria: (title, span, calendar) => `${title}, ${span} (${calendar})`,
+			allDay: 'Ganztägig',
+			untitled: 'Termin ohne Titel',
+			calendar: 'Kalender',
+			time: 'Zeit',
+			location: 'Ort',
+			logTime: 'Diese Zeit erfassen'
+		},
 		empty: {
 			title: 'Diese Woche ist leer',
 			text: 'Hier erscheint die Zeit, die du fokussierst oder erfasst.',
@@ -578,7 +588,33 @@ export const de: Messages = {
 			appearance: 'Erscheinungsbild',
 			language: 'Sprache',
 			devices: 'Geräte',
+			calendars: 'Kalender',
 			desktop: 'Desktop-App'
+		},
+		calendars: {
+			desc: 'Zeig einen Stundenplan oder einen anderen Kalender neben deiner erfassten Zeit. libe liest ihn nur und schaut alle 15 Minuten nach Änderungen.',
+			add: 'Kalender hinzufügen',
+			addTitle: 'Kalender hinzufügen',
+			addHint:
+				'Füge den Abo-Link des Kalenders ein (iCal / ICS) – z. B. von deiner Schule oder Uni, aus Google Kalender („Privatadresse im iCal-Format“), iCloud oder Outlook.',
+			url: 'Link',
+			urlPlaceholder: 'https://… oder webcal://…',
+			name: 'Name',
+			namePlaceholder: 'Name (optional)',
+			colour: 'Farbe',
+			show: 'Im Kalender zeigen',
+			updated: 'Aktualisiert',
+			updatedAgo: (ago) => `Aktualisiert ${ago}`,
+			never: 'Noch nicht aktualisiert',
+			hidden: 'Ausgeblendet',
+			failed: 'Aktualisierung fehlgeschlagen',
+			updateNow: 'Jetzt aktualisieren',
+			updating: 'Wird aktualisiert …',
+			adding: 'Wird hinzugefügt …',
+			remove: 'Kalender entfernen …',
+			removeTitle: 'Kalender entfernen?',
+			removeText: ' erscheint dann nicht mehr in deinem Kalender.',
+			removeConfirm: 'Entfernen'
 		},
 		sectionsLabel: 'Bereiche der Einstellungen',
 		profileRowHint: 'Name, Avatar',
@@ -925,7 +961,23 @@ export const de: Messages = {
 		pushEndpointInvalid: 'Dieser Push-Dienst wird nicht unterstützt.',
 		pushKeysInvalid: 'Ungültige Schlüssel des Push-Abos.',
 		pushNotSubscribed: 'Benachrichtigungen sind auf diesem Gerät nicht eingeschaltet.',
-		pushSendFailed: 'Der Push-Dienst hat die Benachrichtigung nicht angenommen.'
+		pushSendFailed: 'Der Push-Dienst hat die Benachrichtigung nicht angenommen.',
+		calendarUrlRequired: 'Füge den Link des Kalenders ein.',
+		calendarUrlInvalid:
+			'Nimm einen Kalender-Link, der mit https://, http:// oder webcal:// beginnt.',
+		calendarUrlPrivate:
+			'Dieser Link zeigt in ein privates Netzwerk. libe lädt nur Kalender aus dem Internet.',
+		calendarUnreachable:
+			'Der Kalender war nicht erreichbar. Prüf den Link und versuch es noch einmal.',
+		calendarHttpError:
+			'Der Server hat den Kalender nicht herausgegeben. Prüf, ob der Link noch gültig ist.',
+		calendarNotIcs: 'Dieser Link führt zu keinem Kalender (iCal / ICS).',
+		calendarTooLarge: 'Dieser Kalender ist zu groß zum Laden.',
+		calendarNameRequired: 'Gib dem Kalender einen Namen.',
+		calendarNameTooLong: `Der Name darf höchstens ${CALENDAR_NAME_MAX} Zeichen lang sein.`,
+		calendarColorInvalid: 'Wähl eine der Farben.',
+		calendarLimit: `Du kannst bis zu ${CALENDAR_FEEDS_MAX} Kalender hinzufügen.`,
+		calendarUnknown: 'Diesen Kalender gibt es nicht mehr.'
 	},
 	goal: {
 		duration,

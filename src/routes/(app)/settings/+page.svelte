@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import {
 		Bell,
+		CalendarDays,
 		ChevronLeft,
 		ChevronRight,
 		Contrast,
@@ -21,6 +22,7 @@
 	import GroupedNavRow from '#lib/components/GroupedNavRow.svelte';
 	import AppearanceEditor from '#lib/components/settings/AppearanceEditor.svelte';
 	import AutoStartForm from '#lib/components/settings/AutoStartForm.svelte';
+	import CalendarFeedList from '#lib/components/settings/CalendarFeedList.svelte';
 	import DesktopAppSection from '#lib/components/settings/DesktopAppSection.svelte';
 	import DeviceList from '#lib/components/settings/DeviceList.svelte';
 	import GoalEditor from '#lib/components/settings/GoalEditor.svelte';
@@ -222,6 +224,13 @@
 	$effect(() => {
 		if (form?.intent === 'appearance' && 'theme' in form && form.saved) applyTheme(form.theme);
 	});
+	const calendarError = $derived(
+		(form?.intent === 'updateCalendar' || form?.intent === 'refreshCalendar') &&
+			'error' in form &&
+			form.error
+			? { id: form.id ?? null, error: form.error }
+			: null
+	);
 	const renameError = $derived(
 		form?.intent === 'rename' && 'error' in form && form.error
 			? { id: form.id ?? null, error: form.error }
@@ -231,6 +240,7 @@
 	const SECTION_TILE: Record<Exclude<SettingsSection, 'profile'>, string> = {
 		goal: 'var(--tile-goal)',
 		focus: 'var(--tile-focus)',
+		calendars: 'var(--tile-calendars)',
 		notifications: 'var(--tile-notifications)',
 		appearance: 'var(--tile-appearance)',
 		language: 'var(--tile-language)',
@@ -240,6 +250,7 @@
 	const SECTION_ICON = {
 		goal: Target,
 		focus: Timer,
+		calendars: CalendarDays,
 		notifications: Bell,
 		appearance: Contrast,
 		language: Globe,
@@ -322,6 +333,13 @@
 				</GroupedNavRow>
 				<AutoStartForm settings={pomodoro} />
 			</GroupedList>
+
+			<CalendarFeedList
+				header={t.settings.sections.calendars}
+				feeds={data.calendars}
+				{now}
+				feedError={calendarError}
+			/>
 
 			<NotificationsGroup header={t.settings.thisDevice} fallbackFooter={t.settings.languageDesc}>
 				<GroupedNavRow
@@ -430,6 +448,8 @@
 					<GroupedList label={t.settings.autoStartRow} footer={t.settings.autoStartDesc}>
 						<AutoStartForm settings={pomodoro} />
 					</GroupedList>
+				{:else if section === 'calendars'}
+					<CalendarFeedList feeds={data.calendars} {now} feedError={calendarError} />
 				{:else if section === 'notifications'}
 					<NotificationsGroup />
 				{:else if section === 'appearance'}

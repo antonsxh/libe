@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { CircleCheck } from '@lucide/svelte';
 	import {
+		feedWeek,
 		gridStartHour,
 		layoutDay,
 		sessionSpanLabel,
@@ -9,9 +10,12 @@
 		wallClock,
 		wallMinutes,
 		type CalendarDay,
+		type CalendarSegment,
 		type CalendarSession,
-		type CalendarWeek
+		type CalendarWeek,
+		type FeedSegment
 	} from '#lib/calendar.ts';
+	import type { FeedEvent } from '#lib/calendar-feeds.ts';
 	import { formatMinutes, todayISO } from '#lib/dates.ts';
 	import { formatDurationMs } from '#lib/duration.ts';
 	import { isPhoneViewport } from '#lib/motion.ts';
@@ -25,19 +29,34 @@
 		week: CalendarWeek;
 		/** Planned blocks of the week (empty unless "Show plan" is on). */
 		blocks: BlockWithTask[];
+		/** Events of the subscribed calendars in this week (#46). */
+		feedEvents?: FeedEvent[];
 		timeZone: string;
 		/** Server clock (ms), refreshed by the page. */
 		now: number;
 		onedit: (session: CalendarSession) => void;
 		/** Empty slot clicked: day + minute-of-day (rounded down to 15 min). */
 		onlog: (day: string, minute: number) => void;
+		/** A subscribed calendar's event was tapped (its details). */
+		onfeed?: (event: FeedEvent) => void;
 		/**
 		 * Phones (≤ 720px): the one day shown full width (day view); the other columns are
 		 * hidden by CSS, so the grid renders the same on the server and needs no JS to switch.
 		 */
 		selected?: string;
 	};
-	let { days, week, blocks, timeZone, now, onedit, onlog, selected }: Props = $props();
+	let {
+		days,
+		week,
+		blocks,
+		feedEvents = [],
+		timeZone,
+		now,
+		onedit,
+		onlog,
+		onfeed,
+		selected
+	}: Props = $props();
 	const t = useI18n();
 
 	/** Must match `--cal-hour` (px per hour) — click positions are converted with it. */
@@ -49,14 +68,46 @@
 	/** Entries drawn at least this tall also show their time span. */
 	const TALL_MIN = 42;
 
+	/**
+	 * Logged sessions and the subscribed calendars' events share each day's overlap lanes
+	 * (side by side like Apple Calendar); all-day events sit in the day's header.
+	 */
+	type GridItem = { key: string; startMin: number; endMin: number } & (
+		{ kind: 'session'; seg: CalendarSegment } | { kind: 'feed'; seg: FeedSegment }
+	);
+	const feeds = $derived(
+		feedWeek(
+			feedEvents,
+			days.map((d) => d.day),
+			timeZone
+		)
+	);
+	const items = $derived(
+		days.map((_, i): GridItem[] =>
+			[
+				...week.segments[i].map((seg) => ({
+					kind: 'session' as const,
+					key: seg.key,
+					startMin: seg.startMin,
+					endMin: seg.endMin,
+					seg
+				})),
+				...feeds.segments[i].map((seg) => ({
+					kind: 'feed' as const,
+					key: seg.key,
+					startMin: seg.startMin,
+					endMin: seg.endMin,
+					seg
+				}))
+			].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin)
+		)
+	);
+
 	const startHour = $derived(
-		gridStartHour([
-			...week.segments.flat().map((s) => s.startMin),
-			...blocks.map((b) => b.startMin)
-		])
+		gridStartHour([...items.flat().map((s) => s.startMin), ...blocks.map((b) => b.startMin)])
 	);
 	const hours = $derived(24 - startHour);
-	const placed = $derived(week.segments.map((segs) => layoutDay(segs, MIN_DRAWN_MIN)));
+	const placed = $derived(items.map((list) => layoutDay(list, MIN_DRAWN_MIN)));
 	const planned = $derived(days.map((d) => layoutBlocks(blocks.filter((b) => b.day === d.day))));
 
 	const nowDay = $derived(todayISO(timeZone, new Date(now)));
@@ -91,7 +142,7 @@
 		untrack(() => {
 			const i = days.findIndex((d) => d.day === selected);
 			const dayView = i >= 0 && isPhoneViewport();
-			const segs = dayView ? week.segments[i] : week.segments.flat();
+			const segs = dayView ? items[i] : items.flat();
 			const nowHere = dayView ? selected === nowDay && showNow : showNow;
 			const first = Math.min(...segs.map((s) => s.startMin));
 			const target = nowHere ? nowMin - 60 : Number.isFinite(first) ? first - 30 : 8 * 60;
@@ -124,6 +175,27 @@
 				<span class="total tabular" data-testid="day-total">
 					{formatDurationMs(week.dayMs[i], t.intl)}
 				</span>
+				{#if feeds.allDay[i].length > 0}
+					<span class="alldays">
+						{#each feeds.allDay[i] as ev (ev.key)}
+							<button
+								type="button"
+								class="allday event feed"
+								style:--q={questColorVar(ev.color)}
+								data-feed-event={ev.key}
+								aria-label={t.calendar.feed.aria(
+									ev.title || t.calendar.feed.untitled,
+									t.calendar.feed.allDay,
+									ev.calendar
+								)}
+								title="{ev.title || t.calendar.feed.untitled} · {ev.calendar}"
+								onclick={() => onfeed?.(ev)}
+							>
+								{ev.title || t.calendar.feed.untitled}
+							</button>
+						{/each}
+					</span>
+				{/if}
 			</div>
 		{/each}
 
@@ -172,57 +244,87 @@
 				{/each}
 
 				{#each placed[i] as p (p.item.key)}
-					{@const s = p.item.session}
 					{@const tall = p.bottom - p.top >= TALL_MIN}
-					{@const span = sessionSpanLabel(s, timeZone, t.intl)}
-					{#if s.active}
-						<a
-							class="entry event active"
-							class:tall
-							class:paused={s.paused}
-							href="/focus"
-							data-session={s.id}
-							style:--q={colorOf(s)}
-							style:--t={p.top}
-							style:--b={p.bottom}
-							style:--col={p.column}
-							style:--cols={p.columns}
-							aria-label={t.calendar.activeAria(
-								!!s.paused,
-								s.taskTitle,
-								wallClock(s.startedAt, timeZone)
-							)}
-						>
-							<span class="title"><span class="rec" aria-hidden="true"></span>{s.taskTitle}</span>
-							{#if tall}
-								<span class="time tabular">
-									{wallClock(s.startedAt, timeZone)} – {s.paused
-										? t.calendar.paused
-										: t.calendar.now}
-								</span>
-							{/if}
-						</a>
-					{:else}
+					{#if p.item.kind === 'feed'}
+						{@const ev = p.item.seg.event}
+						{@const title = ev.title || t.calendar.feed.untitled}
+						{@const span = sessionSpanLabel(
+							{ startedAt: ev.start, endedAt: Math.max(ev.end, ev.start + 60_000) },
+							timeZone,
+							t.intl
+						)}
 						<button
 							type="button"
-							class="entry event"
+							class="entry event feed"
 							class:tall
-							data-session={s.id}
-							style:--q={colorOf(s)}
+							data-feed-event={ev.key}
+							style:--q={questColorVar(ev.color)}
 							style:--t={p.top}
 							style:--b={p.bottom}
 							style:--col={p.column}
 							style:--cols={p.columns}
-							aria-label={t.calendar.editAria(s.taskTitle, span)}
-							title="{s.taskTitle} · {span}"
-							onclick={() => onedit(s)}
+							aria-label={t.calendar.feed.aria(title, span, ev.calendar)}
+							title="{title} · {span}{ev.location ? ` · ${ev.location}` : ''} · {ev.calendar}"
+							onclick={() => onfeed?.(ev)}
 						>
-							<span class="title">{s.taskTitle}</span>
+							<span class="title">{title}</span>
 							{#if tall}<span class="time tabular">{span}</span>{/if}
-							{#if s.taskDone}
-								<span class="done" aria-label={t.calendar.done}><CircleCheck size={11} /></span>
+							{#if tall && ev.location && p.bottom - p.top >= TALL_MIN * 1.5}
+								<span class="time">{ev.location}</span>
 							{/if}
 						</button>
+					{:else}
+						{@const s = p.item.seg.session}
+						{@const span = sessionSpanLabel(s, timeZone, t.intl)}
+						{#if s.active}
+							<a
+								class="entry event active"
+								class:tall
+								class:paused={s.paused}
+								href="/focus"
+								data-session={s.id}
+								style:--q={colorOf(s)}
+								style:--t={p.top}
+								style:--b={p.bottom}
+								style:--col={p.column}
+								style:--cols={p.columns}
+								aria-label={t.calendar.activeAria(
+									!!s.paused,
+									s.taskTitle,
+									wallClock(s.startedAt, timeZone)
+								)}
+							>
+								<span class="title"><span class="rec" aria-hidden="true"></span>{s.taskTitle}</span>
+								{#if tall}
+									<span class="time tabular">
+										{wallClock(s.startedAt, timeZone)} – {s.paused
+											? t.calendar.paused
+											: t.calendar.now}
+									</span>
+								{/if}
+							</a>
+						{:else}
+							<button
+								type="button"
+								class="entry event"
+								class:tall
+								data-session={s.id}
+								style:--q={colorOf(s)}
+								style:--t={p.top}
+								style:--b={p.bottom}
+								style:--col={p.column}
+								style:--cols={p.columns}
+								aria-label={t.calendar.editAria(s.taskTitle, span)}
+								title="{s.taskTitle} · {span}"
+								onclick={() => onedit(s)}
+							>
+								<span class="title">{s.taskTitle}</span>
+								{#if tall}<span class="time tabular">{span}</span>{/if}
+								{#if s.taskDone}
+									<span class="done" aria-label={t.calendar.done}><CircleCheck size={11} /></span>
+								{/if}
+							</button>
+						{/if}
 					{/if}
 				{/each}
 			</div>
@@ -456,6 +558,41 @@
 		padding-right: var(--space-3);
 	}
 
+	/* A subscribed calendar's event (`.event.feed`): softer fill, secondary text. */
+	.entry.feed {
+		color: var(--text-2);
+	}
+	.entry.feed .title {
+		font-weight: var(--fw-regular);
+	}
+
+	/* All-day events of subscribed calendars, under the day in the sticky header. */
+	.alldays {
+		justify-self: stretch;
+		display: grid;
+		gap: 2px;
+		min-width: 0;
+		margin-top: var(--space-1);
+	}
+	.allday {
+		display: block;
+		min-width: 0;
+		padding: 1px var(--space-2);
+		color: var(--text-2);
+		font-size: var(--fs-xs);
+		line-height: 1.35;
+		text-align: left;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		cursor: pointer;
+	}
+	@media (hover: hover) {
+		.allday:hover {
+			filter: brightness(1.2);
+		}
+	}
+
 	/* The running/paused timer: accent outline, pulsing dot. */
 	.entry.active {
 		box-shadow: inset 0 0 0 1px var(--accent);
@@ -542,12 +679,16 @@
 		}
 		.day-view .head {
 			display: flex;
+			flex-wrap: wrap;
 			align-items: center;
 			justify-content: space-between;
 			padding: var(--space-2) var(--space-3);
 		}
 		.day-view .total {
 			font-size: var(--fs-sm);
+		}
+		.day-view .alldays {
+			flex-basis: 100%;
 		}
 		.day-view .now-layer.elsewhere {
 			display: none;

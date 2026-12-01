@@ -17,12 +17,26 @@ import {
 import { normalizeDisplayName, parseAvatarColor, parseAvatarEmoji } from '#lib/profile.ts';
 import { parseDailyGoal } from '#lib/daily-goal.ts';
 import { parseRestDays } from '#lib/streak.ts';
-import { i18n, isLanguageSetting } from '#lib/i18n/index.ts';
+import { i18n, isLanguageSetting, type ErrorCode } from '#lib/i18n/index.ts';
+import {
+	addFeed,
+	deleteFeed,
+	listFeeds,
+	refreshFeedById,
+	updateFeed
+} from '#lib/server/calendar-feeds.ts';
+import {
+	DEFAULT_CALENDAR_COLOR,
+	parseCalendarColor,
+	parseCalendarName
+} from '#lib/calendar-feeds.ts';
 import { THEME_COOKIE, THEME_MAX_AGE_S, isTheme, parseTheme } from '#lib/theme.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ cookies, locals, url }) => ({
 	devices: await listDevices(),
+	/** Subscribed calendars (#46). */
+	calendars: await listFeeds(),
 	currentId: locals.device!.id,
 	now: Date.now(),
 	/** `?pair` (avatar menu "Pair new device") opens the pairing dialog. */
@@ -173,6 +187,85 @@ export const actions = {
 			secure: url.protocol === 'https:'
 		});
 		return { intent: 'appearance' as const, saved: true, theme };
+	},
+
+	/**
+	 * Subscribe to a calendar (#46): `url`, optional `name` (blank = the feed's own name),
+	 * `color`. The feed is fetched first — nothing is stored unless it answers with a calendar.
+	 */
+	addCalendar: async ({ request, locals }) => {
+		const form = await request.formData();
+		const values = {
+			url: String(form.get('url') ?? ''),
+			name: String(form.get('name') ?? ''),
+			color: String(form.get('color') ?? DEFAULT_CALENDAR_COLOR)
+		};
+		const t = i18n(locals.locale);
+		const name = values.name.trim() ? parseCalendarName(values.name) : null;
+		const color = parseCalendarColor(values.color);
+		const failure = (error: ErrorCode) =>
+			fail(400, { intent: 'addCalendar' as const, values, error: t.errors[error] });
+		if (name && !name.ok) return failure(name.error);
+		if (!color.ok) return failure(color.error);
+		const added = await addFeed({ url: values.url, name: name?.value ?? null, color: color.value });
+		if (!added.ok)
+			return fail(400, { intent: 'addCalendar' as const, values, error: t.errors[added.error] });
+		return { intent: 'addCalendar' as const, saved: true, id: added.id };
+	},
+
+	/** A subscription's name, colour and `enabled` switch (autosave). */
+	updateCalendar: async ({ request, locals }) => {
+		const form = await request.formData();
+		const id = form.get('id');
+		const t = i18n(locals.locale);
+		if (!isUuid(id))
+			return fail(400, {
+				intent: 'updateCalendar' as const,
+				id: null,
+				error: t.errors.calendarUnknown
+			});
+		const name = parseCalendarName(form.get('name'));
+		const color = parseCalendarColor(form.get('color'));
+		const failure = (error: ErrorCode) =>
+			fail(400, { intent: 'updateCalendar' as const, id, error: t.errors[error] });
+		if (!name.ok) return failure(name.error);
+		if (!color.ok) return failure(color.error);
+		const enabled = form.get('enabled') === 'on';
+		if (!(await updateFeed(id, { name: name.value, color: color.value, enabled })))
+			return fail(404, { intent: 'updateCalendar' as const, id, error: t.errors.calendarUnknown });
+		return { intent: 'updateCalendar' as const, id, saved: true };
+	},
+
+	/** Fetch a subscription now ("Update now"); a failure is stored on the row and returned. */
+	refreshCalendar: async ({ request, locals }) => {
+		const id = (await request.formData()).get('id');
+		const t = i18n(locals.locale);
+		if (!isUuid(id))
+			return fail(404, {
+				intent: 'refreshCalendar' as const,
+				id: null,
+				error: t.errors.calendarUnknown
+			});
+		const result = await refreshFeedById(id);
+		if (!result.found)
+			return fail(404, {
+				intent: 'refreshCalendar' as const,
+				id: null,
+				error: t.errors.calendarUnknown
+			});
+		if (result.error)
+			return fail(502, { intent: 'refreshCalendar' as const, id, error: t.errors[result.error] });
+		return { intent: 'refreshCalendar' as const, id, saved: true };
+	},
+
+	deleteCalendar: async ({ request, locals }) => {
+		const id = (await request.formData()).get('id');
+		if (!isUuid(id) || !(await deleteFeed(id)))
+			return fail(404, {
+				intent: 'deleteCalendar' as const,
+				error: i18n(locals.locale).errors.calendarUnknown
+			});
+		return { intent: 'deleteCalendar' as const };
 	},
 
 	/** Pomodoro settings (same dialog as the Focus screen's gear). */

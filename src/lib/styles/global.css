@@ -112,6 +112,10 @@ button {
 	border-left: var(--event-edge) solid var(--q);
 	background: transparent;
 }
+/* An event of a subscribed calendar (#46): the same shape, a softer fill — it was not logged. */
+.event.feed {
+	background: color-mix(in srgb, var(--q) var(--event-feed-tint), var(--surface));
+}
 
 .sr-only {
 	position: absolute;

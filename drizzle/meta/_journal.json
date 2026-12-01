@@ -71,6 +71,13 @@
       "when": 1795981291721,
       "tag": "0009_recurring_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795983387441,
+      "tag": "0010_calendar_feeds",
+      "breakpoints": true
     }
   ]
 }

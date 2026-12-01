@@ -27,6 +27,12 @@ export const SETUP_SECRET = 'e2e-setup-secret-0123';
  */
 export const FAKE_PUSH_PORT = Number(process.env.E2E_FAKE_PUSH_PORT ?? 3129);
 export const FAKE_PUSH_ORIGIN = `http://127.0.0.1:${FAKE_PUSH_PORT}`;
+/**
+ * The fake calendar host of `calendar-feeds.spec.ts` (ICS feeds on loopback). App servers
+ * may fetch feeds from private addresses for it (`LIBE_CALENDAR_ALLOW_PRIVATE`).
+ */
+export const FAKE_ICS_PORT = Number(process.env.E2E_FAKE_ICS_PORT ?? 3130);
+export const FAKE_ICS_ORIGIN = `http://127.0.0.1:${FAKE_ICS_PORT}`;
 export const TIME_ZONE = 'Europe/Berlin';
 export const COOKIE = 'libe_device';
 
@@ -49,6 +55,7 @@ export function serverEnv(port: number, db: string): Record<string, string> {
 		TZ: TIME_ZONE,
 		ADDRESS_HEADER: 'x-forwarded-for',
 		XFF_DEPTH: '1',
-		LIBE_PUSH_TEST_ENDPOINT_ORIGIN: FAKE_PUSH_ORIGIN
+		LIBE_PUSH_TEST_ENDPOINT_ORIGIN: FAKE_PUSH_ORIGIN,
+		LIBE_CALENDAR_ALLOW_PRIVATE: 'true'
 	};
 }
