@@ -11,6 +11,17 @@ on:
         description: 'Commit to check (default: the triggering commit)'
         type: string
         default: ''
+      # ci.yml turns these off for pull requests that can't affect them (scripts/ci-scope.ts);
+      # release.yml leaves them on. `verify` always runs.
+      e2e:
+        type: boolean
+        default: true
+      tauri:
+        type: boolean
+        default: true
+      nix:
+        type: boolean
+        default: true
     secrets:
       CACHIX_AUTH_TOKEN:
         description: 'Write token for libe.cachix.org; used only on pushes to main (job `nix`)'
@@ -44,6 +55,7 @@ jobs:
   # (the tests themselves take ~1 min of it).
   e2e:
     name: E2E desktop + iPhone/iPad
+    if: inputs.e2e
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -103,6 +115,7 @@ jobs:
 
   tauri:
     name: Desktop app (Tauri) e2e
+    if: inputs.tauri
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -187,6 +200,7 @@ jobs:
   # gates nightlies like every check.
   nix:
     name: Nix flake (desktop app)
+    if: inputs.nix
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

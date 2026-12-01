@@ -16,9 +16,48 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Which slow jobs this run needs: on pull requests only those the changed files can affect
+  # (rules in scripts/ci-scope.ts); everything on pushes to main and dispatches, whose runs
+  # gate the nightlies (release.ts reads only `push` runs).
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      e2e: ${{ steps.scope.outputs.e2e }}
+      tauri: ${{ steps.scope.outputs.tauri }}
+      nix: ${{ steps.scope.outputs.nix }}
+      docker: ${{ steps.scope.outputs.docker }}
+    steps:
+      # A pull request checks out its merge commit: parent 1 is the base branch's tip, so
+      # HEAD^1..HEAD is exactly what merging would change.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - id: scope
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD | bun scripts/ci-scope.ts >> "$GITHUB_OUTPUT"
+          else
+            bun scripts/ci-scope.ts --all >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+
   checks:
     name: Checks
+    needs: changes
     uses: ./.github/workflows/checks.yml
+    with:
+      e2e: ${{ needs.changes.outputs.e2e == 'true' }}
+      tauri: ${{ needs.changes.outputs.tauri == 'true' }}
+      nix: ${{ needs.changes.outputs.nix == 'true' }}
     # Used only by the Nix job's push step, which runs on pushes to main only.
     secrets:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -26,4 +65,25 @@ jobs:
   # Builds and smoke-tests the image on both architectures; nothing is pushed.
   docker:
     name: Docker
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     uses: ./.github/workflows/docker.yml
+
+  # The one check to require (ruleset on main): green when every job passed or was skipped as
+  # irrelevant, red when one failed or was cancelled. Required checks can't name the jobs
+  # themselves — a skipped `Docker` never reports its inner `Docker / Image …` checks.
+  result:
+    name: CI result
+    needs: [changes, checks, docker]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every needed job passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "$RESULTS"
+          exit 1
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+      - run: echo "All jobs passed or were skipped."
