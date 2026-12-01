@@ -1,0 +1,26 @@
+name: Docker cache benchmark (temporary)
+
+# TEMPORARY: measures the Dockerfile layer-caching change against the base branch's Dockerfile
+# (.github/docker-bench.sh). Removed again before the PR is merged.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    if: github.head_ref == 'perf/docker-layer-cache'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Benchmark before vs after
+        run: bash .github/docker-bench.sh "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
