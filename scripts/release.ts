@@ -9,6 +9,8 @@
  *                                               NixOS users fetch (env VERSION, NIX_TRACK, TAG, REF)
  *   bun scripts/release.ts nix-publish          push that commit to `channel/<track>` + `nix-v<version>`
  *                                               unless the channel already has a newer release
+ *   bun scripts/release.ts nix-stable-source <version> <source>
+ *                                               write nix/stable-source.json for main's version bump
  *
  * Channels:
  *   nightly  automatic (`isAutomaticNightly`): checked after every green CI run on main, on the
@@ -382,6 +384,24 @@ export function nixReleaseJson(release: NixRelease): string {
 }
 
 /**
+ * `nix/stable-source.json`, written by the stable version bump on main: the released version and
+ * the store hash of the source the release's Nix commit built (the 32 characters before
+ * `-source`). flake.nix builds main as exactly that release while its source is unchanged, so CI
+ * substitutes the release's package instead of compiling the same code under `+src.<hash>`.
+ */
+export type NixStableSource = { version: string; source: string };
+
+const NIX_HASH = /^[0-9a-df-np-sv-z]{32}$/;
+
+export function nixStableSourceJson({ version, source }: NixStableSource): string {
+	// exactly what set-version writes into tauri.conf.json (no `v`, no suffix)
+	if (!/^\d+\.\d+\.\d+$/.test(version) || !isPlainRelease(version))
+		throw new Error(`Not a plain stable version: ${version}`);
+	if (!NIX_HASH.test(source)) throw new Error(`Not a Nix store hash: ${source}`);
+	return JSON.stringify({ version, source }, null, '\t') + '\n';
+}
+
+/**
  * Whether `channel/<track>` may move from the release it points at (`current`, from its
  * `nix/release.json`; null when the branch doesn't exist yet) to `next`. Never backwards: a
  * re-run of an older release's failed Nix job must not undo a newer one.
@@ -690,9 +710,15 @@ if (import.meta.main) {
 		else if (command === 'updater-manifest' && arg) writeUpdaterManifest(arg);
 		else if (command === 'nix-commit') nixCommit();
 		else if (command === 'nix-publish') nixPublish();
-		else {
+		else if (command === 'nix-stable-source' && arg && process.argv[4]) {
+			mkdirSync('nix', { recursive: true });
+			writeFileSync(
+				'nix/stable-source.json',
+				nixStableSourceJson({ version: arg, source: process.argv[4] })
+			);
+		} else {
 			console.error(
-				'usage: bun scripts/release.ts plan | set-version <version> | updater-manifest <dir> | nix-commit | nix-publish'
+				'usage: bun scripts/release.ts plan | set-version <version> | updater-manifest <dir> | nix-commit | nix-publish | nix-stable-source <version> <source>'
 			);
 			process.exit(2);
 		}

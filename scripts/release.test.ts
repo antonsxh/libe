@@ -17,6 +17,7 @@ import {
 	nixBranch,
 	nixChannelMove,
 	nixReleaseJson,
+	nixStableSourceJson,
 	nixTag,
 	nixTrack,
 	prereleaseVersion,
@@ -352,6 +353,20 @@ describe('NixOS channels', () => {
 		// run numbers compare numerically
 		expect(nixChannelMove('0.2.1-nightly.20261119.99', '0.2.1-nightly.20261119.100')).toBe('move');
 		expect(nixChannelMove('0.2.1-nightly.20261120.5', '0.2.1-nightly.20261119.100')).toBe('older');
+	});
+
+	test('stable source marker: plain stable version and a Nix store hash only', () => {
+		const source = '0123456789abcdfghijklmnpqrsvwxyz';
+		expect(JSON.parse(nixStableSourceJson({ version: '0.2.0', source }))).toEqual({
+			version: '0.2.0',
+			source
+		});
+		expect(() => nixStableSourceJson({ version: '0.2.1-nightly.20261119.4', source })).toThrow();
+		expect(() => nixStableSourceJson({ version: 'v0.2.0', source })).toThrow();
+		// e, o, t, u are not in Nix's base32 alphabet; the length is fixed
+		expect(() => nixStableSourceJson({ version: '0.2.0', source: 'e'.repeat(32) })).toThrow();
+		expect(() => nixStableSourceJson({ version: '0.2.0', source: source.slice(1) })).toThrow();
+		expect(() => nixStableSourceJson({ version: '0.2.0', source: '' })).toThrow();
 	});
 
 	test('nix-commit recreates the same channel commit in every job; nix-publish moves forward only', () => {
