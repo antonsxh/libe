@@ -31,9 +31,15 @@ describe('ciScope', () => {
 			only()
 		);
 		expect(
-			scope('compose.yaml', 'Caddyfile', 'assets/icon.svg', '.github/ISSUE_TEMPLATE/x.yml')
+			scope('compose.caddy.yaml', 'Caddyfile', 'assets/icon.svg', '.github/ISSUE_TEMPLATE/x.yml')
 		).toEqual(only());
 		expect(scope('.github/workflows/release.yml', 'scripts/release.ts')).toEqual(only());
+	});
+
+	test('the compose files and the upgrade smoke script run the docker job', () => {
+		expect(scope('compose.yaml')).toEqual(only('docker'));
+		expect(scope('compose.backup.yaml')).toEqual(only('docker'));
+		expect(scope('scripts/ci/upgrade-smoke.sh')).toEqual(only('docker'));
 	});
 
 	test('e2e files run their suite', () => {

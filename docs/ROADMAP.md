@@ -2409,3 +2409,15 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   for one user's few thousand sessions. Revisit if the root layout load gets measurably slow.
 - `ensureOccurrencesOnce(locals, …)`: the root layout and Home's page load share one call per
   request (same `locals`); nothing is remembered across requests.
+
+## Ops: optional automatic backups
+
+- `compose.backup.yaml` (overlay, no new image or app code): `backup-before-start` is a one-shot
+  `pg_dump -Fc` that the app `depends_on` (`service_completed_successfully`), so each
+  `up -d` takes a safety copy before the app's start-up migration, and a failed dump stops the
+  app instead of migrating (skip: run without the overlay). `backup` repeats every
+  `LIBE_BACKUP_INTERVAL_HOURS` (24) and keeps `LIBE_BACKUP_KEEP` (14) files in `LIBE_BACKUP_DIR`
+  (`./backups`). The script is inline in the compose file (works with just the compose files and
+  `.env`), writes to a temp name and renames on success, prunes only its own file pattern.
+- Not added to the app image (no Postgres client there). Docs: restore, and "Going back to an
+  older version" — migrations only go forward, so a downgrade is a restore.

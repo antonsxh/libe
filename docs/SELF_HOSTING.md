@@ -102,16 +102,64 @@ On NixOS use the flake instead: [NIXOS.md](NIXOS.md).
 
 ## Backups
 
-All data lives in Postgres. A dump while the stack runs:
+All data lives in Postgres. The backup files contain **everything** (tasks, notes, device
+tokens): keep them private.
+
+### Automatic backups
+
+`compose.backup.yaml` is an optional overlay (like the Caddy one) with two small services based on
+the same `postgres:17-alpine` image, so `pg_dump` always matches the server:
 
 ```sh
-docker compose exec -T db pg_dump -U libe libe > libe-$(date +%F).sql
+docker compose -f compose.yaml -f compose.backup.yaml up -d
 ```
 
-To restore into a fresh stack, start only the database, load the dump, then start the rest:
+- **Before every start:** `backup-before-start` dumps the database once on each `up -d`, and the
+  app waits for it (`service_completed_successfully`). So `docker compose pull && docker compose
+up -d` takes a safety copy before the new version migrates. If that dump fails the app does
+  **not** start and the error is in `docker compose logs backup-before-start`; to start anyway,
+  run without the overlay (`docker compose up -d`).
+- **Regularly:** `backup` dumps again every `LIBE_BACKUP_INTERVAL_HOURS` (default 24; after a
+  restart it only dumps if the newest file is older than that).
+- **Where and how long:** `LIBE_BACKUP_DIR` (default `./backups`, next to `compose.yaml`) holds
+  `libe-YYYYMMDDTHHMMSSZ.dump` files (UTC, `pg_dump -Fc`), written under a temporary name and
+  renamed only when complete. After each successful dump the newest `LIBE_BACKUP_KEEP` (default 14)
+  are kept; other files in the folder are never touched, and a failed dump deletes nothing.
+  Many restarts in a row push older dumps out, so raise `LIBE_BACKUP_KEEP` if you update often.
+
+Set the values in `.env` (see `.env.example`). The backups are on the same machine as the
+database: copy `backups/` somewhere else (another disk, `rsync`, cloud storage) too.
+
+A one-off dump without the overlay:
+
+```sh
+docker compose exec -T db pg_dump -U libe -Fc libe > libe-$(date +%F).dump
+```
+
+### Restore
+
+Into a fresh stack, start only the database, load the dump, then start the rest (add
+`-f compose.backup.yaml` etc. to every command if you use overlays):
 
 ```sh
 docker compose up -d db
-docker compose exec -T db psql -U libe libe < libe-YYYY-MM-DD.sql
+docker compose exec -T db pg_restore -U libe -d libe --clean --if-exists --no-owner < backups/libe-YYYYMMDDTHHMMSSZ.dump
 docker compose up -d
 ```
+
+`--clean --if-exists` also replaces an existing database's tables, so the same command restores
+over a running stack (stop `app` first: `docker compose stop app`). Plain-SQL dumps from older
+versions of this guide load with `psql -U libe libe < file.sql` instead.
+
+### Going back to an older version
+
+Migrations only go forward: an older app cannot read a database a newer one has migrated, so
+switching from `:nightly` to `:stable` (or to an older version) needs a restore:
+
+1. `docker compose down` (keeps the data volume).
+2. Start only the database and restore a dump taken **before** the upgrade (see above); anything
+   entered since is lost.
+3. Set `LIBE_IMAGE` in `.env` to the version (e.g. `ghcr.io/antonsxh/libe:0.2.0`) and
+   `docker compose pull && docker compose up -d`.
+
+Going forward again (stable → nightly) needs nothing: the newer app migrates on start.
