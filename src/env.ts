@@ -2,6 +2,8 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 
 /** Keep in sync with `SETUP_SECRET_MIN` in `#lib/auth.ts`. */
 const SETUP_SECRET_MIN = 12;
+/** `.env.example` once shipped a `change-me…` value; a copied file must not become the server password. */
+const SETUP_SECRET_PLACEHOLDER = /^change-?me/i;
 
 export const variables = defineEnvVars({
 	DATABASE_URL: {
@@ -19,6 +21,10 @@ export const variables = defineEnvVars({
 			if (secret.length < SETUP_SECRET_MIN)
 				throw new Error(
 					`LIBE_SETUP_SECRET must be at least ${SETUP_SECRET_MIN} characters (try: openssl rand -base64 24)`
+				);
+			if (SETUP_SECRET_PLACEHOLDER.test(secret))
+				throw new Error(
+					'LIBE_SETUP_SECRET is still the placeholder from .env.example — set your own (try: openssl rand -base64 24)'
 				);
 			return secret;
 		}
