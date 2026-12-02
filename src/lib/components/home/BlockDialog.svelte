@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import { formatMinutes } from '#lib/dates.ts';
 	import { parseClock, type BlockEditor, type BlockFormResult } from '#lib/timeline.ts';
+	import type { PlannedLogState } from '#lib/server/planned-log.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 
 	type Props = {
@@ -42,6 +44,56 @@
 			return null;
 		return `${formatMinutes(startMin)} – ${formatMinutes(startMin + dur)}`;
 	});
+
+	/* ── "Log as planned": the stored block → a logged session ─────────────── */
+	/** What the server would log (null until it answered, and for new blocks). */
+	let planned = $state<PlannedLogState | null>(null);
+	let logging = $state(false);
+	let logError = $state('');
+	const dirty = $derived(
+		start !== editor.start ||
+			// A number input binds a number.
+			String(duration) !== editor.duration ||
+			day !== (editor.day ?? '')
+	);
+
+	async function loadPlanned(blockId: string) {
+		const res = await fetch(`/api/sessions?blockId=${blockId}`).catch(() => null);
+		const body = res?.ok ? await res.json().catch(() => null) : null;
+		planned = body?.planned ?? null;
+	}
+	$effect(() => {
+		if (editor.blockId !== undefined) void loadPlanned(editor.blockId);
+	});
+
+	async function logPlanned() {
+		if (logging) return;
+		logging = true;
+		logError = '';
+		try {
+			const res = await fetch('/api/sessions', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ blockId: editor.blockId })
+			});
+			const body = (await res.json().catch(() => null)) as {
+				ok?: boolean;
+				errors?: Record<string, string>;
+			} | null;
+			if (!body?.ok) {
+				logError = Object.values(body?.errors ?? {})[0] ?? t.common.couldNotSave(res.status);
+				if (editor.blockId !== undefined) await loadPlanned(editor.blockId);
+				return;
+			}
+			// Reload first, so the logged time is there when the dialog disappears.
+			await refreshAll();
+			open = false;
+		} catch {
+			logError = t.common.networkError;
+		} finally {
+			logging = false;
+		}
+	}
 
 	function close() {
 		open = false;
@@ -124,6 +176,26 @@
 		</form>
 	{/if}
 
+	{#if planned && planned.status !== 'future'}
+		<div class="planned-log" data-testid="planned-log">
+			{#if planned.status === 'ready'}
+				<Button variant="secondary" type="button" disabled={logging || dirty} onclick={logPlanned}>
+					{t.home.block.logPlanned}
+				</Button>
+				<p class="muted">
+					{dirty
+						? t.home.block.saveFirst
+						: planned.upToNow
+							? t.home.block.logUpToNow(planned.from, planned.to)
+							: t.home.block.logSpan(planned.from, planned.to)}
+				</p>
+			{:else}
+				<p class="muted">{t.home.block.logged}</p>
+			{/if}
+		</div>
+	{/if}
+	{#if logError}<p class="form-error log-error" role="alert">{logError}</p>{/if}
+
 	<div class="actions dialog-actions">
 		{#if isEdit}
 			<Button variant="ghost" type="submit" form="block-delete-form">{t.common.delete}</Button>
@@ -178,6 +250,22 @@
 		color: var(--danger);
 		font-size: var(--fs-sm);
 		margin: 0 0 var(--space-3);
+	}
+	.planned-log {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		margin-top: var(--space-4);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--border);
+		font-size: var(--fs-sm);
+	}
+	.planned-log p {
+		margin: 0;
+	}
+	.log-error {
+		margin: var(--space-2) 0 0;
 	}
 	.actions {
 		align-items: center;

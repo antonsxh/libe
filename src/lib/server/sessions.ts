@@ -1,7 +1,7 @@
 /** Logged sessions of a task: manual entries ("Log time afterwards") and the per-day list. */
-import { and, asc, eq, gte, lt } from 'drizzle-orm';
+import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
-import { sessions } from '#lib/server/db/schema.ts';
+import { sessions, tasks } from '#lib/server/db/schema.ts';
 import { dayBounds } from '#lib/manual-log.ts';
 import { sessionMinutes } from '#lib/stats-core.ts';
 
@@ -38,13 +38,20 @@ export async function listTaskSessionsOnDay(taskId: string, day: string): Promis
 	}));
 }
 
-export async function createManualSession(input: {
+type Executor = Pick<typeof db, 'insert' | 'select'>;
+
+export interface ManualSessionInput {
 	taskId: string;
 	startedAt: Date;
 	endedAt: Date;
 	durationMin: number;
-}): Promise<string> {
-	const [row] = await db
+}
+
+export async function createManualSession(
+	input: ManualSessionInput,
+	tx: Executor = db
+): Promise<string> {
+	const [row] = await tx
 		.insert(sessions)
 		.values({
 			taskId: input.taskId,
@@ -56,6 +63,39 @@ export async function createManualSession(input: {
 		})
 		.returning({ id: sessions.id });
 	return row.id;
+}
+
+/** A completed session of the task shares at least a minute with `[start, end)`. */
+export async function hasLoggedTime(
+	taskId: string,
+	start: Date,
+	end: Date,
+	tx: Executor = db
+): Promise<boolean> {
+	const spanEnd = sql`coalesce(${sessions.endedAt}, ${sessions.startedAt} + make_interval(mins => coalesce(${sessions.durationMin}, 0)))`;
+	const shared = sql`extract(epoch from least(${spanEnd}, ${end.toISOString()}::timestamptz) - greatest(${sessions.startedAt}, ${start.toISOString()}::timestamptz))`;
+	const rows = await tx
+		.select({ id: sessions.id })
+		.from(sessions)
+		.where(and(eq(sessions.taskId, taskId), eq(sessions.state, 'completed'), sql`${shared} >= 60`))
+		.limit(1);
+	return rows.length > 0;
+}
+
+/**
+ * Create a manual session unless the task already has time logged within `planned` ("Log as
+ * planned" must not count a block twice) → null then. The task row is locked, so two taps at
+ * once log it once.
+ */
+export async function createSessionIfUnlogged(
+	input: ManualSessionInput,
+	planned: { start: Date; end: Date }
+): Promise<string | null> {
+	return db.transaction(async (tx) => {
+		await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, input.taskId)).for('update');
+		if (await hasLoggedTime(input.taskId, planned.start, planned.end, tx)) return null;
+		return createManualSession(input, tx);
+	});
 }
 
 /** A completed session by id (active ones are owned by the timer). */

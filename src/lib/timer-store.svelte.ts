@@ -26,6 +26,9 @@ export interface TaskRef {
 	title: string;
 }
 
+/** What "Log time…" is about: a task, or none yet (the command palette). */
+export type LogTarget = TaskRef | { id: null };
+
 export interface StartRequest {
 	task: TaskRef;
 	mode: TimerMode;
@@ -61,8 +64,8 @@ export class TimerStore {
 	error = $state<string | null>(null);
 	/** A start that was rejected because another timer is active → "Stop current and start this?". */
 	switchRequest = $state<(StartRequest & { navigate: boolean }) | null>(null);
-	/** Task whose "Log time…" dialog is open. */
-	logTarget = $state<TaskRef | null>(null);
+	/** The open "Log time…" dialog: its task, or `{ id: null }` to pick one in the dialog. */
+	logTarget = $state<LogTarget | null>(null);
 	/** Task whose "Edit task" dialog is open (`EditTaskDialog`, rendered by the root layout). */
 	editTarget = $state<TaskRef | null>(null);
 

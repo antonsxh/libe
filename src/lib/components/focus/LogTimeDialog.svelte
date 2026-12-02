@@ -3,16 +3,19 @@
 	import { Trash2 } from '@lucide/svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
-	import { addDays, formatMinutes, todayISO } from '#lib/dates.ts';
+	import TaskPicker from '#lib/components/calendar/TaskPicker.svelte';
+	import { addDays, formatMinutes, isISODay, startOfWeek, todayISO, weekDays } from '#lib/dates.ts';
 	import { durationBetween, endClock } from '#lib/manual-log.ts';
 	import { parseClock } from '#lib/timeline.ts';
 	import { formatDurationMin } from '#lib/duration.ts';
-	import { useTimer, type TaskRef } from '#lib/timer-store.svelte.ts';
+	import { useTimer, type LogTarget } from '#lib/timer-store.svelte.ts';
+	import type { PickTask } from '#lib/calendar.ts';
 	import type { LoggedSession } from '#lib/server/sessions.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 
-	type Props = { task: TaskRef };
-	let { task }: Props = $props();
+	/** A task, or `{ id: null }`: the dialog then starts with the Calendar's task picker. */
+	type Props = { target: LogTarget };
+	let { target }: Props = $props();
 
 	const timer = useTimer();
 	const t = useI18n();
@@ -51,23 +54,60 @@
 		if (s !== null && e !== null) duration = String(durationBetween(s, e));
 	}
 
+	// The dialog is keyed per target by the layout, so the prop seeds the choice once.
+	// svelte-ignore state_referenced_locally
+	let taskId = $state<string | null>(target.id);
+	const picking = $derived(target.id === null);
+
+	/* ── Without a given task: the tasks to choose from, by the day's week ──── */
+	let choices = $state<PickTask[] | null>(null);
+	let choicesFailed = $state(false);
+	let lastDay = today;
+	const pickDay = $derived.by(() => {
+		if (isISODay(day)) lastDay = day;
+		return lastDay;
+	});
+	const week = $derived(startOfWeek(pickDay));
+
+	async function loadChoices(monday: string) {
+		choicesFailed = false;
+		const res = await fetch(`/api/tasks?day=${monday}`).catch(() => null);
+		const body = res?.ok ? await res.json().catch(() => null) : null;
+		if (monday !== week) return;
+		if (body) choices = body.tasks;
+		else choicesFailed = true;
+	}
+	$effect(() => {
+		if (picking) void loadChoices(week);
+	});
+
+	/** Another task: its own sessions, nothing carried over from the last one. */
+	function choose(id: string | null) {
+		if (id === taskId) return;
+		taskId = id;
+		sessions = null;
+		saved = null;
+		errors = {};
+		markDone = false;
+	}
+
 	/* ── Sessions of this task on the chosen day ─────────────────────────────── */
 	let sessions = $state<LoggedSession[] | null>(null);
 	let listError = $state<string | null>(null);
 
-	async function loadSessions(forDay: string) {
+	async function loadSessions(id: string, forDay: string) {
 		listError = null;
 		try {
-			const res = await fetch(`/api/sessions?taskId=${task.id}&day=${forDay}`);
+			const res = await fetch(`/api/sessions?taskId=${id}&day=${forDay}`);
 			if (!res.ok) throw new Error(String(res.status));
 			const body = (await res.json()) as { sessions: LoggedSession[] };
-			if (forDay === day) sessions = body.sessions;
+			if (id === taskId && forDay === day) sessions = body.sessions;
 		} catch {
 			listError = t.focus.log.loadFailed;
 		}
 	}
 	$effect(() => {
-		void loadSessions(day);
+		if (taskId) void loadSessions(taskId, day);
 	});
 
 	const clock = (ms: number) => {
@@ -77,6 +117,11 @@
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
+		if (!taskId) {
+			errors = { task: t.errors.pickTask };
+			return;
+		}
+		const id = taskId;
 		saving = true;
 		saved = null;
 		try {
@@ -84,7 +129,7 @@
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
-					taskId: task.id,
+					taskId: id,
 					day,
 					start,
 					durationMin: Number(duration),
@@ -101,7 +146,7 @@
 			}
 			errors = {};
 			saved = t.focus.log.logged(duration);
-			await loadSessions(day);
+			await loadSessions(id, day);
 			await refreshAll();
 		} catch {
 			errors = { form: t.common.networkError };
@@ -111,11 +156,12 @@
 	}
 
 	async function remove(id: string) {
+		const task = taskId;
 		try {
 			const res = await fetch(`/api/sessions/${id}`, { method: 'DELETE' });
 			if (!res.ok) throw new Error(String(res.status));
 			saved = null;
-			await loadSessions(day);
+			if (task) await loadSessions(task, day);
 			await refreshAll();
 		} catch {
 			listError = t.focus.log.deleteFailed;
@@ -125,7 +171,25 @@
 
 <Dialog bind:open title={t.focus.log.title} onclosed={() => (timer.logTarget = null)}>
 	<form class="log" onsubmit={submit} novalidate>
-		<p class="muted task-name">{task.title}</p>
+		{#if target.id !== null}
+			<p class="muted task-name">{target.title}</p>
+		{:else}
+			<div class="pick">
+				{#if choices}
+					<TaskPicker
+						tasks={choices}
+						bind:value={() => taskId, choose}
+						day={pickDay}
+						weekDays={weekDays(week)}
+						invalid={!!errors.task}
+					/>
+				{:else if choicesFailed}
+					<p class="error" role="alert">{t.focus.log.tasksFailed}</p>
+				{:else}
+					<p class="muted small">{t.common.loading}</p>
+				{/if}
+			</div>
+		{/if}
 
 		{#if errors.form || errors.task}
 			<p class="error" role="alert">{errors.form ?? errors.task}</p>
@@ -183,7 +247,7 @@
 			{t.focus.log.markDone}
 		</label>
 
-		<section class="sessions" aria-label={t.focus.log.sessions}>
+		<section class="sessions" aria-label={t.focus.log.sessions} hidden={!taskId}>
 			<h3 class="label">{t.focus.log.loggedOnDay}</h3>
 			{#if listError}
 				<p class="error">{listError}</p>
@@ -229,6 +293,9 @@
 	.task-name {
 		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
 		font-size: var(--fs-sm);
+	}
+	.pick {
+		margin-bottom: var(--space-4);
 	}
 	.fields {
 		display: grid;

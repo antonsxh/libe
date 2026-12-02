@@ -3,8 +3,8 @@
  * Wall-clock inputs (`day` + `HH:MM`) are interpreted in the server timezone (`TZ`), the same
  * zone that attributes sessions to days.
  */
-import { addDays, isISODay } from '#lib/dates.ts';
-import { parseClock } from '#lib/timeline.ts';
+import { addDays, formatMinutes, isISODay, minuteOfDay, todayISO } from '#lib/dates.ts';
+import { parseClock, type TimedBlock } from '#lib/timeline.ts';
 import { MAX_TIMER_MIN } from '#lib/timer.ts';
 import type { ErrorCode } from '#lib/i18n/index.ts';
 
@@ -189,6 +189,31 @@ export function validateSessionSpan(
 		return { ok: false, errors: { [field]: problem.code } };
 	}
 	return { ok: true, startedAt, endedAt, durationMin: Math.max(1, Math.round(spanMs / 60_000)) };
+}
+
+/**
+ * "Log as planned": the span to log for a planned block on `day` — the block itself, or only
+ * up to `now` (whole minutes) while it is still running; null while it hasn't begun (nothing
+ * to log yet). `input` goes through {@link validateSessionSpan} like any other log.
+ */
+export function plannedLogSpan(
+	block: TimedBlock & { day: string },
+	now: Date,
+	timeZone?: string
+): { input: Record<keyof SessionSpanInput, string>; upToNow: boolean } | null {
+	const start = wallTimeToDate(block.day, block.startMin, timeZone);
+	const end = wallTimeToDate(block.day, block.endMin, timeZone);
+	const minute = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
+	if (minute <= start) return null;
+	const upToNow = end > minute;
+	const midnight = block.endMin === 1440;
+	const input = {
+		day: block.day,
+		start: formatMinutes(block.startMin),
+		endDay: upToNow ? todayISO(timeZone, minute) : midnight ? addDays(block.day, 1) : block.day,
+		end: formatMinutes(upToNow ? minuteOfDay(minute, timeZone) : block.endMin % 1440)
+	};
+	return { input, upToNow };
 }
 
 /** End time `HH:MM` for a start and a duration (wraps past midnight). */

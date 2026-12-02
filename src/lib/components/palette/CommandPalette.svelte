@@ -240,10 +240,12 @@
 
 	/**
 	 * Timer actions: only what the app already offers for the active timer (Focus screen,
-	 * task cards) — then "Move overdue tasks to today" and "Edit profile".
+	 * task cards) — then "Log time…" (without a timer), "Move overdue tasks to today" and
+	 * "Edit profile".
 	 */
 	const actions = $derived.by<PaletteItem[]>(() => [
 		...timerActions(),
+		...logActions(),
 		...overdueActions(),
 		profileAction
 	]);
@@ -297,6 +299,21 @@
 		} else if (unchanged) {
 			addError = (res?.status === 400 && body?.message) || t.palette.addTaskFailed;
 		}
+	}
+
+	/** Without a timer, "Log time…" opens the same dialog and asks for the task there. */
+	function logActions(): PaletteItem[] {
+		if (timer.timer) return [];
+		return [
+			{
+				key: 'action:log',
+				kind: 'action',
+				label: t.common.logTimeMenu,
+				detail: t.palette.logTimeDetail,
+				icon: Clock,
+				run: () => (timer.logTarget = { id: null })
+			}
+		];
 	}
 
 	/** "Move overdue tasks to today" — only while there are any (root layout `overdueCount`). */

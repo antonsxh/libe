@@ -224,6 +224,41 @@ test('touch: tapping the search button opens the palette with the keyboard up @m
 	await expect(palette(page)).toBeHidden();
 });
 
+test('without a timer, "Log time…" asks for the task and logs it @mobile', async ({
+	page,
+	sql
+}) => {
+	const day = addDays(await today(sql), -1);
+	const task = await createTask(sql, { title: `Palette log ${uid()}`, day });
+	const logged = () => sql`
+		select source, duration_min,
+			to_char(started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as at
+		from sessions where task_id = ${task.id}`;
+	await gotoLive(page, '/quests');
+
+	await trigger(page).click();
+	await palette(page)
+		.getByRole('option', { name: /Log time…/ })
+		.click();
+	const log = page.getByRole('dialog', { name: 'Log time' });
+	// Exact: the task picker's options are labels too, and other tests' titles contain these words.
+	await log.getByLabel('Date', { exact: true }).fill(day);
+	await log.getByLabel('Start', { exact: true }).fill('08:15');
+	await log.getByLabel('Minutes', { exact: true }).fill('25');
+	const submit = log.getByRole('button', { name: 'Log time', exact: true });
+	// No task yet: nothing is logged.
+	await submit.click();
+	await expect(log.getByRole('alert')).toHaveText('Pick a task.');
+
+	await log.getByRole('searchbox', { name: 'Search tasks' }).fill(task.title);
+	await log.getByText(task.title).click();
+	await submit.click();
+	await expect(log.getByRole('status')).toHaveText('Logged 25 min.');
+	// The chosen task's sessions of that day are listed.
+	await expect(log.getByRole('region', { name: 'Sessions on this day' })).toContainText('08:15');
+	expect(await logged()).toEqual([{ source: 'manual', duration_min: 25, at: `${day} 08:15` }]);
+});
+
 test('the search API needs a paired device', async () => {
 	const res = await fetch(`${BASE}/api/search?q=a`);
 	expect(res.status).toBe(401);

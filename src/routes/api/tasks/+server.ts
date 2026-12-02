@@ -1,11 +1,25 @@
 import { error, json } from '@sveltejs/kit';
-import { todayISO } from '#lib/dates.ts';
+import { isISODay, startOfWeek, todayISO } from '#lib/dates.ts';
 import { parseQuickAdd } from '#lib/quick-add.ts';
 import { validateTaskTitle } from '#lib/task-form.ts';
+import { listPickTasks } from '#lib/server/calendar.ts';
 import { listOpenQuests } from '#lib/server/quests.ts';
 import { createTask } from '#lib/server/tasks.ts';
 import { i18n } from '#lib/i18n/index.ts';
 import type { RequestHandler } from './$types';
+
+/**
+ * `?day=` (default today) → `{ tasks }` to log time against around that day: the Calendar's
+ * picker list for its week (`listPickTasks`). Used by "Log time…" without a given task.
+ */
+export const GET: RequestHandler = async ({ url, locals }) => {
+	const day = url.searchParams.get('day') ?? todayISO();
+	if (!isISODay(day)) error(400, i18n(locals.locale).errors.unknownDay);
+	return json(
+		{ tasks: await listPickTasks(startOfWeek(day)) },
+		{ headers: { 'cache-control': 'no-store' } }
+	);
+};
 
 /**
  * Capture a task — the command palette's "Add task: …". Body `{ text, to: 'today' | 'backlog' }`;

@@ -100,6 +100,7 @@ export const de: Messages = {
 		addTaskToday: 'Für heute — mit @Quest am Ende zuordnen',
 		addTaskBacklog: 'In den Backlog',
 		addTaskFailed: 'Die Aufgabe konnte nicht hinzugefügt werden. Versuch es noch einmal.',
+		logTimeDetail: 'Aufgabe wählen',
 		editProfile: 'Profil bearbeiten',
 		searching: 'Suche läuft …',
 		noResults: 'Keine Treffer',
@@ -226,7 +227,12 @@ export const de: Messages = {
 			day: 'Tag',
 			duration: 'Dauer (Minuten)',
 			invalidSpan: 'Muss eine positive Dauer haben und bis 24:00 enden',
-			add: 'Block hinzufügen'
+			add: 'Block hinzufügen',
+			logPlanned: 'Wie geplant erfassen',
+			logSpan: (from, to) => `Erfasst ${from} – ${to}.`,
+			logUpToNow: (from, to) => `Erfasst ${from} – ${to}, bis jetzt.`,
+			logged: 'Hier ist für diese Aufgabe schon Zeit erfasst.',
+			saveFirst: 'Speichere deine Änderungen vor dem Erfassen.'
 		}
 	},
 	plan: {
@@ -267,6 +273,7 @@ export const de: Messages = {
 		grid: 'Wochenkalender',
 		logTimeOn: (day) => `Zeit erfassen am ${day}`,
 		planned: (title) => `Geplant: ${title}`,
+		moveFailed: 'Der Block konnte nicht verschoben werden. Versuch es noch einmal.',
 		activeAria: (paused, title, since) =>
 			`${paused ? 'Pausiert' : 'Läuft'}: ${title}, seit ${since}`,
 		paused: 'pausiert',
@@ -348,6 +355,7 @@ export const de: Messages = {
 		log: {
 			title: 'Zeit erfassen',
 			loadFailed: 'Die Sitzungen konnten nicht geladen werden.',
+			tasksFailed: 'Deine Aufgaben konnten nicht geladen werden.',
 			deleteFailed: 'Die Sitzung konnte nicht gelöscht werden.',
 			date: 'Datum',
 			minutes: 'Minuten',
@@ -985,6 +993,7 @@ export const de: Messages = {
 		blockDurationInvalid: 'Die Dauer muss eine positive ganze Zahl von Minuten sein.',
 		blockPastMidnight: 'Der Block muss bis Mitternacht (24:00) enden.',
 		blockGone: 'Diesen Block gibt es nicht mehr.',
+		blockAlreadyLogged: 'Hier ist für diese Aufgabe schon Zeit erfasst.',
 		// Erfasste Zeit
 		logInFuture: 'Diese Zeit liegt in der Zukunft.',
 		logTooOld: `Zeit kann höchstens ${MANUAL_LOG_MAX_AGE_DAYS} Tage rückwirkend erfasst werden.`,

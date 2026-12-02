@@ -225,6 +225,9 @@
 	--event-time-mix: 55%; /* a block's time line: quest colour mixed into --text */
 	--event-feed-tint: 12%; /* an event of a subscribed calendar: a softer fill than logged time */
 	--cal-today-num: 28px; /* calendar head: today's date in a filled accent circle */
+	--cal-resize-h: 7px; /* calendar: a planned block's resize edge (mouse)… */
+	--cal-resize-h-touch: 14px; /* …and under a finger */
+	--cal-grip-w: 20px; /* the grip drawn on that edge */
 	--now-line-w: 2px; /* now line thickness … */
 	--now-dot: 8px; /* … and the dot at its start */
 

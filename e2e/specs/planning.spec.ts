@@ -1,10 +1,21 @@
 /**
  * Planning gaps (#61): time blocks on any day (Plan's row ⋯ → Calendar: move, resize, delete),
  * subscribed calendar events in Home's daily plan, and "Add task" in the command palette.
+ * Follow-ups (#72): dragging planned blocks in the Calendar grid and "Log as planned".
  */
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, actionDone, gotoLive } from '../support/fixtures.ts';
-import { addDays, createQuest, createSession, createTask, today, uid } from '../support/db.ts';
+import { test, expect, actionDone, gotoLive, reloadLive } from '../support/fixtures.ts';
+import {
+	addDays,
+	createQuest,
+	createSession,
+	createTask,
+	emptyPastWeek,
+	today,
+	uid,
+	type Sql
+} from '../support/db.ts';
+import { settle, touch, touchDrag } from '../support/touch.ts';
 import { FakeCalendarHost, ics, icsDay } from '../support/fake-ics.ts';
 
 test('a task is time-blocked on its own day from Plan, then moved and deleted in the Calendar', async ({
@@ -214,10 +225,220 @@ test('a planned block under a logged session can still be opened in the Calendar
  */
 async function clickStrip(page: Page, block: Locator) {
 	await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-	// Let running animations settle before measuring.
-	await page.evaluate(() =>
-		Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
-	);
+	await settle(page);
 	const box = (await block.boundingBox())!;
 	await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
 }
+
+/** A planned 10:00–11:00 block on `day`. */
+async function plannedBlock(sql: Sql, day: string, start = 600, end = 660) {
+	const task = await createTask(sql, { title: `Drag ${uid()}`, day });
+	const [block] = await sql`insert into blocks (task_id, day, start_min, end_min)
+		values (${task.id}, ${day}, ${start}, ${end}) returning id`;
+	const stored = async () =>
+		(await sql`select day, start_min, end_min from blocks where id = ${block.id}`)[0];
+	return { task, id: block.id as string, stored };
+}
+const planned = (page: Page, id: string) => page.locator(`[data-planned-block="${id}"]`);
+const preview = (page: Page) => page.locator('[data-drag-preview]');
+/** One hour of the Calendar grid in px (`--cal-hour`). */
+const HOUR = 50;
+
+test('Calendar: a planned block is dragged to another day and time and resized; Escape cancels', async ({
+	page,
+	sql
+}) => {
+	const monday = await emptyPastWeek(sql);
+	const tuesday = addDays(monday, 1);
+	const { id, stored } = await plannedBlock(sql, monday);
+	await gotoLive(page, `/calendar?week=${monday}&plan=1`);
+	const block = planned(page, id);
+	const dialog = page.getByRole('dialog', { name: 'Edit time block' });
+
+	/** Press at the middle of the block (or its lower edge) and move by (dx, dy). */
+	const grab = async (dx: number, dy: number, edge = false) => {
+		await block.scrollIntoViewIfNeeded();
+		const box = (await block.boundingBox())!;
+		const x = box.x + box.width / 2;
+		const y = edge ? box.y + box.height - 3 : box.y + box.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x + dx, y + dy, { steps: 8 });
+	};
+	const column = async (day: string) =>
+		(await page.locator(`.cal .col[data-day="${day}"]`).boundingBox())!;
+	const dayWidth = (await column(tuesday)).x - (await column(monday)).x;
+
+	// Cancelled with Escape: nothing is saved, and letting go opens nothing.
+	await grab(dayWidth, HOUR * 2);
+	await expect(preview(page)).toContainText('12:00 – 13:00');
+	await page.keyboard.press('Escape');
+	await expect(preview(page)).toHaveCount(0);
+	await page.mouse.up();
+	await expect(dialog).toBeHidden();
+	expect(await stored()).toEqual({ day: monday, start_min: 600, end_min: 660 });
+
+	// Move: a day to the right, 1 h 40 min down → snapped to quarter hours.
+	await grab(dayWidth, (HOUR * 100) / 60);
+	let done = actionDone(page, 'blockUpdate');
+	await page.mouse.up();
+	await done;
+	expect(await stored()).toEqual({ day: tuesday, start_min: 705, end_min: 765 });
+	await expect(dialog).toBeHidden();
+	await expect(preview(page)).toHaveCount(0);
+
+	// Resize at the lower edge: half an hour longer, same start and day.
+	await grab(0, HOUR / 2, true);
+	done = actionDone(page, 'blockUpdate');
+	await page.mouse.up();
+	await done;
+	expect(await stored()).toEqual({ day: tuesday, start_min: 705, end_min: 795 });
+
+	// The week (and "Show plan") stays; a plain click still opens the dialog.
+	await reloadLive(page);
+	await expect(page).toHaveURL(new RegExp(`week=${monday}&plan=1`));
+	await block.click();
+	await expect(dialog.getByLabel('Start')).toHaveValue('11:45');
+	await expect(dialog.getByLabel('Duration (minutes)')).toHaveValue('90');
+});
+
+test('Calendar by touch: a swipe or scroll leaves a planned block alone, press and hold moves it @mobile-only', async ({
+	page,
+	sql
+}) => {
+	const monday = await emptyPastWeek(sql);
+	const { id, stored } = await plannedBlock(sql, monday, 600, 720);
+	await gotoLive(page, `/calendar?week=${monday}&day=${monday}&plan=1`);
+	const block = planned(page, id);
+	const phone = page.viewportSize()!.width <= 720;
+
+	/** The block in the middle of the grid, clear of the sticky day header (stops a fling). */
+	const centre = async () => {
+		await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+		await settle(page);
+	};
+
+	// Scrolling that starts on the block scrolls the grid (where it is taller than its box).
+	const grid = page.locator('.cal');
+	await centre();
+	const [before, room] = await grid.evaluate((el) => [
+		el.scrollTop,
+		el.scrollHeight - el.clientHeight - el.scrollTop
+	]);
+	await touchDrag(page, block, 0, -150);
+	if (room > 0)
+		await expect.poll(() => grid.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+	await expect(preview(page)).toHaveCount(0);
+	expect(await stored()).toEqual({ day: monday, start_min: 600, end_min: 720 });
+	await reloadLive(page);
+
+	// Press and hold, then move one hour down.
+	await centre();
+	let finger = await touch(page, block, { x: 20, y: 30 });
+	await expect(preview(page)).toBeVisible();
+	await finger.drag(0, HOUR);
+	await expect(preview(page)).toContainText('11:00 – 13:00');
+	let done = actionDone(page, 'blockUpdate');
+	await finger.end();
+	await done;
+	expect(await stored()).toEqual({ day: monday, start_min: 660, end_min: 780 });
+
+	// Held at the lower edge, it is resized.
+	await centre();
+	const height = (await block.boundingBox())!.height;
+	finger = await touch(page, block, { x: 20, y: height - 5 });
+	await expect(preview(page)).toBeVisible();
+	await finger.drag(0, -HOUR / 2);
+	done = actionDone(page, 'blockUpdate');
+	await finger.end();
+	await done;
+	expect(await stored()).toEqual({ day: monday, start_min: 660, end_min: 750 });
+
+	// A tap opens the dialog; on phones a sideways swipe on the block steps to the next day.
+	await centre();
+	await block.tap();
+	const dialog = page.getByRole('dialog', { name: 'Edit time block' });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Cancel' }).tap();
+	await expect(dialog).toBeHidden();
+	if (phone) {
+		await touchDrag(page, block, -200, 0);
+		await expect(page).toHaveURL(new RegExp(`day=${addDays(monday, 1)}`));
+		expect(await stored()).toEqual({ day: monday, start_min: 660, end_min: 750 });
+	}
+});
+
+test('"Log as planned" logs the block once; a future block offers nothing @mobile', async ({
+	page,
+	sql,
+	api
+}) => {
+	const monday = await emptyPastWeek(sql);
+	const past = await plannedBlock(sql, monday, 600, 645);
+	const sessions = (taskId: string) => sql`
+		select source, duration_min,
+			to_char(started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as at
+		from sessions where task_id = ${taskId}`;
+	await gotoLive(page, `/calendar?week=${monday}&day=${monday}&plan=1`);
+	const dialog = page.getByRole('dialog', { name: 'Edit time block' });
+	const log = dialog.getByRole('button', { name: 'Log as planned' });
+	// Once logged, the session covers the block but for a strip at its right edge.
+	const open = () => clickStrip(page, planned(page, past.id));
+
+	await open();
+	await expect(dialog).toContainText('Logs 10:00 – 10:45.');
+	// Unsaved changes: what would be logged is not what the fields say.
+	await dialog.getByLabel('Duration (minutes)').fill('90');
+	await expect(log).toBeDisabled();
+	await dialog.getByLabel('Duration (minutes)').fill('45');
+	await log.click();
+	await expect(dialog).toBeHidden();
+	expect(await sessions(past.task.id)).toEqual([
+		{ source: 'manual', duration_min: 45, at: `${monday} 10:00` }
+	]);
+	await expect(page.locator('.cal .entry', { hasText: past.task.title })).toBeVisible();
+
+	await open();
+	await expect(dialog).toContainText('Time is already logged for this task here.');
+	await expect(log).toHaveCount(0);
+	expect((await api.post('/api/sessions', { data: { blockId: past.id } })).status()).toBe(409);
+
+	// Two requests at once log a block once.
+	const twice = await plannedBlock(sql, monday, 840, 900);
+	const both = await Promise.all(
+		[0, 1].map(() => api.post('/api/sessions', { data: { blockId: twice.id } }))
+	);
+	expect(both.map((r) => r.status()).sort()).toEqual([200, 409]);
+	expect(await sessions(twice.task.id)).toHaveLength(1);
+
+	const tomorrow = addDays(await today(sql), 1);
+	const future = await plannedBlock(sql, tomorrow);
+	expect((await api.post('/api/sessions', { data: { blockId: future.id } })).status()).toBe(400);
+	await gotoLive(page, `/calendar?week=${tomorrow}&day=${tomorrow}&plan=1`);
+	const asked = page.waitForResponse((r) => r.url().includes(`blockId=${future.id}`));
+	await planned(page, future.id).click();
+	await asked;
+	await expect(dialog.getByLabel('Start')).toHaveValue('10:00');
+	await expect(log).toHaveCount(0);
+	expect(await sessions(future.task.id)).toHaveLength(0);
+});
+
+test('"Log as planned" on a block that is still running logs up to now', async ({ page, sql }) => {
+	// Today 00:00–24:00 has always begun and never ended.
+	const day = await today(sql);
+	const running = await plannedBlock(sql, day, 0, 1440);
+	await gotoLive(page, '/');
+	const plan = page.getByRole('region', { name: 'Daily plan' });
+	await plan
+		.getByRole('button', { name: new RegExp(`Edit time block: ${running.task.title}`) })
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'Edit time block' });
+	await expect(dialog).toContainText(/Logs 00:00 – \d\d:\d\d, up to now\./);
+	await dialog.getByRole('button', { name: 'Log as planned' }).click();
+	await expect(dialog).toBeHidden();
+	const [s] = await sql`
+		select ended_at <= now() as past, ended_at > now() - interval '3 minutes' as recent
+		from sessions where task_id = ${running.task.id}`;
+	expect(s).toEqual({ past: true, recent: true });
+	await sql`delete from tasks where id = ${running.task.id}`;
+});

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { CircleCheck } from '@lucide/svelte';
+	import { columnAt, dragSpan, type BlockDragMode } from '#lib/block-drag.ts';
+	import { blockDrag, type DragPoint } from '#lib/block-drag-gesture.ts';
 	import {
 		feedWeek,
 		gridStartHour,
@@ -41,6 +43,11 @@
 		onfeed?: (event: FeedEvent) => void;
 		/** A planned block was clicked (edit / move / delete it). */
 		onplanned?: (block: BlockWithTask) => void;
+		/** A planned block was dragged to a new day / time / length; resolves once saved. */
+		onreschedule?: (
+			block: BlockWithTask,
+			to: { day: string; startMin: number; endMin: number }
+		) => Promise<void>;
 		/**
 		 * Phones (≤ 720px): the one day shown full width (day view); the other columns are
 		 * hidden by CSS, so the grid renders the same on the server and needs no JS to switch.
@@ -58,6 +65,7 @@
 		onlog,
 		onfeed,
 		onplanned,
+		onreschedule,
 		selected
 	}: Props = $props();
 	const t = useI18n();
@@ -134,6 +142,114 @@
 		onlog(d.day, slotMinute(e.clientY - rect.top - PAD_PX, HOUR_PX, startHour));
 	}
 
+	/* ── Dragging a planned block: move it (also to another day) or resize it ── */
+
+	/** The block being dragged and where it would land; kept while the move is saved. */
+	let dragged = $state<{
+		block: BlockWithTask;
+		day: string;
+		startMin: number;
+		endMin: number;
+		saving: boolean;
+	} | null>(null);
+	/** Dragging this close (px) to the grid's edge scrolls it, up to this many px per frame. */
+	const EDGE_PX = 36;
+	const EDGE_SPEED = 9;
+	let pointer: DragPoint = { x: 0, y: 0 };
+	/** Where the drag began: the pointer's height inside the block's day column. */
+	let grab: { mode: BlockDragMode; column: HTMLElement; offset: number } | null = null;
+	let frame = 0;
+
+	const heightIn = (el: HTMLElement, y: number) => y - el.getBoundingClientRect().top;
+
+	function follow() {
+		if (!dragged || !grab || !scroller) return;
+		const { block } = dragged;
+		const delta = ((heightIn(grab.column, pointer.y) - grab.offset) / HOUR_PX) * 60;
+		const span = dragSpan(block, grab.mode, delta, { minStart: startHour * 60 });
+		let day = block.day;
+		if (grab.mode === 'move') {
+			const columns = [...scroller.querySelectorAll<HTMLElement>('.col')];
+			const i = columnAt(
+				pointer.x,
+				columns.map((c) => c.getBoundingClientRect())
+			);
+			day = columns[i]?.dataset.day ?? day;
+		}
+		Object.assign(dragged, span, { day });
+	}
+
+	function edgeScroll() {
+		const el = scroller;
+		if (!el || !grab) return;
+		const box = el.getBoundingClientRect();
+		const head = el.querySelector<HTMLElement>('.corner')?.offsetHeight ?? 0;
+		const gutter = el.querySelector<HTMLElement>('.corner')?.offsetWidth ?? 0;
+		const speed = (before: number, after: number) =>
+			before < EDGE_PX
+				? -EDGE_SPEED * Math.min(1, 1 - before / EDGE_PX)
+				: after < EDGE_PX
+					? EDGE_SPEED * Math.min(1, 1 - after / EDGE_PX)
+					: 0;
+		const dy = speed(pointer.y - box.top - head, box.bottom - pointer.y);
+		const dx = speed(pointer.x - box.left - gutter, box.right - pointer.x);
+		const { scrollTop, scrollLeft } = el;
+		if (dy) el.scrollTop += dy;
+		if (dx) el.scrollLeft += dx;
+		if (el.scrollTop !== scrollTop || el.scrollLeft !== scrollLeft) follow();
+		frame = requestAnimationFrame(edgeScroll);
+	}
+
+	/** Until the pointer has moved, standing near an edge must not scroll. */
+	let scrolling = false;
+
+	async function release(commit: boolean) {
+		cancelAnimationFrame(frame);
+		scrolling = false;
+		grab = null;
+		const d = dragged;
+		if (!d) return;
+		const moved =
+			d.day !== d.block.day || d.startMin !== d.block.startMin || d.endMin !== d.block.endMin;
+		if (!commit || !moved || !onreschedule) {
+			dragged = null;
+			return;
+		}
+		d.saving = true;
+		try {
+			await onreschedule(d.block, { day: d.day, startMin: d.startMin, endMin: d.endMin });
+		} finally {
+			dragged = null;
+		}
+	}
+
+	const draggable = (block: BlockWithTask) =>
+		blockDrag({
+			canStart: () => !!onreschedule && !dragged,
+			onStart: (mode, from, node) => {
+				const column = node.closest<HTMLElement>('.col');
+				if (!column) return;
+				pointer = from;
+				grab = { mode, column, offset: heightIn(column, from.y) };
+				dragged = {
+					block,
+					day: block.day,
+					startMin: block.startMin,
+					endMin: block.endMin,
+					saving: false
+				};
+			},
+			onMove: (to) => {
+				pointer = to;
+				follow();
+				if (!scrolling) {
+					scrolling = true;
+					frame = requestAnimationFrame(edgeScroll);
+				}
+			},
+			onEnd: (commit) => void release(commit)
+		});
+
 	/**
 	 * Scroll target once per shown week: ~1 h before now in the current week, else the first
 	 * entry. Phones (day view): once per shown day — now on today, else that day's first
@@ -163,6 +279,7 @@
 	role="group"
 	aria-label={t.calendar.grid}
 	bind:this={scroller}
+	onscroll={() => grab && follow()}
 	style:--days={days.length}
 	style:--start={startHour * 60}
 	style:--hours={hours}
@@ -234,6 +351,8 @@
 					<button
 						type="button"
 						class="plan event planned"
+						class:dragged={dragged?.block.id === p.block.id}
+						{@attach draggable(p.block)}
 						style:--q={questColorVar(p.block.questColor ?? 'slate')}
 						style:--t={p.block.startMin}
 						style:--b={p.block.endMin}
@@ -254,8 +373,27 @@
 								{formatMinutes(p.block.startMin)} – {formatMinutes(p.block.endMin)}
 							</span>
 						{/if}
+						{#if onreschedule}<span class="resize" data-resize aria-hidden="true"></span>{/if}
 					</button>
 				{/each}
+
+				{#if dragged?.day === d.day}
+					<div
+						class="plan event planned ghost"
+						style:--q={questColorVar(dragged.block.questColor ?? 'slate')}
+						style:--t={dragged.startMin}
+						style:--b={dragged.endMin}
+						style:--col="0"
+						style:--cols="1"
+						data-drag-preview
+						aria-hidden="true"
+					>
+						<span class="plan-time tabular">
+							{formatMinutes(dragged.startMin)} – {formatMinutes(dragged.endMin)}
+						</span>
+						<span class="plan-title">{dragged.block.taskTitle}</span>
+					</div>
+				{/if}
 
 				{#each placed[i] as p (p.item.key)}
 					{@const tall = p.bottom - p.top >= TALL_MIN}
@@ -520,6 +658,58 @@
 		color: var(--text);
 		cursor: pointer;
 	}
+	/* Drag to move, the lower edge to resize; a long press must not select its text. */
+	button.plan {
+		-webkit-touch-callout: none;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	.resize {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: min(var(--cal-resize-h), 45%);
+		/* Above the button's touch hit area (global.css), which would swallow the press. */
+		z-index: 1;
+		cursor: ns-resize;
+	}
+	/* The grip shows where to pull. */
+	.resize::after {
+		content: '';
+		position: absolute;
+		left: 50%;
+		bottom: 2px;
+		width: var(--cal-grip-w);
+		height: 2px;
+		margin-left: calc(var(--cal-grip-w) / -2);
+		border-radius: var(--radius-pill);
+		background: var(--q);
+		opacity: 0;
+	}
+	.plan:hover .resize::after {
+		opacity: 1;
+	}
+	@media (pointer: coarse) {
+		.resize {
+			height: min(var(--cal-resize-h-touch), 45%);
+		}
+		.resize::after {
+			opacity: 1;
+		}
+	}
+	.plan.dragged {
+		opacity: 0.4;
+		cursor: grabbing;
+	}
+	/* Where the dragged block would land, lifted above the entries. */
+	.plan.ghost {
+		z-index: 3;
+		background: color-mix(in srgb, var(--q) var(--event-tint), var(--surface));
+		box-shadow: var(--shadow-float);
+		pointer-events: none;
+	}
+
 	.plan-title,
 	.plan-time {
 		display: block;
