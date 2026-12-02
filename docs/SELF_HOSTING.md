@@ -42,6 +42,7 @@ Set these in `.env` next to `compose.yaml`:
 | `POSTGRES_PASSWORD` | `libe`                         | database password                                    |
 | `TZ`                | `Europe/Berlin`                | timezone the server uses for "today"                 |
 | `LIBE_DOMAIN`       | —                              | domain for the bundled Caddy HTTPS proxy             |
+| `LIBE_LOG_LEVEL`    | `info`                         | `error`, `warn`, `info` or `debug` (see Logs)        |
 
 ## First setup and pairing
 
@@ -99,6 +100,41 @@ A thin native window around your server (macOS, Windows, Linux) that keeps its d
 the OS keychain and updates itself. Installers (unsigned) are attached to every
 [GitHub release](https://github.com/antonsxh/libe/releases); details in [TAURI.md](TAURI.md).
 On NixOS use the flake instead: [NIXOS.md](NIXOS.md).
+
+## Logs and health
+
+The app writes its log to stdout/stderr, so it is in Docker's log: `docker compose logs -f app`
+(add `--since 1h`, or pipe through `jq` — every entry is one JSON line). Errors and warnings go
+to stderr, the rest to stdout:
+
+```json
+{
+	"level": "error",
+	"time": "2026-12-02T15:11:46.003Z",
+	"msg": "request failed",
+	"errorId": "000f9c9f",
+	"method": "GET",
+	"path": "/api/search",
+	"route": "/api/search",
+	"status": 500,
+	"err": { "name": "Error", "message": "…", "stack": "…" }
+}
+```
+
+- **Error IDs**: an unexpected server error gets a short ID. The error page (and API answers)
+  show it as "Error ID: 000f9c9f"; `docker compose logs app | grep 000f9c9f` finds the stack
+  trace. Expected 4xx answers (missing pages, invalid input) are not logged. Logs hold the
+  method and path only — no query string, cookies, headers or request bodies.
+- **Background jobs** (Web Push, accountability webhooks, calendar refresh): a failing job logs
+  once when it starts failing and once when it recovers — not every minute.
+- `LIBE_LOG_LEVEL` in `.env`: `error`, `warn`, `info` (default) or `debug`.
+- `GET /api/health` (public, used by the Docker healthcheck) answers `200` while the database
+  is up, `503` when it is down:
+  `{"ok":true,"db":"up","jobs":{"push":"ok","webhooks":"off","calendars":"ok"}}`. A job is `ok`,
+  `stale` (webhooks: no successful pass for 5 min; push / calendars: failing for 5 / 15 min —
+  look for `job failed` lines in the log) or `off` (not in use: no push subscription, Labs
+  webhooks off, no calendar). A stale job does not make the check fail — restarting would not
+  fix it.
 
 ## Backups
 

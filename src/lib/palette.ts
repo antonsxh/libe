@@ -21,7 +21,12 @@ export const SEARCH_DEBOUNCE_MS = 120;
 /** Trim, collapse inner whitespace, cut to `SEARCH_MAX_LEN`. Non-strings → `''`. */
 export function normalizeQuery(raw: unknown): string {
 	if (typeof raw !== 'string') return '';
-	return raw.replace(/\s+/g, ' ').trim().slice(0, SEARCH_MAX_LEN).trim();
+	// Control characters (NUL makes Postgres reject the query) count as whitespace.
+	return raw
+		.replace(/[\s\u0000-\u001f\u007f]+/g, ' ')
+		.trim()
+		.slice(0, SEARCH_MAX_LEN)
+		.trim();
 }
 
 /** Escape `\`, `%` and `_` for a `LIKE`/`ILIKE` pattern (Postgres' default escape is `\`). */

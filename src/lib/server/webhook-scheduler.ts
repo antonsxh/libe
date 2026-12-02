@@ -2,12 +2,13 @@
  * Accountability webhooks (Labs, #48): one interval in the single server process checks once
  * a minute whether a review became due (the day or week ended in the server's `TZ`) or a
  * failed delivery is to be retried (`runWebhooks`, `server/webhooks.ts`). Settings changes
- * run a pass at once ({@link kickWebhooks}). Passes never overlap; a failing pass only logs.
+ * run a pass at once ({@link kickWebhooks}). Passes never overlap; a failing pass is recorded (`job-health.ts`) and logged once per failure streak.
  * Several server instances would each run passes — the delivery claim in the DB still sends
  * every attempt once.
  */
 import { building } from '$app/env';
 import { runWebhooks } from '#lib/server/webhooks.ts';
+import { jobFailed, jobOk } from '#lib/server/job-health.ts';
 
 const INTERVAL_MS = 60_000;
 
@@ -34,8 +35,9 @@ export function startWebhookScheduler(): void {
 			return;
 		}
 		running = runWebhooks()
-			.then(() => {})
-			.catch((err) => console.error('[libe] webhooks: pass failed', err))
+			.then(() => jobOk('webhooks'))
+			// Logged once per failure streak; the interval keeps running either way.
+			.catch((err) => jobFailed('webhooks', err, 'webhooks: pass failed'))
 			.finally(() => {
 				running = null;
 				if (again) {
