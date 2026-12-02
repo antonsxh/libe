@@ -7,8 +7,12 @@ import { test, expect, gotoLive, actionDone, reloadLive } from '../support/fixtu
 import { addDays, createQuest, createSession, createTask, today, uid } from '../support/db.ts';
 
 const card = (page: Page, name: string) => page.locator('.quest-card', { hasText: name });
-/** A native disclosure row of the quest dialog ("More options", "Icon"). */
-const disclosure = (dialog: Locator, name: string) => dialog.locator('summary', { hasText: name });
+/**
+ * A native disclosure row of the quest dialog ("More options", "Icon"), found by its own label:
+ * while closed, "More options" also shows a hint that mentions "Icon".
+ */
+const disclosure = (dialog: Locator, name: string) =>
+	dialog.locator('summary', { has: dialog.page().locator('.grow', { hasText: name }) });
 const openGridNames = (page: Page) =>
 	page.locator('.grid').first().locator('.quest-card a.name').allTextContents();
 
