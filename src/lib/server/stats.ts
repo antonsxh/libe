@@ -2,10 +2,10 @@
  * Hours per quest, derived from completed sessions joined to their task's quest.
  * Pure bucketing lives in `#lib/stats-core.ts`; only the query is here.
  */
-import { and, eq, gte, lt } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { sessions, tasks } from '#lib/server/db/schema.ts';
-import { todayISO } from '#lib/dates.ts';
+import { startOfWeek, todayISO } from '#lib/dates.ts';
 import { dayBounds } from '#lib/manual-log.ts';
 import type { TodayLog } from '#lib/daily-goal.ts';
 import {
@@ -51,19 +51,33 @@ export async function questHours(): Promise<HoursSummary> {
 	return { byQuest: Object.fromEntries(byQuest), quarterTotalH };
 }
 
-export interface HomeTime {
-	/** Hours logged in the current Mon–Sun week (completed sessions of every task kind). */
-	weekH: number;
-	/** Logged milliseconds per task id (all completed sessions, keyed by task). */
-	byTaskMs: Record<string, number>;
+/**
+ * Hours logged in the current Mon–Sun week (completed sessions of every task kind) — Home's
+ * header. A session counts for the day of its `started_at` (`dayWeekMinutes`), so only
+ * sessions started since Monday 00:00 (server `TZ`) are read (`sessions_started_idx`); the
+ * duration rule and the week test stay in `#lib/stats-core.ts`.
+ */
+export async function weekHours(): Promise<number> {
+	const today = todayISO();
+	const { start } = dayBounds(startOfWeek(today));
+	const rows = await db
+		.select({
+			startedAt: sessions.startedAt,
+			endedAt: sessions.endedAt,
+			pausedMs: sessions.pausedMs,
+			durationMin: sessions.durationMin
+		})
+		.from(sessions)
+		.where(and(eq(sessions.state, 'completed'), gte(sessions.startedAt, start)));
+	return dayWeekMinutes(rows, { today }).weekMin / 60;
 }
 
 /**
- * Totals for the Home header and task cards: hours this week and logged time per task
- * ("today" comes from {@link todayLog} via the root layout). Pure bucketing lives in
- * `#lib/stats-core.ts`.
+ * Logged milliseconds (all completed sessions, any day) of the given tasks, keyed by task id —
+ * only the rows Home shows (`sessions_task_idx`); tasks without time are absent.
  */
-export async function homeTime(): Promise<HomeTime> {
+export async function loggedByTask(taskIds: readonly string[]): Promise<Record<string, number>> {
+	if (taskIds.length === 0) return {};
 	const rows = await db
 		.select({
 			taskId: sessions.taskId,
@@ -73,13 +87,8 @@ export async function homeTime(): Promise<HomeTime> {
 			durationMin: sessions.durationMin
 		})
 		.from(sessions)
-		.where(eq(sessions.state, 'completed'));
-
-	const { weekMin } = dayWeekMinutes(rows, { today: todayISO() });
-	return {
-		weekH: weekMin / 60,
-		byTaskMs: Object.fromEntries(loggedMsByTask(rows))
-	};
+		.where(and(eq(sessions.state, 'completed'), inArray(sessions.taskId, [...taskIds])));
+	return Object.fromEntries(loggedMsByTask(rows));
 }
 
 /**

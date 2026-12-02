@@ -24,6 +24,28 @@ import { appendOrders } from '#lib/overdue.ts';
 import { occurrencesBetween } from '#lib/recurrence.ts';
 import { todayISO } from '#lib/dates.ts';
 
+const ensured = new WeakMap<object, Map<string, Promise<void>>>();
+
+/**
+ * {@link ensureOccurrences} at most once per request (`event.locals` is the request's scope):
+ * the root layout and a page `load` of one navigation run in parallel and both need today's
+ * occurrences. Scoped to the request, so a later request — after a series was created, edited
+ * or stopped, or after midnight — always runs it again.
+ */
+export function ensureOccurrencesOnce(
+	scope: object,
+	from: string,
+	to: string,
+	today = todayISO()
+): Promise<void> {
+	let calls = ensured.get(scope);
+	if (!calls) ensured.set(scope, (calls = new Map()));
+	const key = `${from}|${to}|${today}`;
+	let call = calls.get(key);
+	if (!call) calls.set(key, (call = ensureOccurrences(from, to, today)));
+	return call;
+}
+
 /**
  * Add a repeating task on `day`: the series (rule anchored on `day`) and its first occurrence
  * on that day, placed like any added task (`position`).

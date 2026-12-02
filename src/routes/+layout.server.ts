@@ -3,7 +3,7 @@ import { todayLog } from '#lib/server/stats.ts';
 import { loadStreakBase } from '#lib/server/streak.ts';
 import { getTimerSnapshot } from '#lib/server/timer.ts';
 import { taskCounts } from '#lib/server/tasks.ts';
-import { ensureOccurrences } from '#lib/server/recurrence.ts';
+import { ensureOccurrencesOnce } from '#lib/server/recurrence.ts';
 import { nextDayStart, todayISO } from '#lib/dates.ts';
 import { DEFAULT_POMODORO, type TimerSnapshot } from '#lib/timer.ts';
 import type { LayoutServerLoad } from './$types';
@@ -23,7 +23,7 @@ import type { LayoutServerLoad } from './$types';
  * `today` / `dayEndsAt`: the server's day and when it ends (epoch ms, server clock) — the
  * layout refreshes all data once it has passed (an app left open over midnight).
  * `streak`: the streak through yesterday (`#lib/streak.ts`; pages add today live with
- * `pageStreak`) — one query over the completed sessions before today.
+ * `pageStreak`) — a recent window of completed sessions plus the cached older part (`server/streak.ts`).
  * This load reads no tracked `url` property, so it re-runs only on `refreshAll` (form actions,
  * timer session changes, Log time / calendar edits), not on every navigation.
  */
@@ -37,7 +37,7 @@ export const load = (async ({ locals, cookies, url }) => {
 				todayLog(),
 				loadStreakBase(locals.dailyGoalMin, locals.streakRestDays),
 				// Today's occurrences of repeating tasks first: they count for the badge.
-				ensureOccurrences(day, day, day).then(() => taskCounts(day))
+				ensureOccurrencesOnce(locals, day, day, day).then(() => taskCounts(day))
 			])
 		: [
 				{ now: Date.now(), timer: null, settings: DEFAULT_POMODORO } satisfies TimerSnapshot,

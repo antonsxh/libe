@@ -22,8 +22,8 @@ import {
 	updateBlock,
 	deleteBlock
 } from '#lib/server/blocks.ts';
-import { homeTime } from '#lib/server/stats.ts';
-import { ensureOccurrences } from '#lib/server/recurrence.ts';
+import { loggedByTask, weekHours } from '#lib/server/stats.ts';
+import { ensureOccurrencesOnce } from '#lib/server/recurrence.ts';
 import { createQuestAction } from '#lib/server/quest-actions.ts';
 import { doneLast } from '#lib/ordering.ts';
 import { addDays, todayISO, formatDayLabel, minuteOfDay } from '#lib/dates.ts';
@@ -35,9 +35,9 @@ import type { Actions, PageServerLoad } from './$types';
 export const load = (async ({ url, locals }) => {
 	const day = todayISO();
 	const intl = intlLocale(locals.locale);
-	await ensureOccurrences(day, day, day);
+	await ensureOccurrencesOnce(locals, day, day, day);
 
-	const [quests_, questTasksAll, otherTasksAll, backlog, otherBacklog, blocks, time, overdue] =
+	const [quests_, questTasksAll, otherTasksAll, backlog, otherBacklog, blocks, weekH, overdue] =
 		await Promise.all([
 			listOpenQuests(),
 			listDayTasks(day, 'quest'),
@@ -45,9 +45,12 @@ export const load = (async ({ url, locals }) => {
 			listOpenBacklog(),
 			listOtherBacklog(),
 			listDayBlocks(day),
-			homeTime(),
+			weekHours(),
 			listOverdue(day)
 		]);
+
+	// Logged time only of the rows Home shows with it (today's two lists).
+	const byTaskMs = await loggedByTask([...questTasksAll, ...otherTasksAll].map((t) => t.id));
 
 	// `?q=<id>,<id>` — a *proper subset* of the open quest ids filters the quest
 	// column; none or all checked means "no filter" (the client removes the param).
@@ -82,9 +85,9 @@ export const load = (async ({ url, locals }) => {
 		now: minuteOfDay(),
 		/** Part of the day for the greeting — server clock and `TZ`, like "today". */
 		greeting: greetingPart(Math.floor(minuteOfDay() / 60)),
-		weekMin: Math.round(time.weekH * 60),
+		weekMin: Math.round(weekH * 60),
 		weekBudgetMin,
-		byTaskMs: time.byTaskMs,
+		byTaskMs,
 		quests: quests_,
 		/** Quests matching `?q=` — the add row's picker (plus Other). */
 		visibleQuests: filter ? quests_.filter((quest) => filter.has(quest.id)) : quests_,
