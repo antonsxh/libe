@@ -103,13 +103,8 @@
 			<div class="pad">
 				<EmojiPicker
 					name="avatarEmoji"
-					bind:value={
-						() => avatarEmoji,
-						(v) => {
-							avatarEmoji = v;
-							void tick().then(save.now);
-						}
-					}
+					bind:value={avatarEmoji}
+					onpick={() => void tick().then(save.now)}
 					labelledby="{id}-emoji"
 					describedby="{id}-emoji-hint"
 					suggestions={AVATAR_EMOJIS}

@@ -2422,6 +2422,33 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
 - Not added to the app image (no Postgres client there). Docs: restore, and "Going back to an
   older version" — migrations only go forward, so a downgrade is a restore.
 
+## CI: Dependabot
+
+- Decision: GitHub Dependabot, weekly (Monday morning, Europe/Berlin), grouped so a one-person
+  project gets at most a minor+patch PR and a major PR per ecosystem and week; no labels (the
+  repo has no `dependencies` label). Ecosystems: `github-actions`, `bun` (reads the text
+  `bun.lock`), `cargo` (`src-tauri`), `docker-compose`. No `docker` entry: the Dockerfile only
+  uses `oven/bun`, which must follow `packageManager`'s minor.
+- Ignored: framework/Tauri majors, postgres majors, exact test-tool pins (see CLAUDE.md). Nix
+  flake inputs and `packageManager` stay manual (`nix flake update`, `release.ts`-style care).
+
+## Ops: structured logs, error IDs and job health
+
+- No log library or external service: `#lib/server/log.ts` writes JSON lines (stderr for
+  error/warn, stdout otherwise, `LIBE_LOG_LEVEL`); formatting, redaction and error IDs are pure
+  (`#lib/log-core.ts`, tested). The operator reads them with `docker compose logs app`.
+- `handleError` logs only server faults (unexpected exceptions, `error(5xx)`) with method,
+  pathname and route — never the query string (pairing codes) — and returns a short `errorId`
+  that the new root `+error.svelte` shows. 404s and other 4xx are not logged.
+- Background jobs report passes to an in-memory registry (`#lib/job-health.ts`,
+  `server/job-health.ts`); a failure streak logs once (first failure + recovery). The schedulers
+  already caught everything; they now also record it.
+- `/api/health` reports `jobs: { push, webhooks, calendars }` as `ok | stale | off`. Decision:
+  it stays 200 while the DB is up — the Docker healthcheck restarts the container, which would
+  not fix a stale job and could loop. Webhooks are periodic (stale after 5 min without a pass);
+  push and calendar refresh are event-driven (stale after failing 5 / 15 min). A dead feed URL
+  is the user's problem, not a failed job. Public output is the three states only.
+
 ## #61 — planning gaps
 
 - Time blocks on any day: shared `sharedBlockActions` (`server/block-actions.ts`, `day` field) on Home, Plan (row ⋯ → "Time-block…" on the task's day) and Calendar ("Show plan": click a block to change day, time, length or delete). Not yet: drag/resize in the grid, "Log as planned".

@@ -74,7 +74,8 @@ export const RULES: readonly Rule[] = [
 		),
 		jobs: ['docker']
 	},
-	// Read by none of the four jobs (formatting/typecheck run in `verify`).
+	// Read by none of the four jobs (formatting/typecheck run in `verify`); this covers
+	// .github/dependabot.yml, which only GitHub itself reads.
 	{
 		match: (p) =>
 			under('docs', 'assets', '.github', '.vscode')(p) ||
