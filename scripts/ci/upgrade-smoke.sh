@@ -85,13 +85,13 @@ echo "dumps after first up: $first"
 echo "== 2. pair a device and create a quest through the HTTP API"
 jar="$work/jar"
 code="$(curl -sS -o /dev/null -w '%{http_code}' -c "$jar" -X POST "$ORIGIN/setup" \
-  -H "Origin: $ORIGIN" --data-urlencode 'secret=ci-upgrade-secret-0123456789' \
+  -H "Origin: $ORIGIN" -H 'Accept: text/html' --data-urlencode 'secret=ci-upgrade-secret-0123456789' \
   --data-urlencode 'name=ci-upgrade')"
 [ "$code" = 303 ] || fail "POST /setup answered $code, expected 303"
 grep -q libe_device "$jar" || fail "no libe_device cookie after /setup"
 code="$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" "$ORIGIN/api/timer")"
 [ "$code" = 200 ] || fail "paired GET /api/timer answered $code"
-curl -sS -o /dev/null -b "$jar" -X POST "$ORIGIN/quests?/create" -H "Origin: $ORIGIN" \
+curl -sS -o /dev/null -b "$jar" -X POST "$ORIGIN/quests?/create" -H "Origin: $ORIGIN" -H 'Accept: text/html' \
   --data-urlencode "name=$quest" --data-urlencode 'color=blue' --data-urlencode 'icon=' \
   --data-urlencode 'description=' --data-urlencode 'weeklyBudgetH='
 [ "$(psql_db "select count(*) from quests where name = '$quest'")" = 1 ] || fail "quest was not created"

@@ -15,11 +15,12 @@ x-backup-script: &backup-script |
   hours=$${LIBE_BACKUP_INTERVAL_HOURS:-24}
   dump() {
     f="libe-$$(date -u +%Y%m%dT%H%M%SZ).dump"
-    if pg_dump -h db -U libe -Fc -f "/backups/.$$f.tmp" libe; then
-      mv "/backups/.$$f.tmp" "/backups/$$f"
+    tmp="/backups/.$$f.$$(hostname).tmp"
+    if pg_dump -h db -U libe -Fc -f "$$tmp" libe; then
+      mv "$$tmp" "/backups/$$f"
       echo "backup: wrote $$f ($$(du -h "/backups/$$f" | cut -f1))"
     else
-      rm -f "/backups/.$$f.tmp"
+      rm -f "$$tmp"
       echo "backup: ERROR pg_dump failed, no backup written, older backups kept" >&2
       return 1
     fi
@@ -59,6 +60,13 @@ services:
 
   backup:
     <<: *backup
+    # Starts after the pre-start dump, so it finds that fresh file and skips its own first one
+    # (both at once wrote the same file name).
+    depends_on:
+      db:
+        condition: service_healthy
+      backup-before-start:
+        condition: service_completed_successfully
     restart: unless-stopped
     entrypoint: ['sh', '-c', *backup-script, 'sh']
 
