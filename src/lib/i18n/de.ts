@@ -120,6 +120,8 @@ export const de: Messages = {
 		dayAria: (date, today, mark) => `${date}${today ? ' (heute)' : ''}${mark ? `, ${mark}` : ''}`
 	},
 	tasks: {
+		deleteConfirm: (title, logged) =>
+			`„${title}“ löschen? ${logged} erfasste Zeit werden ebenfalls gelöscht.`,
 		startFocus: 'Fokus-Timer für diese Aufgabe starten',
 		timerLive: (display, state) => `Timer ${display}, ${state} – Fokus öffnen`,
 		resumeTimer: 'Timer fortsetzen',

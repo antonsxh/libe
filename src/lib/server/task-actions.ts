@@ -10,7 +10,7 @@ import { db } from '#lib/server/db/index.ts';
 import { quests } from '#lib/server/db/schema.ts';
 import {
 	createTask,
-	deleteTask,
+	deleteTaskGuarded,
 	getTask,
 	moveTask,
 	moveTaskToDay,
@@ -135,9 +135,27 @@ export async function toBacklogTaskAction({ request }: { request: Request }) {
 	if (id) await moveTaskToDay(id, null);
 }
 
+/** The 409 answer of a delete that needs `confirm=1` — the row shows "N min logged will go too". */
+export function confirmDeleteFailure(taskId: string, loggedMin: number) {
+	return fail(409, {
+		ok: false as const,
+		intent: 'deleteTask',
+		code: 'confirmDelete' as const,
+		taskId,
+		loggedMin
+	});
+}
+
+/**
+ * Delete a task. A task with logged time (sessions cascade with it) is only deleted when the
+ * form carries `confirm=1`; otherwise the answer is a 409 `confirmDelete` with its `loggedMin`.
+ */
 export async function deleteTaskAction({ request }: { request: Request }) {
-	const id = await taskIdFrom(request);
-	if (id) await deleteTask(id);
+	const form = await request.formData();
+	const raw = formStr(form, 'taskId');
+	if (!isUuid(raw)) return;
+	const res = await deleteTaskGuarded(raw, formStr(form, 'confirm') === '1');
+	if (!res.deleted) return confirmDeleteFailure(raw, res.loggedMin);
 }
 
 /** A row's "Stop repeating" (`stopRepeating`): this occurrence stays, later untouched ones go. */

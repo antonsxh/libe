@@ -2357,3 +2357,17 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
     body is never read. Same DNS-rebinding gap as the calendar fetch.
 - Not yet: a configurable send time, per-webhook choice of what is included, backfilling
   missed periods.
+
+## Confirm before deleting a task with logged time — what exists
+
+- `sessions.task_id` cascades, so deleting a task used to erase its logged time (Review, stats,
+  streak, goal) silently. Now the server guard is the source of truth: `deleteTaskAction` and the
+  quest detail's `delete` delete a task with any session row only when the form has `confirm=1`;
+  otherwise they answer 409 `confirmDelete` with `taskId` + `loggedMin` (`deleteTaskGuarded`,
+  `taskLoggedMin` in `server/tasks.ts`; minutes via `sessionMinutes`, at least 1).
+- Client: one shared `components/tasks/DeleteTaskItem.svelte` in every ⋯ menu (Home, Plan, Plan
+  backlog rail, Overdue, quest detail) asks inline like a quest's delete ("Delete “…”? 1 h 20 min
+  of logged time will be deleted too."); Home's backlog icon asks in a small dialog. Decision: the
+  rows do **not** preload logged time — the 409 round-trip is correct everywhere (stale rows,
+  every list) and tasks without logged time still delete in one tap. Without JS a task with
+  logged time is simply not deleted (no data loss; no message yet).

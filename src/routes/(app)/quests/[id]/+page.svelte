@@ -1,6 +1,7 @@
 <script lang="ts">
+	import DeleteTaskItem from '#lib/components/tasks/DeleteTaskItem.svelte';
 	import { enhance } from '$app/forms';
-	import { ArrowDown, ArrowUp, CalendarClock, ChevronLeft, Sun, Trash2 } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, CalendarClock, ChevronLeft, Sun } from '@lucide/svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import QuestForm from '#lib/components/quests/QuestForm.svelte';
@@ -149,13 +150,7 @@
 									</button>
 								</form>
 								<span class="sep" aria-hidden="true"></span>
-								<form method="POST" action={formAction('delete')} use:enhance={() => close()}>
-									<input type="hidden" name="taskId" value={task.id} />
-									<button type="submit" class="item danger" role="menuitem">
-										<Trash2 size={14} />
-										{t.common.delete}
-									</button>
-								</form>
+								<DeleteTaskItem taskId={task.id} title={task.title} action="delete" {close} />
 							{/snippet}
 						</Menu>
 					{/snippet}
@@ -367,9 +362,6 @@
 	.item:disabled {
 		opacity: 0.4;
 		cursor: not-allowed;
-	}
-	.item.danger {
-		color: var(--danger);
 	}
 	.sep {
 		display: block;

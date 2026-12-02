@@ -234,8 +234,11 @@ test("deleting the running task's card ends the timer in every tab", async ({
 	page,
 	context,
 	sql,
-	api
+	api,
+	console
 }) => {
+	// The running session counts as logged time: the delete asks first (409), then goes through.
+	console.allow(/status of 409/);
 	const task = await createTask(sql, { title: `Delete running ${uid()}`, day: await today(sql) });
 	await timerCmd(api, { action: 'start', taskId: task.id, mode: 'focus' });
 	await gotoLive(page, '/plan');
@@ -246,8 +249,11 @@ test("deleting the running task's card ends the timer in every tab", async ({
 	await homeCard(home, task.title)
 		.getByRole('button', { name: `Actions for ${task.title}` })
 		.click();
-	const done = actionDone(home, 'deleteTask');
+	let done = actionDone(home, 'deleteTask');
 	await home.getByRole('menuitem', { name: 'Delete' }).click();
+	await done;
+	done = actionDone(home, 'deleteTask');
+	await home.getByTestId('delete-confirm').getByRole('menuitem', { name: 'Delete' }).click();
 	await done;
 
 	await expect(page.locator('a.chip')).toHaveCount(0);

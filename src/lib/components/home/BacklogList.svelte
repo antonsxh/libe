@@ -1,8 +1,9 @@
 <script lang="ts">
+	import DeleteTaskItem from '#lib/components/tasks/DeleteTaskItem.svelte';
 	import { formatDurationMin } from '#lib/duration.ts';
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
-	import { ArrowRight, Trash2 } from '@lucide/svelte';
+	import { ArrowRight } from '@lucide/svelte';
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
 	import { questColorVar } from '#lib/quest-colors.ts';
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
@@ -60,12 +61,7 @@
 				{t.common.today}
 			</button>
 		</form>
-		<form class="inline" method="POST" action={formAction('deleteTask')} use:enhance>
-			<input type="hidden" name="taskId" value={task.id} />
-			<button type="submit" class="op danger" aria-label={t.common.deleteTask}>
-				<Trash2 size={15} />
-			</button>
-		</form>
+		<DeleteTaskItem taskId={task.id} title={task.title} variant="icon" />
 	</li>
 {/snippet}
 
@@ -190,9 +186,6 @@
 		.op.primary-op:hover {
 			color: var(--accent-text);
 			background: var(--accent-soft);
-		}
-		.op.danger:hover {
-			color: var(--danger);
 		}
 	}
 	.row.done .title {

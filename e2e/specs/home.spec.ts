@@ -214,6 +214,43 @@ test('row ⋯ actions: backlog and back from the Backlog sheet, tomorrow, delete
 	await expect(page.locator('li.task', { hasText: id })).toHaveCount(2);
 });
 
+test('deleting a task with logged time asks first and names the time that goes with it', async ({
+	page,
+	sql,
+	console
+}) => {
+	console.allow(/status of 409/);
+	const id = uid();
+	const day = await today(sql);
+	const logged = await createTask(sql, { title: `Logged ${id}`, day });
+	await createSession(sql, { taskId: logged.id, day, start: '08:00', minutes: 80 });
+	const list = todayList(page);
+	await gotoLive(page, '/');
+
+	// First tap: nothing is deleted yet, the menu asks and names the logged time.
+	let done = actionDone(page, 'deleteTask');
+	await cardMenu(page, cardOf(list, logged.title), logged.title, 'Delete');
+	await done;
+	const confirm = page.getByTestId('delete-confirm');
+	await expect(confirm).toContainText('1 h 20 min');
+	expect(await sql`select 1 from tasks where id = ${logged.id}`).toHaveLength(1);
+
+	// Cancel keeps the task and its session.
+	await confirm.getByRole('menuitem', { name: 'Cancel' }).click();
+	await reloadLive(page);
+	await expect(cardOf(list, logged.title)).toBeVisible();
+	expect(await sql`select 1 from sessions where task_id = ${logged.id}`).toHaveLength(1);
+
+	// Confirming deletes the task and its time.
+	await cardMenu(page, cardOf(list, logged.title), logged.title, 'Delete');
+	await expect(page.getByTestId('delete-confirm')).toBeVisible();
+	done = actionDone(page, 'deleteTask');
+	await page.getByTestId('delete-confirm').getByRole('menuitem', { name: 'Delete' }).click();
+	await done;
+	expect(await sql`select 1 from tasks where id = ${logged.id}`).toHaveLength(0);
+	expect(await sql`select 1 from sessions where task_id = ${logged.id}`).toHaveLength(0);
+});
+
 test('the Backlog sheet adds a dayless task for the picked quest; its row shows the count', async ({
 	page,
 	sql

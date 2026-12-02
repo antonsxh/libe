@@ -1,7 +1,8 @@
 <script lang="ts">
+	import DeleteTaskItem from '#lib/components/tasks/DeleteTaskItem.svelte';
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
-	import { CalendarArrowDown, Check, ChevronLeft, ChevronRight, Trash2 } from '@lucide/svelte';
+	import { CalendarArrowDown, Check, ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
 	import OverdueList from '#lib/components/tasks/OverdueList.svelte';
@@ -227,13 +228,7 @@
 											{targetLabel}
 										</button>
 									</form>
-									<form method="POST" action={formAction('deleteTask')} use:enhance={() => close()}>
-										<input type="hidden" name="taskId" value={task.id} />
-										<button type="submit" class="item danger" role="menuitem">
-											<Trash2 size={14} />
-											{t.common.delete}
-										</button>
-									</form>
+									<DeleteTaskItem taskId={task.id} title={task.title} {close} />
 								{/snippet}
 							</Menu>
 						</li>
@@ -580,9 +575,6 @@
 	.item:hover {
 		background: var(--surface-hover);
 		color: var(--text);
-	}
-	.item.danger {
-		color: var(--danger);
 	}
 
 	/* Collapsed rail: a slim vertical strip at the board's left edge. */

@@ -1,8 +1,9 @@
 <script lang="ts">
+	import DeleteTaskItem from '#lib/components/tasks/DeleteTaskItem.svelte';
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
 	import type { Snippet } from 'svelte';
-	import { ArrowRight, CalendarClock, Inbox, Trash2 } from '@lucide/svelte';
+	import { ArrowRight, CalendarClock, Inbox } from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import QuestPill from '#lib/components/QuestPill.svelte';
 	import { fadeScale, listFlip, rowIn } from '#lib/motion.ts';
@@ -133,13 +134,7 @@
 							{t.tasks.moveToBacklog}
 						</button>
 					</form>
-					<form method="POST" action={formAction('deleteTask')} use:enhance={() => close()}>
-						<input type="hidden" name="taskId" value={task.id} />
-						<button type="submit" class="item danger" role="menuitem">
-							<Trash2 size={14} />
-							{t.common.delete}
-						</button>
-					</form>
+					<DeleteTaskItem taskId={task.id} title={task.title} {close} />
 				{/snippet}
 			</Menu>
 		</li>
@@ -403,8 +398,5 @@
 	.item:hover {
 		background: var(--surface-hover);
 		color: var(--text);
-	}
-	.item.danger {
-		color: var(--danger);
 	}
 </style>
