@@ -220,13 +220,14 @@ test('a planned block under a logged session can still be opened in the Calendar
 /**
  * Click the strip a covering entry leaves free at a planned block's right edge — a real click
  * at those coordinates, so whatever lies on top gets it. (Playwright's `position` click
- * misjudges the hit target under iPhone emulation.)
+ * misjudges the hit target under iPhone emulation.) Not at the very edge: the touch press
+ * feedback shrinks the block, and the release would then miss it.
  */
 async function clickStrip(page: Page, block: Locator) {
 	await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 	await settle(page);
 	const box = (await block.boundingBox())!;
-	await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2);
+	await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
 }
 
 /** A planned 10:00–11:00 block on `day`. */
