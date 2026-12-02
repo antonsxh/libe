@@ -63,6 +63,8 @@ export class TimerStore {
 	switchRequest = $state<(StartRequest & { navigate: boolean }) | null>(null);
 	/** Task whose "Log time…" dialog is open. */
 	logTarget = $state<TaskRef | null>(null);
+	/** Task whose "Edit task" dialog is open (`EditTaskDialog`, rendered by the root layout). */
+	editTarget = $state<TaskRef | null>(null);
 
 	serverNow = $derived(this.clientNow + this.offset);
 	timer = $derived(this.snapshot.timer);

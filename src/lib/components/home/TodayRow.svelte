@@ -17,6 +17,7 @@
 		RepeatOff
 	} from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
+	import EditTaskItem from '#lib/components/tasks/EditTaskItem.svelte';
 	import { formatDurationMin, formatDurationMs } from '#lib/duration.ts';
 	import { questColorVar } from '#lib/quest-colors.ts';
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
@@ -168,6 +169,7 @@
 	<span class="menu-slot">
 		<Menu label={t.common.actionsFor(task.title)}>
 			{#snippet children(close)}
+				<EditTaskItem {task} {close} />
 				<button
 					type="button"
 					class="item"

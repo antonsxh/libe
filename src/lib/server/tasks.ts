@@ -367,6 +367,45 @@ export async function updateTaskDetails(
 	await broadcastTimer();
 }
 
+/**
+ * The edit dialog's save (`PATCH /api/tasks/[id]`, already validated): title, notes, planned
+ * minutes and quest (`questId` null = Other; kind follows, `tasks_kind_quest_chk`). A task
+ * that changes its list (another quest in the backlog, quest ↔ Other on a day) lands at the
+ * bottom of the new list on the same day; one that stays keeps its place. The caller has
+ * checked that the quest exists and is open. False when the task is gone. Tells timer
+ * clients (the active timer may show the title).
+ */
+export async function updateTask(
+	id: string,
+	input: { title: string; description: string; durationMin: number | null; questId: string | null }
+): Promise<boolean> {
+	const kind: TaskKind = input.questId ? 'quest' : 'other';
+	const found = await db.transaction(async (tx) => {
+		const [task] = await tx.select().from(tasks).where(eq(tasks.id, id)).for('update');
+		if (!task) return false;
+		// A scheduled task's list is its day's list of its kind; a backlog task's is its quest's.
+		const sameList = task.day !== null ? task.kind === kind : task.questId === input.questId;
+		const patch: Partial<typeof tasks.$inferInsert> = {
+			title: input.title,
+			description: input.description,
+			durationMin: input.durationMin,
+			kind,
+			questId: input.questId
+		};
+		if (!sameList) {
+			const [max] = await tx
+				.select({ max: sql<number | null>`max(${tasks.order})` })
+				.from(tasks)
+				.where(inListCondition({ kind, questId: input.questId, day: task.day }));
+			patch.order = orderAtBottom(max?.max);
+		}
+		await tx.update(tasks).set(patch).where(eq(tasks.id, id));
+		return true;
+	});
+	if (found) await broadcastTimer();
+	return found;
+}
+
 export async function setTaskDone(id: string, done: boolean): Promise<void> {
 	await db
 		.update(tasks)

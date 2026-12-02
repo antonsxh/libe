@@ -2371,3 +2371,20 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   rows do **not** preload logged time — the 409 round-trip is correct everywhere (stale rows,
   every list) and tasks without logged time still delete in one tap. Without JS a task with
   logged time is simply not deleted (no data loss; no message yet).
+
+## Edit a task — what exists
+
+- A task used to be fixed only by deleting and re-adding it (losing blocks and sessions). Every
+  task ⋯ menu (Home, Plan, Plan backlog rail, Overdue, quest detail) now starts with **Edit…**
+  (`components/tasks/EditTaskItem.svelte`); Home's backlog sheet has a pencil icon button.
+- One app-wide dialog like Log time: `timer.editTarget = task` → `EditTaskDialog.svelte`
+  (rendered by the root layout) loads `GET /api/tasks/[id]` (the task's editable fields + the open
+  quests) and saves with `PATCH /api/tasks/[id]`. Fields: title, quest or Other, planned minutes,
+  notes (`tasks.description`, behind "More options", open when set). Rules in the pure
+  `#lib/task-edit.ts` (`validateTaskEdit`, notes ≤ 2000 characters), reusing the add form's title
+  and duration rules; the endpoint also rejects unknown/closed quests (the task's current quest
+  may stay). Server: `updateTask` in `server/tasks.ts`.
+- Decisions: changing the quest ↔ Other (or the quest of a backlog task) moves the task to the
+  **bottom of its new list** on the same day, since quest work and Other keep separate
+  `sort_order` lists. Editing an occurrence of a repeating task changes only that occurrence
+  (series editing is not built); done tasks can be edited. No palette action yet.

@@ -8,6 +8,7 @@
 	import { setI18n, useI18n } from '#lib/i18n/context.svelte.ts';
 	import SwitchTimerDialog from '#lib/components/focus/SwitchTimerDialog.svelte';
 	import LogTimeDialog from '#lib/components/focus/LogTimeDialog.svelte';
+	import EditTaskDialog from '#lib/components/tasks/EditTaskDialog.svelte';
 	import { syncAppBadge } from '#lib/push-client.ts';
 	import type { LayoutProps } from './$types';
 
@@ -114,5 +115,10 @@
 {#if timer.logTarget}
 	{#key timer.logTarget.id}
 		<LogTimeDialog task={timer.logTarget} />
+	{/key}
+{/if}
+{#if timer.editTarget}
+	{#key timer.editTarget.id}
+		<EditTaskDialog task={timer.editTarget} />
 	{/key}
 {/if}

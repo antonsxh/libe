@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { CalendarArrowDown, Check, ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
+	import EditTaskItem from '#lib/components/tasks/EditTaskItem.svelte';
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
 	import OverdueList from '#lib/components/tasks/OverdueList.svelte';
 	import { OVERDUE_RAIL_PREVIEW, previewOverdue } from '#lib/overdue.ts';
@@ -219,6 +220,7 @@
 							{/if}
 							<Menu label={t.common.actionsFor(task.title)}>
 								{#snippet children(close)}
+									<EditTaskItem {task} {close} />
 									<form method="POST" action={formAction('moveTo')} use:enhance={() => close()}>
 										<input type="hidden" name="taskId" value={task.id} />
 										<input type="hidden" name="day" value={moveDay} />

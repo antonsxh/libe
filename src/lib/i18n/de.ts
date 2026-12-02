@@ -13,6 +13,7 @@ import { MAX_REST_DAYS } from '#lib/streak.ts';
 import { WEBHOOKS_MAX, WEBHOOK_NAME_MAX } from '#lib/webhooks.ts';
 import { QUEST_BUDGET_MAX_H, QUEST_DESC_MAX, QUEST_NAME_MAX } from '#lib/quest-form.ts';
 import { TASK_DURATION_MAX_MIN, TASK_TITLE_MAX } from '#lib/task-form.ts';
+import { TASK_NOTES_MAX } from '#lib/task-edit.ts';
 import { MAX_TIMER_MIN, POMODORO_LIMITS } from '#lib/timer.ts';
 import { formatDurationMin } from '#lib/duration.ts';
 import type { Messages } from './en.ts';
@@ -127,6 +128,19 @@ export const de: Messages = {
 		resumeTimer: 'Timer fortsetzen',
 		pauseTimer: 'Timer pausieren',
 		timeBlock: 'Zeitblock …',
+		edit: {
+			menu: 'Bearbeiten …',
+			title: 'Aufgabe bearbeiten',
+			titleLabel: 'Titel',
+			titlePlaceholder: 'Was ist zu tun?',
+			quest: 'Quest',
+			duration: 'Geplante Dauer (Min.)',
+			notes: 'Notizen',
+			notesPlaceholder: 'Notizen (optional)',
+			more: 'Weitere Optionen',
+			moreHint: 'Notizen',
+			loadFailed: 'Die Aufgabe konnte nicht geladen werden.'
+		},
 		movePrevDay: 'Auf den Vortag verschieben',
 		moveNextDay: 'Auf den nächsten Tag verschieben',
 		moveToDay: 'Auf Tag verschieben',
@@ -948,6 +962,8 @@ export const de: Messages = {
 		unknownDay: 'Unbekannter Tag.',
 		taskGone: 'Diese Aufgabe gibt es nicht mehr.',
 		taskNotFound: 'Aufgabe nicht gefunden.',
+		taskNotesTooLong: `Die Notizen dürfen höchstens ${TASK_NOTES_MAX} Zeichen lang sein.`,
+		questClosed: 'Diese Quest ist abgeschlossen.',
 		pickTask: 'Wähle eine Aufgabe.',
 		// Zeitblöcke
 		blockStartInvalid: 'Wähle eine Startzeit zwischen 00:00 und 23:59.',
