@@ -813,12 +813,9 @@ Phase 1 of 3 — replaces the hard-coded "L" avatar with a real profile.
   `none`. Longest = max over all history with the same rules (the current run included).
   `streakBase` walks only the qualifying days (a gap continues iff every day in it is a rest
   day; ≥ 7 days always breaks); day math via `#lib/dates.ts` (DST-safe, tested).
-- **Server / live**: `server/streak.ts` → `loadStreakBase(goal, restMask)`: reads only the last
-  62 days of completed sessions started **before today**, bucketed in TS (SQL grouping
-  would duplicate the duration rule with a different precision); older days enter as the
-  walk's state (`streakPrefix`, cached per process, rebuilt when the older rows' fingerprint,
-  the threshold or the rest days change), so the result — longest streak included — equals
-  the full-history one. Root layout data `streak`
+- **Server / live**: `server/streak.ts` → `loadStreakBase(goal, restMask)`: one query over the
+  minimal columns of completed sessions started **before today**, bucketed in TS (SQL grouping
+  would duplicate the duration rule with a different precision). Root layout data `streak`
   (`StreakBase`: day, threshold, `fromGoal`, rest mask, streak through yesterday, longest
   before today; null without a device), next to `todayLog`; the layout still re-runs only on
   `refreshAll`. `getRequestSettings` reads the rest days in the existing per-request query
@@ -2394,13 +2391,15 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
 
 ## Perf: bounded session scans
 
-- Home and the root layout used to read every completed session on each load. Now SQL only
+- Home used to read every completed session on each load. Now SQL only
   narrows the rows (`WHERE` on `started_at` / `task_id`, both already indexed:
   `sessions_started_idx`, `sessions_task_idx`; no migration); the duration and day rule stays
   the shared TS code (`sessionMinutes`, `loggedMinutesByDay`, `dayWeekMinutes`).
 - Home: `weekHours()` reads sessions started since Monday; `loggedByTask(ids)` only the tasks
   Home lists with their logged time (today's two lists) — `byTaskMs` shrinks to those ids.
-- Streak: window of 62 days + a cached fold state of everything older (`streakPrefix`),
-  instead of doubling a window, because `longestBefore` needs the whole history anyway.
+- Streak: unchanged — it still reads all completed sessions before today. `longestBefore`
+  needs the whole history, and a cached fold state with a change fingerprint saved only the
+  transfer (the database still scans the rows) at the cost of a stale-cache gap; not worth it
+  for one user's few thousand sessions. Revisit if the root layout load gets measurably slow.
 - `ensureOccurrencesOnce(locals, …)`: the root layout and Home's page load share one call per
   request (same `locals`); nothing is remembered across requests.
