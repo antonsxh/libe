@@ -320,9 +320,11 @@ timer.serverNow)` so today moves live with the timer.
   sending in `server/webhooks.ts`; a minute pass in `server/webhook-scheduler.ts` (started by
   `init`, `kickWebhooks()` after Settings changes). A delivery's body is built once and every
   attempt is claimed by a compare-and-set, so retries resend the same bytes and nothing goes
-  out twice at once. Outbound URLs go through `checkPublicHost` (`server/outbound.ts`, shared
-  with the calendar feeds) — https and public addresses only unless
-  `LIBE_WEBHOOK_ALLOW_PRIVATE`; never a plain `fetch` of a stored URL. UI:
+  out twice at once. Outbound URLs are requested only through `safeFetch` (`server/outbound.ts`,
+  shared with the calendar feeds): it resolves once, checks every address and connects only
+  to a checked one (no second DNS lookup — DNS rebinding) — https and public addresses only
+  unless `LIBE_WEBHOOK_ALLOW_PRIVATE`; never a plain `fetch` of a stored URL
+  (`checkPublicHost` is only the early check when a URL is saved). UI:
   `components/settings/WebhookList.svelte` (rows, sheet with secret, T3 Code values, "Send
   test", deliveries).
 - **Subscribed calendars** (#46): ICS feeds in `calendar_feeds`, added/edited in Settings →
@@ -332,8 +334,9 @@ timer.serverNow)` so today moves live with the timer.
   `FeedEventDialog` with "Log this time"; `feedWeek` in `#lib/calendar.ts`). Parsing and
   recurrence in `#lib/ics.ts` (no dependency), rules and the SSRF address check in
   `#lib/calendar-feeds.ts`, fetching/caching in `server/calendar-feeds.ts`. Every feed request
-  goes through `fetchFeed` (public addresses only unless `LIBE_CALENDAR_ALLOW_PRIVATE`, manual
-  redirects, timeout, size cap) — never a plain `fetch` of a stored URL.
+  goes through `fetchFeed` → `safeFetch` (public addresses only, connecting to the checked
+  address, unless `LIBE_CALENDAR_ALLOW_PRIVATE`; manual redirects, each hop re-checked;
+  timeout, size cap) — never a plain `fetch` of a stored URL.
 - **Durations as text** (planned or logged: task cards, backlogs, Next up, Calendar totals,
   Review day bars, session lists, goal texts) only via `formatDurationMin` / `formatDurationMs`
   (`#lib/duration.ts`: `25 min`, `1 h 30 min`; i18n `goal.duration` uses it). Clock style

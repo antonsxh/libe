@@ -2303,8 +2303,9 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
 - **Fetching** (`server/calendar-feeds.ts`) is the SSRF surface: http(s) only, redirects
   followed by hand (≤ 3, each re-checked), every resolved address must be public
   (`isPrivateAddress`, `#lib/calendar-feeds.ts`) unless `LIBE_CALENDAR_ALLOW_PRIVATE=true` (a
-  calendar on the LAN; the e2e suite sets it), 10 s timeout, 5 MB cap. Known gap: the address
-  is checked before the request, so DNS rebinding between check and connect is not prevented.
+  calendar on the LAN; the e2e suite sets it), 10 s timeout, 5 MB cap. The connection goes only to an
+  address that was checked (`safeFetch`, `server/outbound.ts`: one resolution, pinned
+  `lookup`), so DNS rebinding between check and connect is not possible.
 - **Freshness**: adding a feed fetches it first (nothing is stored unless it answers with a
   calendar). Opening the Calendar fetches feeds whose last attempt is ≥ 15 min old, waiting at
   most 1.5 s (a slow feed shows its stored copy and is fresh next time); a failing feed keeps
@@ -2351,10 +2352,15 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
     by a compare-and-set lease. 2xx = delivered; no answer, 408/409/425/429 and 5xx retry after
     1 min, 5 min, 15 min, 1 h, 3 h; anything else (incl. redirects, which are not followed)
     fails. The newest 20 deliveries per webhook are kept; the sheet shows the last five.
-  - **SSRF guard**: https and public addresses only (`checkPublicHost`, `server/outbound.ts`,
+  - **SSRF guard**: https and public addresses only (`safeFetch`, `server/outbound.ts`,
     shared with the calendar feeds) unless `LIBE_WEBHOOK_ALLOW_PRIVATE=true` (a receiver on
     the same host, the LAN or Tailscale; it also allows plain http). 10 s timeout, the answer's
-    body is never read. Same DNS-rebinding gap as the calendar fetch.
+    body is never read. **Decision (DNS rebinding)**: the host is resolved once, every address
+    checked, and `node:http(s)` gets a `lookup` that returns only those addresses — the URL
+    keeps its host name, so Host, SNI and certificate verification are unchanged (verified on
+    Bun 1.4.4: SNI sent, wrong name fails `ERR_TLS_CERT_ALTNAME_INVALID`). Not an IP-literal
+    fetch with a Host header, which would need Bun-specific TLS overrides. Calendar feeds use
+    the same helper (each redirect hop is resolved and checked again).
 - Not yet: a configurable send time, per-webhook choice of what is included, backfilling
   missed periods.
 
