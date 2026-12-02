@@ -111,6 +111,8 @@ jobs:
         with:
           name: e2e-output
           path: e2e/.output/
+          # `.output` is a hidden directory: without this nothing was ever uploaded.
+          include-hidden-files: true
           retention-days: 7
 
   tauri:

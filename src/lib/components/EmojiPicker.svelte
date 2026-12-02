@@ -19,6 +19,8 @@
 		invalid?: boolean;
 		/** Id of a hint/error text describing the field. */
 		describedby?: string;
+		/** A suggestion was tapped (after `value` changed); typing in the field does not call it. */
+		onpick?: (emoji: string) => void;
 	};
 	let {
 		name,
@@ -29,7 +31,8 @@
 		pickLabel,
 		placeholder = '',
 		invalid = false,
-		describedby
+		describedby,
+		onpick
 	}: Props = $props();
 </script>
 
@@ -52,7 +55,10 @@
 				class="emoji-pick"
 				class:on={value === emoji}
 				aria-label={pickLabel(emoji)}
-				onclick={() => (value = emoji)}
+				onclick={() => {
+					value = emoji;
+					onpick?.(emoji);
+				}}
 			>
 				{emoji}
 			</button>

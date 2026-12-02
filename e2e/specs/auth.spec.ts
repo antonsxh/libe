@@ -230,6 +230,9 @@ test('pairing codes: 5 wrong guesses lock a code, expired codes are refused, fai
 	console.watch(ctx);
 	const page = await ctx.newPage();
 	await page.goto('/pair');
+	// Interact only once the page runs (the root layout sets `data-timer`, even unpaired): a
+	// click while it is still hydrating races the native form post with the enhanced one.
+	await expect(page.locator('html[data-timer]')).toBeAttached();
 	await page.getByLabel('Pairing code').fill('123456');
 	await page.getByRole('button', { name: 'Pair device' }).click();
 	await expect(page.getByRole('alert')).toContainText('Too many attempts');
