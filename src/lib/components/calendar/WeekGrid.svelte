@@ -39,6 +39,8 @@
 		onlog: (day: string, minute: number) => void;
 		/** A subscribed calendar's event was tapped (its details). */
 		onfeed?: (event: FeedEvent) => void;
+		/** A planned block was clicked (edit / move / delete it). */
+		onplanned?: (block: BlockWithTask) => void;
 		/**
 		 * Phones (≤ 720px): the one day shown full width (day view); the other columns are
 		 * hidden by CSS, so the grid renders the same on the server and needs no JS to switch.
@@ -55,6 +57,7 @@
 		onedit,
 		onlog,
 		onfeed,
+		onplanned,
 		selected
 	}: Props = $props();
 	const t = useI18n();
@@ -225,7 +228,8 @@
 					{@const covered = placed[i].some(
 						(e) => e.top <= p.block.startMin && e.bottom > p.block.startMin
 					)}
-					<div
+					<button
+						type="button"
 						class="plan event planned"
 						style:--q={questColorVar(p.block.questColor ?? 'slate')}
 						style:--t={p.block.startMin}
@@ -233,6 +237,13 @@
 						style:--col={p.column}
 						style:--cols={p.columns}
 						title={t.calendar.planned(p.block.taskTitle)}
+						data-planned-block={p.block.id}
+						aria-label={t.home.editBlockAria(
+							p.block.taskTitle,
+							formatMinutes(p.block.startMin),
+							formatMinutes(p.block.endMin)
+						)}
+						onclick={() => onplanned?.(p.block)}
 					>
 						{#if !covered}<span class="plan-title">{p.block.taskTitle}</span>{/if}
 						{#if !covered && p.block.endMin - p.block.startMin >= TALL_MIN}
@@ -240,7 +251,7 @@
 								{formatMinutes(p.block.startMin)} – {formatMinutes(p.block.endMin)}
 							</span>
 						{/if}
-					</div>
+					</button>
 				{/each}
 
 				{#each placed[i] as p (p.item.key)}
@@ -486,7 +497,9 @@
 		flex-direction: column;
 		padding: 2px var(--space-2);
 		overflow: hidden;
-		pointer-events: none;
+		text-align: left;
+		color: var(--text);
+		cursor: pointer;
 	}
 	.plan-title,
 	.plan-time {

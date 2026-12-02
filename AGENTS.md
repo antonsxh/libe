@@ -151,10 +151,11 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
 - **Wording**: one word per thing — "Other" / „Sonstiges“ for tasks without a quest; numbers in
   words where there is room ("3 days in a row", "7 in backlog"); hints only while they help
   (e.g. `streakHint` in `#lib/streak.ts`).
+- **Time blocks**: `sharedBlockActions` (`server/block-actions.ts`: `block`, `blockUpdate`, `blockDelete`, form field `day`) are registered on Home, Plan and Calendar; `BlockDialog` (Day field when `editor.day` is set) opens from Home's/Plan's task ⋯ "Time-block…" and from a planned block in the Calendar. Subscribed feed events are drawn read-only in `DayTimeline` (`feedEvents`).
 - **Command palette** (⌘K / Ctrl+K, the nav search button): `components/palette/CommandPalette.svelte`
   (rendered by `AppNav`); pages/actions are filtered on the client, quests/tasks come from
   `GET /api/search?q=` (`server/search.ts`, escaped `ILIKE`); pure matching/ranking/targets/↑↓
-  logic in `#lib/palette.ts`. New palette actions reuse existing flows (`useTimer()`), never
+  logic in `#lib/palette.ts`. "Add task: ‹text›" posts to `POST /api/tasks` (`text @quest`, `#lib/quick-add.ts`). New palette actions reuse existing flows (`useTimer()`), never
   local state. Open it synchronously from the tap (iOS keyboard).
 - **Profile** (display name, avatar colour, avatar emoji) and the **daily goal** are global and
   live in the single `settings` row; `hooks.server.ts` loads them with the language

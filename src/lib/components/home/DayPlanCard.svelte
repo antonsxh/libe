@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DayTimeline from '#lib/components/home/DayTimeline.svelte';
 	import type { BlockWithTask } from '#lib/server/blocks.ts';
+	import type { FeedEvent } from '#lib/calendar-feeds.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 
 	/**
@@ -12,8 +13,12 @@
 		blocks: BlockWithTask[];
 		now: number;
 		onedit: (block: BlockWithTask) => void;
+		/** Today's events of the subscribed calendars (read-only). */
+		feedEvents?: FeedEvent[];
+		day: string;
+		timeZone: string;
 	};
-	let { blocks, now, onedit }: Props = $props();
+	let { blocks, now, onedit, feedEvents = [], day, timeZone }: Props = $props();
 	const t = useI18n();
 
 	let whole = $state(false);
@@ -27,7 +32,15 @@
 		</button>
 	</div>
 	{#key whole}
-		<DayTimeline {blocks} {now} range={whole ? 'day' : 'now'} {onedit} />
+		<DayTimeline
+			{blocks}
+			{now}
+			range={whole ? 'day' : 'now'}
+			{onedit}
+			{feedEvents}
+			{day}
+			{timeZone}
+		/>
 	{/key}
 	{#if blocks.length === 0}
 		<p class="hint">{t.homeList.planHint}</p>

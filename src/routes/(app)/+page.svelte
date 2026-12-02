@@ -289,7 +289,14 @@
 		</GroupedList>
 
 		<div class="plan-card">
-			<DayPlanCard blocks={data.blocks} now={data.now} onedit={openBlockEdit} />
+			<DayPlanCard
+				blocks={data.blocks}
+				now={data.now}
+				onedit={openBlockEdit}
+				feedEvents={data.feedEvents}
+				day={data.day}
+				timeZone={data.timeZone}
+			/>
 		</div>
 	</div>
 </div>
@@ -313,7 +320,15 @@
 
 <Dialog bind:open={planOpen} title={t.homeList.dailyPlan} onclosed={() => (planMounted = false)}>
 	{#if planMounted}
-		<DayTimeline blocks={data.blocks} now={data.now} range="day" onedit={openBlockEdit} />
+		<DayTimeline
+			blocks={data.blocks}
+			now={data.now}
+			range="day"
+			onedit={openBlockEdit}
+			feedEvents={data.feedEvents}
+			day={data.day}
+			timeZone={data.timeZone}
+		/>
 		{#if data.blocks.length === 0}<p class="plan-hint">{t.homeList.planHint}</p>{/if}
 	{/if}
 </Dialog>

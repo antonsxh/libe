@@ -28,6 +28,7 @@ import {
 import { doneLast } from '#lib/ordering.ts';
 import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { i18n } from '#lib/i18n/index.ts';
+import { sharedBlockActions } from '#lib/server/block-actions.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, locals }) => {
@@ -146,6 +147,7 @@ async function menuTaskId(request: Request): Promise<string | null> {
 
 export const actions: Actions = {
 	...sharedTaskActions,
+	...sharedBlockActions,
 
 	/** Add a task to a day (its list's add row). `questId` may be `'other'`/empty → kind `other`. */
 	add: addTaskAction('add', async (form) => {

@@ -9,6 +9,8 @@
 		Clock,
 		Flag,
 		House,
+		Inbox,
+		Plus,
 		LoaderCircle,
 		Pause,
 		Play,
@@ -229,6 +231,42 @@
 		profileAction
 	]);
 
+	/**
+	 * "Add task: ‹text›" for today and for the backlog while something is typed (the text may
+	 * end in `@quest`, see `parseQuickAdd`; else an Other task). Always offered, never filtered.
+	 */
+	function addTaskActions(): PaletteItem[] {
+		const text = query.trim();
+		if (!text) return [];
+		return [
+			{
+				key: 'action:add-today',
+				kind: 'action',
+				label: t.palette.addTask(text),
+				detail: t.palette.addTaskToday,
+				icon: Plus,
+				run: () => void addTask(text, 'today')
+			},
+			{
+				key: 'action:add-backlog',
+				kind: 'action',
+				label: t.palette.addTask(text),
+				detail: t.palette.addTaskBacklog,
+				icon: Inbox,
+				run: () => void addTask(text, 'backlog')
+			}
+		];
+	}
+
+	async function addTask(text: string, to: 'today' | 'backlog') {
+		const res = await fetch('/api/tasks', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ text, to })
+		}).catch(() => null);
+		if (res?.ok) await refreshAll().catch(() => {});
+	}
+
 	/** "Move overdue tasks to today" — only while there are any (root layout `overdueCount`). */
 	function overdueActions(): PaletteItem[] {
 		const n = page.data.overdueCount ?? 0;
@@ -306,7 +344,11 @@
 		const label = (i: PaletteItem) => i.label;
 		const all: Group<PaletteItem>[] = [
 			{ key: 'pages', label: t.palette.pages, items: filterByText(pages, q, label) },
-			{ key: 'actions', label: t.palette.actions, items: filterByText(actions, q, label) }
+			{
+				key: 'actions',
+				label: t.palette.actions,
+				items: filterByText(actions, q, label)
+			}
 		];
 		const r = results;
 		if (q && r) {
@@ -334,6 +376,8 @@
 				}
 			);
 		}
+		// Last, so Enter on a search keeps opening the best match.
+		all.push({ key: 'add', label: t.palette.addTaskGroup, items: addTaskActions() });
 		return all.filter((g) => g.items.length > 0);
 	});
 

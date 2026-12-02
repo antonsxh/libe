@@ -10,6 +10,7 @@
 		ArrowRight,
 		ArrowUp,
 		Check,
+		CalendarPlus,
 		Clock,
 		Inbox,
 		Pause,
@@ -51,6 +52,8 @@
 		overdue?: boolean;
 		ondragstart?: (e: DragEvent, task: TaskWithQuest) => void;
 		ondragend?: (e: DragEvent) => void;
+		/** "Time-block…": open the block dialog for this task (on its day). */
+		ontimeblock?: (task: TaskWithQuest) => void;
 	};
 	let {
 		task,
@@ -61,7 +64,8 @@
 		dragging = false,
 		overdue = false,
 		ondragstart,
-		ondragend
+		ondragend,
+		ontimeblock
 	}: Props = $props();
 
 	const t = useI18n();
@@ -200,6 +204,20 @@
 			<Menu label={t.common.actionsFor(task.title)}>
 				{#snippet children(close)}
 					<EditTaskItem {task} {close} />
+					{#if ontimeblock}
+						<button
+							type="button"
+							class="item"
+							role="menuitem"
+							onclick={() => {
+								close();
+								ontimeblock(task);
+							}}
+						>
+							<CalendarPlus size={14} />
+							{t.tasks.timeBlock}
+						</button>
+					{/if}
 					<button
 						type="button"
 						class="item"

@@ -11,6 +11,9 @@
 	import WeekNav from '#lib/components/WeekNav.svelte';
 	import WeekGrid from '#lib/components/calendar/WeekGrid.svelte';
 	import SessionDialog, { type SessionEditor } from '#lib/components/calendar/SessionDialog.svelte';
+	import BlockDialog from '#lib/components/home/BlockDialog.svelte';
+	import type { BlockEditor, BlockFormResult } from '#lib/timeline.ts';
+	import type { BlockWithTask } from '#lib/server/blocks.ts';
 	import FeedEventDialog from '#lib/components/calendar/FeedEventDialog.svelte';
 	import type { FeedEvent } from '#lib/calendar-feeds.ts';
 	import {
@@ -29,7 +32,7 @@
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	const timer = useTimer();
 	const t = useI18n();
 
@@ -155,6 +158,20 @@
 
 	/* ── A subscribed calendar's event (#46): details, "Log this time" ─────── */
 	let feedEvent = $state<FeedEvent | null>(null);
+
+	/** Planned blocks ("Show plan"): click one to change its day, time and length, or delete it. */
+	let blockEditor = $state<BlockEditor | null>(null);
+	const blockForm = $derived(form as BlockFormResult | undefined);
+	function openPlanned(block: BlockWithTask) {
+		blockEditor = {
+			taskId: block.taskId,
+			blockId: block.id,
+			taskTitle: block.taskTitle,
+			day: block.day,
+			start: formatMinutes(block.startMin),
+			duration: String(block.endMin - block.startMin)
+		};
+	}
 	/** "Log this time" was tapped: the log dialog opens once the details are gone. */
 	let pendingLog: SessionEditor | null = null;
 	function logFeedEvent(ev: Extract<FeedEvent, { allDay: false }>) {
@@ -269,8 +286,13 @@
 			onedit={openEdit}
 			onlog={openLog}
 			onfeed={(ev) => (feedEvent = ev)}
+			onplanned={openPlanned}
 		/>
 	</DaySwipe>
+{/if}
+
+{#if blockEditor}
+	<BlockDialog editor={blockEditor} form={blockForm} onclose={() => (blockEditor = null)} />
 {/if}
 
 {#if feedEvent}

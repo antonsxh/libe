@@ -2320,7 +2320,7 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   day's sticky header. A tap opens the details (time, place, calendar) with "Log this time" for
   an event that has begun (the log dialog with its span, up to now). A week with only feed
   events is not empty.
-- Not yet: feed events on Home's day plan, per-event colours, editing a feed's link.
+- Feed events are shown read-only in Home's daily plan (#61). Not yet: per-event colours, editing a feed's link.
 
 ## Labs and accountability webhooks — what exists (#48)
 
@@ -2421,3 +2421,9 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   `.env`), writes to a temp name and renames on success, prunes only its own file pattern.
 - Not added to the app image (no Postgres client there). Docs: restore, and "Going back to an
   older version" — migrations only go forward, so a downgrade is a restore.
+
+## #61 — planning gaps
+
+- Time blocks on any day: shared `sharedBlockActions` (`server/block-actions.ts`, `day` field) on Home, Plan (row ⋯ → "Time-block…" on the task's day) and Calendar ("Show plan": click a block to change day, time, length or delete). Not yet: drag/resize in the grid, "Log as planned".
+- Subscribed calendar events in Home's daily plan (`DayTimeline` `feedEvents`, all-day chips, shared lanes with blocks).
+- Palette: "Add task: ‹text›" (today / backlog) via `POST /api/tasks`; `text @quest` picks an open quest (`#lib/quick-add.ts`), else Other. Not yet: "Log time…" from the palette without a timer.
