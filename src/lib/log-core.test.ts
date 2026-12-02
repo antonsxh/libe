@@ -74,6 +74,19 @@ describe('formatLogLine', () => {
 		expect(JSON.stringify(out.a)).toContain('[truncated]');
 	});
 
+	test('bound query values (Drizzle errors) are not logged, the SQL is', () => {
+		const err = new Error(
+			'Failed query: insert into "x" values ($1, $2)\nparams: hunter2,line\ntwo'
+		);
+		const line = formatLogLine('error', 'x', { err: new Error('outer', { cause: err }) }, T);
+		expect(line).not.toContain('hunter2');
+		expect(line).not.toContain('two');
+		expect(JSON.parse(line).err.cause.message).toBe(
+			'Failed query: insert into "x" values ($1, $2)\nparams: [redacted]'
+		);
+		expect(JSON.parse(line).err.cause.stack).toContain('    at ');
+	});
+
 	test('a thrown non-Error is kept as text', () => {
 		expect(serializeError('boom')).toEqual({ name: 'NonError', message: 'boom' });
 		expect(serializeError({ a: 1 }).message).toBe('{"a":1}');

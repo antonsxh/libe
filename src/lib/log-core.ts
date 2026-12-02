@@ -32,11 +32,23 @@ export interface SerializedError {
 	cause?: SerializedError;
 }
 
+/**
+ * Drizzle puts the bound values into a failed query's message (`…\nparams: …`) — they can hold
+ * secrets or user content, so only the SQL with its placeholders is kept.
+ */
+function withoutQueryParams(message: string): string {
+	if (!message.startsWith('Failed query:')) return message;
+	const at = message.indexOf('\nparams:');
+	return at < 0 ? message : `${message.slice(0, at)}\nparams: ${REDACTED}`;
+}
+
 /** An `Error` (or any thrown value) as plain data; follows `cause` a few levels. */
 export function serializeError(err: unknown, depth = 0): SerializedError {
 	if (err instanceof Error) {
-		const out: SerializedError = { name: err.name, message: err.message };
-		if (err.stack) out.stack = err.stack;
+		const message = withoutQueryParams(err.message);
+		const out: SerializedError = { name: err.name, message };
+		// The stack repeats the message; a replacer function keeps `$1` in the SQL literal.
+		if (err.stack) out.stack = err.stack.replace(err.message, () => message);
 		if (err.cause !== undefined && depth < 3) out.cause = serializeError(err.cause, depth + 1);
 		return out;
 	}
