@@ -8,17 +8,15 @@
  * `LIBE_CALENDAR_ALLOW_PRIVATE` is set, a timeout and a size cap. The last good copy stays in
  * the row, so a feed that is briefly down keeps showing its events.
  */
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 import { asc, eq, sql } from 'drizzle-orm';
 import { LIBE_CALENDAR_ALLOW_PRIVATE } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
+import { checkPublicHost } from '#lib/server/outbound.ts';
 import { calendarFeeds } from '#lib/server/db/schema.ts';
 import {
 	CALENDAR_FEEDS_MAX,
 	CALENDAR_TTL_MS,
 	defaultCalendarName,
-	isPrivateAddress,
 	parseFeedUrl,
 	type FeedEvent
 } from '#lib/calendar-feeds.ts';
@@ -51,19 +49,12 @@ type FetchResult =
 
 /** Every address of `host` must be public (unless private feeds are allowed). */
 async function checkHost(host: string): Promise<ErrorCode | null> {
-	if (LIBE_CALENDAR_ALLOW_PRIVATE) return null;
-	const bare = host.replace(/^\[|\]$/g, '');
-	let addresses: string[];
-	if (isIP(bare)) addresses = [bare];
-	else {
-		try {
-			addresses = (await lookup(bare, { all: true, verbatim: true })).map((a) => a.address);
-		} catch {
-			return 'calendarUnreachable';
-		}
-	}
-	if (addresses.length === 0) return 'calendarUnreachable';
-	return addresses.some(isPrivateAddress) ? 'calendarUrlPrivate' : null;
+	const blocked = await checkPublicHost(host, LIBE_CALENDAR_ALLOW_PRIVATE);
+	return blocked === 'private'
+		? 'calendarUrlPrivate'
+		: blocked === 'unreachable'
+			? 'calendarUnreachable'
+			: null;
 }
 
 /** Reads at most {@link ICS_MAX_BYTES} of a response body as UTF-8 (null if it is larger). */

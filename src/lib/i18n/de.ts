@@ -10,6 +10,7 @@ import { CALENDAR_FEEDS_MAX, CALENDAR_NAME_MAX } from '#lib/calendar-feeds.ts';
 import { DISPLAY_NAME_MAX } from '#lib/profile.ts';
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_GOAL_STEP } from '#lib/daily-goal.ts';
 import { MAX_REST_DAYS } from '#lib/streak.ts';
+import { WEBHOOKS_MAX, WEBHOOK_NAME_MAX } from '#lib/webhooks.ts';
 import { QUEST_BUDGET_MAX_H, QUEST_DESC_MAX, QUEST_NAME_MAX } from '#lib/quest-form.ts';
 import { TASK_DURATION_MAX_MIN, TASK_TITLE_MAX } from '#lib/task-form.ts';
 import { MAX_TIMER_MIN, POMODORO_LIMITS } from '#lib/timer.ts';
@@ -589,7 +590,61 @@ export const de: Messages = {
 			language: 'Sprache',
 			devices: 'Geräte',
 			calendars: 'Kalender',
+			labs: 'Labs',
 			desktop: 'Desktop-App'
+		},
+		labs: {
+			desc: 'Experimentelle Funktionen. Sie bleiben aus, bis du sie einschaltest, und können sich in einer späteren Version ändern oder wegfallen.',
+			webhooks: 'Accountability-Webhooks',
+			webhooksDesc:
+				'Schick deinen Tages- und Wochenrückblick an einen KI-Agenten – z. B. eine T3-Code-Aufgabe „On webhook“ –, der ihn mit dir durchgeht.',
+			hooksHeader: 'Webhooks',
+			hooksDesc:
+				'Nach Mitternacht schickt libe den Rückblick auf gestern, montags den auf die letzte Woche – signiertes JSON mit deinen Aufgaben, erfasster Zeit, Ziel und Serie.',
+			add: 'Webhook hinzufügen',
+			addTitle: 'Webhook hinzufügen',
+			addHint:
+				'Füge die Adresse ein, die die Rückblicke empfängt, z. B. die URL einer T3-Code-Aufgabe „On webhook“.',
+			adding: 'Wird hinzugefügt …',
+			url: 'URL',
+			urlPlaceholder: 'https://…',
+			name: 'Name',
+			namePlaceholder: 'Name (optional)',
+			events: 'Senden',
+			eventNames: {
+				daily_review: 'Tagesrückblick',
+				weekly_review: 'Wochenrückblick',
+				test: 'Test'
+			},
+			enabled: 'Rückblicke senden',
+			secret: 'Signatur-Schlüssel',
+			secretHint:
+				'Jede Anfrage trägt x-libe-signature: „sha256=“ und den Hex-HMAC-SHA256 des Inhalts mit diesem Schlüssel.',
+			copy: 'Kopieren',
+			copied: 'Kopiert',
+			newSecret: 'Neuer Schlüssel',
+			newSecretHint: 'Der alte Schlüssel gilt sofort nicht mehr – gib dem Empfänger den neuen.',
+			setup: 'Empfänger einrichten (T3 Code)',
+			setupSignature: 'Signatur-Header',
+			setupPrefix: 'Präfix',
+			setupEncoding: 'Kodierung',
+			setupDedupe: 'Schlüssel gegen Duplikate',
+			setupHint:
+				'Schalte in T3 Code „Require signature“ mit diesen Werten ein und füge den Schlüssel ein.',
+			sendTest: 'Test senden',
+			sending: 'Wird gesendet …',
+			testSent: 'Test zugestellt.',
+			deliveries: 'Letzte Zustellungen',
+			status: { delivered: 'Zugestellt', pending: 'Neuer Versuch', failed: 'Fehlgeschlagen' },
+			httpStatus: (status) => `HTTP ${status}`,
+			sentAgo: (ago) => `Gesendet ${ago}`,
+			lastFailed: 'Letzte Zustellung fehlgeschlagen',
+			paused: 'Pausiert',
+			never: 'Noch nichts gesendet',
+			remove: 'Webhook entfernen …',
+			removeTitle: 'Webhook entfernen?',
+			removeText: ' bekommt dann keine Rückblicke mehr.',
+			removeConfirm: 'Entfernen'
 		},
 		calendars: {
 			desc: 'Zeig einen Stundenplan oder einen anderen Kalender neben deiner erfassten Zeit. libe liest ihn nur und schaut alle 15 Minuten nach Änderungen.',
@@ -977,7 +1032,22 @@ export const de: Messages = {
 		calendarNameTooLong: `Der Name darf höchstens ${CALENDAR_NAME_MAX} Zeichen lang sein.`,
 		calendarColorInvalid: 'Wähl eine der Farben.',
 		calendarLimit: `Du kannst bis zu ${CALENDAR_FEEDS_MAX} Kalender hinzufügen.`,
-		calendarUnknown: 'Diesen Kalender gibt es nicht mehr.'
+		calendarUnknown: 'Diesen Kalender gibt es nicht mehr.',
+		webhookUrlRequired: 'Füge die URL des Webhooks ein.',
+		webhookUrlInvalid: 'Nimm eine URL, die mit https:// beginnt.',
+		webhookUrlInsecure:
+			'Nimm https:// – einfaches http geht nur, wenn der Server LIBE_WEBHOOK_ALLOW_PRIVATE setzt.',
+		webhookUrlPrivate:
+			'Diese URL zeigt in ein privates Netz. Setz LIBE_WEBHOOK_ALLOW_PRIVATE auf dem Server, um das zu erlauben.',
+		webhookUnreachable:
+			'Der Webhook war nicht erreichbar. Prüf die URL und ob der Empfänger läuft.',
+		webhookHttpError: 'Der Empfänger hat die Anfrage nicht angenommen.',
+		webhookNameRequired: 'Gib dem Webhook einen Namen.',
+		webhookNameTooLong: `Der Name darf höchstens ${WEBHOOK_NAME_MAX} Zeichen lang sein.`,
+		webhookEventsInvalid: 'Wähl einen der Rückblicke.',
+		webhookEventsRequired: 'Wähl mindestens einen Rückblick zum Senden.',
+		webhookLimit: `Du kannst bis zu ${WEBHOOKS_MAX} Webhooks hinzufügen.`,
+		webhookUnknown: 'Diesen Webhook gibt es nicht mehr.'
 	},
 	goal: {
 		duration,

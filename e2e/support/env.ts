@@ -33,6 +33,12 @@ export const FAKE_PUSH_ORIGIN = `http://127.0.0.1:${FAKE_PUSH_PORT}`;
  */
 export const FAKE_ICS_PORT = Number(process.env.E2E_FAKE_ICS_PORT ?? 3130);
 export const FAKE_ICS_ORIGIN = `http://127.0.0.1:${FAKE_ICS_PORT}`;
+/**
+ * The fake webhook receiver of `webhooks.spec.ts` (Labs). App servers may send webhooks to
+ * loopback over http for it (`LIBE_WEBHOOK_ALLOW_PRIVATE`).
+ */
+export const FAKE_WEBHOOK_PORT = Number(process.env.E2E_FAKE_WEBHOOK_PORT ?? 3131);
+export const FAKE_WEBHOOK_ORIGIN = `http://127.0.0.1:${FAKE_WEBHOOK_PORT}`;
 export const TIME_ZONE = 'Europe/Berlin';
 export const COOKIE = 'libe_device';
 
@@ -56,6 +62,7 @@ export function serverEnv(port: number, db: string): Record<string, string> {
 		ADDRESS_HEADER: 'x-forwarded-for',
 		XFF_DEPTH: '1',
 		LIBE_PUSH_TEST_ENDPOINT_ORIGIN: FAKE_PUSH_ORIGIN,
-		LIBE_CALENDAR_ALLOW_PRIVATE: 'true'
+		LIBE_CALENDAR_ALLOW_PRIVATE: 'true',
+		LIBE_WEBHOOK_ALLOW_PRIVATE: 'true'
 	};
 }

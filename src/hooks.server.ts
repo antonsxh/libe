@@ -12,15 +12,18 @@ import { clearDeviceCookie, setDeviceCookie } from '#lib/server/auth.ts';
 import { authenticate, countActiveDevices } from '#lib/server/devices.ts';
 import { getRequestSettings } from '#lib/server/settings.ts';
 import { startPushScheduler } from '#lib/server/push-scheduler.ts';
+import { startWebhookScheduler } from '#lib/server/webhook-scheduler.ts';
 import { i18n, negotiateLocale, resolveLocale } from '#lib/i18n/index.ts';
 import { THEME_COOKIE, parseTheme, themeMetaHtml } from '#lib/theme.ts';
 
 /**
- * Server start: arm the Web Push scheduler for timer phase ends (`push-scheduler.ts`). It
- * reads the DB in the background — a database that isn't up yet only logs.
+ * Server start: arm the Web Push scheduler for timer phase ends (`push-scheduler.ts`) and the
+ * accountability webhooks' minute check (`webhook-scheduler.ts`, Labs). Both read the DB in
+ * the background — a database that isn't up yet only logs.
  */
 export const init: ServerInit = () => {
 	startPushScheduler();
+	startWebhookScheduler();
 };
 
 /**

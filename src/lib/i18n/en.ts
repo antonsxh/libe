@@ -9,6 +9,7 @@ import { CALENDAR_FEEDS_MAX, CALENDAR_NAME_MAX } from '#lib/calendar-feeds.ts';
 import { DISPLAY_NAME_MAX } from '#lib/profile.ts';
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_GOAL_STEP } from '#lib/daily-goal.ts';
 import { MAX_REST_DAYS } from '#lib/streak.ts';
+import { WEBHOOKS_MAX, WEBHOOK_NAME_MAX } from '#lib/webhooks.ts';
 import { QUEST_BUDGET_MAX_H, QUEST_DESC_MAX, QUEST_NAME_MAX } from '#lib/quest-form.ts';
 import { TASK_DURATION_MAX_MIN, TASK_TITLE_MAX } from '#lib/task-form.ts';
 import { MAX_TIMER_MIN, POMODORO_LIMITS } from '#lib/timer.ts';
@@ -627,7 +628,57 @@ export const en = {
 			language: 'Language',
 			devices: 'Devices',
 			calendars: 'Calendars',
+			labs: 'Labs',
 			desktop: 'Desktop app'
+		},
+		/** Settings → Labs (#48): experimental features, off until turned on. */
+		labs: {
+			desc: 'Experimental features. They stay off until you turn them on and may change or be removed in a later version.',
+			webhooks: 'Accountability webhooks',
+			webhooksDesc:
+				'Send your daily and weekly review to an AI agent — e.g. a T3 Code task “On webhook” — that looks through it with you.',
+			hooksHeader: 'Webhooks',
+			hooksDesc:
+				'After midnight libe sends yesterday’s review, on Mondays last week’s — signed JSON with your tasks, logged time, goal and streak.',
+			add: 'Add webhook',
+			addTitle: 'Add webhook',
+			addHint:
+				'Paste the address that receives the reviews, e.g. the URL of a T3 Code task “On webhook”.',
+			adding: 'Adding…',
+			url: 'URL',
+			urlPlaceholder: 'https://…',
+			name: 'Name',
+			namePlaceholder: 'Name (optional)',
+			events: 'Send',
+			eventNames: { daily_review: 'Daily review', weekly_review: 'Weekly review', test: 'Test' },
+			enabled: 'Send reviews',
+			secret: 'Signing secret',
+			secretHint:
+				'Each request carries x-libe-signature: “sha256=” and the hex HMAC-SHA256 of the body with this secret.',
+			copy: 'Copy',
+			copied: 'Copied',
+			newSecret: 'New secret',
+			newSecretHint: 'The old secret stops working at once — give the receiver the new one.',
+			setup: 'Receiver setup (T3 Code)',
+			setupSignature: 'Signature header',
+			setupPrefix: 'Prefix',
+			setupEncoding: 'Encoding',
+			setupDedupe: 'Duplicate request key',
+			setupHint: 'In T3 Code turn on “Require signature” with these values and paste the secret.',
+			sendTest: 'Send test',
+			sending: 'Sending…',
+			testSent: 'Test delivered.',
+			deliveries: 'Recent deliveries',
+			status: { delivered: 'Delivered', pending: 'Retrying', failed: 'Failed' },
+			httpStatus: (status: number) => `HTTP ${status}`,
+			sentAgo: (ago: string) => `Sent ${ago}`,
+			lastFailed: 'Last delivery failed',
+			paused: 'Paused',
+			never: 'Nothing sent yet',
+			remove: 'Remove webhook…',
+			removeTitle: 'Remove webhook?',
+			removeText: ' will no longer receive reviews.',
+			removeConfirm: 'Remove'
 		},
 		/** Subscribed calendars (#46). */
 		calendars: {
@@ -1014,7 +1065,23 @@ export const en = {
 		calendarNameTooLong: `Keep the name to at most ${CALENDAR_NAME_MAX} characters.`,
 		calendarColorInvalid: 'Pick one of the colours.',
 		calendarLimit: `You can add up to ${CALENDAR_FEEDS_MAX} calendars.`,
-		calendarUnknown: 'This calendar no longer exists.'
+		calendarUnknown: 'This calendar no longer exists.',
+		// accountability webhooks (Labs)
+		webhookUrlRequired: 'Paste the webhook’s URL.',
+		webhookUrlInvalid: 'Use a URL that starts with https://.',
+		webhookUrlInsecure:
+			'Use https:// — plain http is only allowed when the server sets LIBE_WEBHOOK_ALLOW_PRIVATE.',
+		webhookUrlPrivate:
+			'This URL points into a private network. Set LIBE_WEBHOOK_ALLOW_PRIVATE on the server to allow it.',
+		webhookUnreachable:
+			'The webhook couldn’t be reached. Check the URL and that the receiver is running.',
+		webhookHttpError: 'The receiver didn’t accept the request.',
+		webhookNameRequired: 'Give the webhook a name.',
+		webhookNameTooLong: `Keep the name to at most ${WEBHOOK_NAME_MAX} characters.`,
+		webhookEventsInvalid: 'Pick one of the reviews.',
+		webhookEventsRequired: 'Pick at least one review to send.',
+		webhookLimit: `You can add up to ${WEBHOOKS_MAX} webhooks.`,
+		webhookUnknown: 'This webhook no longer exists.'
 	},
 	/** Daily goal (the ring at Home in the nav, Home, Settings). */
 	goal: {

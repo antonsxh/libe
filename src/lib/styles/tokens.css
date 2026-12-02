@@ -306,6 +306,7 @@
 	--tile-appearance: var(--bar-muted); /* Appearance (R3); a darker grey in light, see below */
 	--tile-devices: var(--success); /* Devices, this device */
 	--tile-calendars: var(--quest-red); /* Calendars (subscribed ICS feeds, #46) */
+	--tile-labs: var(--quest-purple); /* Labs (experimental features, #48) */
 	--tile-neutral: var(--bar-muted); /* Auto-start, other devices, the desktop app */
 	--tile-sm: 22px; /* the sidebar's tiles (rows use --row-icon) */
 	--tile-radius: 7px;

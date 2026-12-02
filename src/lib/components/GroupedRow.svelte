@@ -62,7 +62,7 @@
 		justify-content: flex-start;
 	}
 	/* Text fields take the row's look: no box, the row is the field. */
-	.value :global(input:is([type='text'], :not([type]))) {
+	.value :global(input:is([type='text'], [type='url'], :not([type]))) {
 		width: 100%;
 		min-width: 0;
 		min-height: calc(var(--grouped-row-h) - 2 * var(--space-2));
@@ -75,12 +75,12 @@
 	.value :global(input::placeholder) {
 		color: var(--text-faint);
 	}
-	.value :global(input:is([type='text'], :not([type])):focus-visible) {
+	.value :global(input:is([type='text'], [type='url'], :not([type])):focus-visible) {
 		box-shadow: none;
 	}
 	/* The focused text field marks its row (the field itself has no box): a rounded ring just
 	   inside the row, so it never runs into the group's corners or the next row. */
-	.row:has(:global(input:is([type='text'], :not([type])):focus-visible)) {
+	.row:has(:global(input:is([type='text'], [type='url'], :not([type])):focus-visible)) {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: -4px;
 		border-radius: var(--radius-md);
