@@ -1,0 +1,109 @@
+# Weekly dependency updates, grouped so each ecosystem opens at most two PRs per week (all
+# minor + patch bumps together, all majors together). See CLAUDE.md "CI and releases".
+#
+# Not covered (Dependabot cannot): Nix flake inputs (`flake.lock`, updated by hand),
+# `packageManager` (Bun), and the `oven/bun` image tag in the Dockerfile, which has to stay on
+# the same minor as `packageManager` and is bumped together with it.
+version: 2
+
+updates:
+  # Actions are pinned by commit SHA with a trailing `# vX.Y.Z` comment; Dependabot updates both.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: 'CI'
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+      actions-major:
+        update-types: [major]
+
+  # The `bun` ecosystem reads `bun.lock` (text lockfile) and package.json.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: 'Deps'
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+      npm-major:
+        update-types: [major]
+    ignore:
+      # SvelteKit 3 / Svelte 5 / Vite are used deliberately; their majors are migrations.
+      - dependency-name: svelte
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@sveltejs/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: vite
+        update-types: ['version-update:semver-major']
+      # Exact pins on purpose: the CI runner image supplies Chromium's libraries for this
+      # Playwright version, and the Tauri e2e drives WebKitWebDriver through selenium.
+      - dependency-name: '@playwright/test'
+      - dependency-name: selenium-webdriver
+      - dependency-name: jsqr
+      # The CLI must match the `tauri` crate; majors are updated together by hand.
+      - dependency-name: '@tauri-apps/*'
+        update-types: ['version-update:semver-major']
+
+  # src-tauri/Cargo.lock. Dependabot cannot group across ecosystems, so a `tauri` crate bump
+  # and `@tauri-apps/cli` may arrive in different weeks (both are `2.x`; only majors need care).
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: 'Deps'
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
+      cargo-major:
+        update-types: [major]
+    ignore:
+      - dependency-name: tauri
+        update-types: ['version-update:semver-major']
+      - dependency-name: tauri-*
+        update-types: ['version-update:semver-major']
+
+  # Compose images (postgres, caddy). Postgres majors need a dump/restore, never an automatic
+  # bump; the `17-alpine` tag only moves within 17 anyway. The Dockerfile is not listed: its
+  # only base image is `oven/bun` (see the header).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: 'Deps'
+    groups:
+      images:
+        patterns: ['*']
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']

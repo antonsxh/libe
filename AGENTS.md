@@ -592,6 +592,15 @@ promotion of the latest nightly, or a `vX.Y.Z` tag): GitHub release with desktop
   released commit + version files + `nix/release.json`, deterministic) on x86_64 and aarch64,
   pushes it to Cachix (secret `CACHIX_AUTH_TOKEN`) and only then moves `channel/<track>` and
   tags `nix-v<version>` (`nix-publish`, never backwards). Never commit to `channel/*`.
+- **Dependabot** (`.github/dependabot.yml`, Mondays 06:00 Europe/Berlin, 7-day cooldown): actions
+  (SHA pins and their `# vX.Y.Z` comments), `bun` (reads `bun.lock`), `cargo` (`src-tauri`) and
+  `docker-compose` (postgres, caddy), each grouped into one minor+patch PR and one major PR a week
+  (`CI:` / `Deps:` prefixes). Ignored on purpose: majors of svelte, `@sveltejs/*`, vite, `tauri*`
+  crates and `@tauri-apps/*` (migrations, and the CLI must match the crate; Dependabot cannot group
+  across ecosystems), postgres majors (need dump/restore), and the exact pins `@playwright/test`,
+  `selenium-webdriver`, `jsqr` (CI's runner image/Chromium cache and the Tauri e2e depend on them).
+  Not covered: Nix flake inputs (`nix flake update` by hand), `packageManager` and the Dockerfile's
+  `oven/bun` tag (same minor, bumped together by hand — so no `docker` entry).
 - Validate workflow edits with `actionlint` before pushing (config: `.github/actionlint.yaml`).
 - CI time goes mostly to apt mirror downloads, not builds: the Tauri job caches its `.deb`s
   (`~/apt-archives`), the e2e job installs no system packages (the runner image has Chromium's

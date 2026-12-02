@@ -2421,3 +2421,13 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   `.env`), writes to a temp name and renames on success, prunes only its own file pattern.
 - Not added to the app image (no Postgres client there). Docs: restore, and "Going back to an
   older version" — migrations only go forward, so a downgrade is a restore.
+
+## CI: Dependabot
+
+- Decision: GitHub Dependabot, weekly (Monday morning, Europe/Berlin), grouped so a one-person
+  project gets at most a minor+patch PR and a major PR per ecosystem and week; no labels (the
+  repo has no `dependencies` label). Ecosystems: `github-actions`, `bun` (reads the text
+  `bun.lock`), `cargo` (`src-tauri`), `docker-compose`. No `docker` entry: the Dockerfile only
+  uses `oven/bun`, which must follow `packageManager`'s minor.
+- Ignored: framework/Tauri majors, postgres majors, exact test-tool pins (see CLAUDE.md). Nix
+  flake inputs and `packageManager` stay manual (`nix flake update`, `release.ts`-style care).
