@@ -52,6 +52,10 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: vite
         update-types: ['version-update:semver-major']
+      # TypeScript 7 (the Go port) has no JS API yet, which svelte-check and the build need
+      # (`ts.sys.readFile`, see #66). Remove once the Svelte tooling supports it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
       # Exact pins on purpose: the CI runner image supplies Chromium's libraries for this
       # Playwright version, and the Tauri e2e drives WebKitWebDriver through selenium.
       - dependency-name: '@playwright/test'

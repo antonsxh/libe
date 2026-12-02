@@ -7,6 +7,7 @@
  */
 import type { TimerSnapshot } from '#lib/timer.ts';
 import type { PushEvent } from '#lib/push.ts';
+import { log } from '#lib/server/log.ts';
 
 type Listener = (snapshot: TimerSnapshot) => void;
 
@@ -52,7 +53,7 @@ export function publishPhaseEnd(event: PushEvent): void {
 		try {
 			listener(event);
 		} catch (err) {
-			console.error('[libe] phase-end listener failed', err);
+			log.error('phase-end listener failed', { err });
 		}
 	}
 }

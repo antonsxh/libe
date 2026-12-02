@@ -924,6 +924,14 @@ export const de: Messages = {
 			'libe braucht eine Verbindung zu deinem Server. Deine Pläne und Timer liegen dort, es geht also nichts verloren – verbinde dich wieder und mach weiter.',
 		retry: 'Erneut versuchen'
 	},
+	errorPage: {
+		notFoundTitle: 'Seite nicht gefunden',
+		notFoundSubtitle: 'Unter dieser Adresse gibt es nichts.',
+		title: 'Etwas ist schiefgegangen',
+		subtitle: 'Der Server hat ein unerwartetes Problem. Versuch es gleich noch einmal.',
+		errorId: (id: string) => `Fehler-ID: ${id}`,
+		home: 'Zurück zu Start'
+	},
 	deviceNames: {
 		iphone: 'iPhone',
 		ipad: 'iPad',

@@ -17,6 +17,7 @@ import { devices, pairingCodes, pushSubscriptions, type Device } from './db/sche
 import { closeDeviceStreams } from './device-streams.ts';
 import { generatePairingCode, generateToken, sha256Hex } from './tokens.ts';
 import { i18n, type ErrorCode, type Locale } from '#lib/i18n/index.ts';
+import { log } from '#lib/server/log.ts';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -63,7 +64,7 @@ export async function authenticate(
 		db.update(devices)
 			.set(plan.renew ? { lastSeenAt: now, cookieRenewedAt: now } : { lastSeenAt: now })
 			.where(eq(devices.id, row.id))
-			.catch((err) => console.error('[auth] last_seen update failed', err));
+			.catch((err) => log.error('device last_seen update failed', { err }));
 	}
 	return { device: { id: row.id, name: row.name, kind: row.kind }, renewCookie: plan.renew };
 }

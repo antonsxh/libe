@@ -21,6 +21,7 @@ describe('normalizeQuery', () => {
 		expect(normalizeQuery('   ')).toBe('');
 		expect(normalizeQuery(null)).toBe('');
 		expect(normalizeQuery(42)).toBe('');
+		expect(normalizeQuery('deep\u0000work\u0007')).toBe('deep work');
 	});
 
 	test('cuts to the maximum length without a trailing space', () => {

@@ -9,6 +9,7 @@
  */
 import { and, count, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { LIBE_PUSH_TEST_ENDPOINT_ORIGIN } from '$app/env/private';
+import { log } from '#lib/server/log.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
 	pushConfig,
@@ -172,7 +173,7 @@ export async function sendToSubscription(
 	const host = safeHost(sub.endpoint);
 	// Defence in depth: the endpoint was checked on the way in; check again before any request.
 	if (!isAllowedPushEndpoint(sub.endpoint, testEndpointOrigin())) {
-		console.warn(`[libe] push: endpoint not allowed any more (${host}) — subscription removed`);
+		log.warn('push: endpoint not allowed any more, subscription removed', { host });
 		await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id));
 		return 'gone';
 	}
@@ -210,12 +211,12 @@ export async function sendToSubscription(
 		}
 		if (status === 404 || status === 410) {
 			await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id));
-			console.info(`[libe] push: subscription expired (${status} from ${host}) — removed`);
+			log.info('push: subscription expired, removed', { host, status });
 			return 'gone';
 		}
-		console.warn(`[libe] push: ${host} answered ${status}`);
+		log.warn('push: service answered with an error', { host, status });
 	} catch (err) {
-		console.warn(`[libe] push: sending to ${host} failed:`, (err as Error)?.message ?? err);
+		log.warn('push: sending failed', { host, err: (err as Error)?.message ?? String(err) });
 	}
 	await db
 		.update(pushSubscriptions)

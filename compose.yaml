@@ -38,6 +38,8 @@ services:
       ORIGIN: ${LIBE_ORIGIN:-http://localhost:3000}
       # "Today" is computed in this timezone on the server
       TZ: ${TZ:-Europe/Berlin}
+      # error | warn | info | debug (logs are JSON lines: `docker compose logs app`)
+      LIBE_LOG_LEVEL: ${LIBE_LOG_LEVEL:-info}
     ports:
       - '${LIBE_PORT:-3000}:3000'
 

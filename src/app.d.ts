@@ -6,7 +6,10 @@ import type { Profile } from '#lib/profile.ts';
 
 declare global {
 	namespace App {
-		// interface Error {}
+		interface Error {
+			/** Short ID of an unexpected server error — also in the log line (`handleError`). */
+			errorId?: string;
+		}
 		interface Locals {
 			/** The paired device making this request (null on public routes without auth). */
 			device: AuthDevice | null;
