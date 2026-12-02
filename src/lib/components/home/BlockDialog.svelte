@@ -22,6 +22,8 @@
 	let start = $state(editor.start);
 	// svelte-ignore state_referenced_locally
 	let duration = $state(editor.duration);
+	// svelte-ignore state_referenced_locally
+	let day = $state(editor.day ?? '');
 
 	const isEdit = $derived(editor.blockId !== undefined);
 	const failed = $derived(
@@ -68,6 +70,13 @@
 
 		{#if failed}
 			<p class="form-error" role="alert">{errorMessage}</p>
+		{/if}
+
+		{#if editor.day !== undefined}
+			<label class="field day-field">
+				<span class="label">{t.home.block.day}</span>
+				<input name="day" type="date" required bind:value={day} />
+			</label>
 		{/if}
 
 		<div class="fields">
@@ -128,9 +137,13 @@
 </Dialog>
 
 <style>
+	/* No negative top margin: the dialog body scrolls and would clip the name. */
 	.task-name {
-		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+		margin: 0 0 var(--space-4);
 		font-size: var(--fs-sm);
+	}
+	.day-field {
+		margin-bottom: var(--space-3);
 	}
 	.fields {
 		display: grid;

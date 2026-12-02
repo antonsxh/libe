@@ -3,6 +3,8 @@
 	import { browser } from '$app/env';
 	import { formatMinutes, minuteOfDay } from '#lib/dates.ts';
 	import { questColorVar } from '#lib/quest-colors.ts';
+	import { feedWeek } from '#lib/calendar.ts';
+	import type { FeedEvent } from '#lib/calendar-feeds.ts';
 	import { dayWindow, layoutBlocks, nowWindow } from '#lib/timeline.ts';
 	import type { BlockWithTask } from '#lib/server/blocks.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
@@ -20,20 +22,48 @@
 		 * now line inside its scrolling container (the daily-plan sheet).
 		 */
 		range = 'day',
-		onedit
+		onedit,
+		feedEvents = [],
+		day,
+		timeZone
 	}: {
 		blocks: BlockWithTask[];
 		now: number;
 		range?: 'now' | 'day';
 		onedit: (block: BlockWithTask) => void;
+		/** Events of the subscribed calendars on `day` (read-only; all-day ones are chips). */
+		feedEvents?: FeedEvent[];
+		day?: string;
+		timeZone?: string;
 	} = $props();
 
 	const t = useI18n();
-	let placed = $derived(layoutBlocks(blocks));
+	const feed = $derived(day ? feedWeek(feedEvents, [day], timeZone) : null);
+	type Item =
+		| { kind: 'block'; id: string; startMin: number; endMin: number; block: BlockWithTask }
+		| {
+				kind: 'feed';
+				id: string;
+				startMin: number;
+				endMin: number;
+				event: FeedEvent & { allDay: false };
+		  };
+	/** Planned blocks and subscribed events share the lanes, so neither hides the other. */
+	const items = $derived<Item[]>([
+		...blocks.map((block) => ({ kind: 'block' as const, ...block, block })),
+		...(feed?.segments[0] ?? []).map((seg) => ({
+			kind: 'feed' as const,
+			id: seg.key,
+			startMin: seg.startMin,
+			endMin: Math.max(seg.endMin, seg.startMin + 15),
+			event: seg.event
+		}))
+	]);
+	let placed = $derived(layoutBlocks(items));
 	let nowMin = $state(untrack(() => serverNow));
 	let cardEl: HTMLDivElement | undefined = $state();
 
-	const win = $derived(range === 'now' ? nowWindow(blocks, nowMin) : dayWindow(blocks));
+	const win = $derived(range === 'now' ? nowWindow(items, nowMin) : dayWindow(items));
 	const hours = $derived(win.endHour - win.startHour);
 	const nowVisible = $derived(nowMin >= win.startHour * 60 && nowMin <= win.endHour * 60);
 	/** Only blocks inside the window are drawn (and reachable by keyboard / screen readers). */
@@ -71,6 +101,20 @@
 	aria-label={t.home.dayTimeline}
 	bind:this={cardEl}
 >
+	{#if feed && feed.allDay[0].length > 0}
+		<ul class="alldays" aria-label={t.calendar.feed.allDay}>
+			{#each feed.allDay[0] as ev (ev.key)}
+				<li
+					class="allday event feed"
+					style:--q={questColorVar(ev.color)}
+					data-feed-event={ev.key}
+					title="{ev.title || t.calendar.feed.untitled} · {ev.calendar}"
+				>
+					{ev.title || t.calendar.feed.untitled}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	<div class="grid" style:--hours={hours} style:--from={win.startHour * 60}>
 		<div class="labels" aria-hidden="true">
 			{#each { length: hours } as _, i}
@@ -83,29 +127,54 @@
 			{/each}
 
 			{#each shown as p (p.block.id)}
-				<button
-					type="button"
-					class="block event"
-					class:short={p.block.endMin - p.block.startMin < SHORT_MIN}
-					style:--q={questColorVar(p.block.questColor)}
-					style:--s={p.block.startMin}
-					style:--e={p.block.endMin}
-					style:--col={p.column}
-					style:--cols={p.columns}
-					aria-label={t.home.editBlockAria(
-						p.block.taskTitle,
-						formatMinutes(p.block.startMin),
-						formatMinutes(p.block.endMin)
-					)}
-					onclick={() => onedit(p.block)}
-				>
-					<span class="b-title">{p.block.taskTitle}</span>
-					{#if p.block.endMin - p.block.startMin >= SHORT_MIN}
-						<span class="b-time tabular">
-							{formatMinutes(p.block.startMin)} – {formatMinutes(p.block.endMin)}
-						</span>
-					{/if}
-				</button>
+				{#if p.block.kind === 'feed'}
+					{@const ev = p.block.event}
+					{@const title = ev.title || t.calendar.feed.untitled}
+					{@const span = `${formatMinutes(p.block.startMin)} – ${formatMinutes(p.block.endMin)}`}
+					<div
+						class="block event feed"
+						class:short={p.block.endMin - p.block.startMin < SHORT_MIN}
+						style:--q={questColorVar(ev.color)}
+						style:--s={p.block.startMin}
+						style:--e={p.block.endMin}
+						style:--col={p.column}
+						style:--cols={p.columns}
+						role="img"
+						data-feed-event={ev.key}
+						aria-label={t.calendar.feed.aria(title, span, ev.calendar)}
+						title="{title} · {span} · {ev.calendar}"
+					>
+						<span class="b-title">{title}</span>
+						{#if p.block.endMin - p.block.startMin >= SHORT_MIN}
+							<span class="b-time tabular">{span}</span>
+						{/if}
+					</div>
+				{:else}
+					{@const b = p.block.block}
+					<button
+						type="button"
+						class="block event"
+						class:short={b.endMin - b.startMin < SHORT_MIN}
+						style:--q={questColorVar(b.questColor)}
+						style:--s={b.startMin}
+						style:--e={b.endMin}
+						style:--col={p.column}
+						style:--cols={p.columns}
+						aria-label={t.home.editBlockAria(
+							b.taskTitle,
+							formatMinutes(b.startMin),
+							formatMinutes(b.endMin)
+						)}
+						onclick={() => onedit(b)}
+					>
+						<span class="b-title">{b.taskTitle}</span>
+						{#if b.endMin - b.startMin >= SHORT_MIN}
+							<span class="b-time tabular">
+								{formatMinutes(b.startMin)} – {formatMinutes(b.endMin)}
+							</span>
+						{/if}
+					</button>
+				{/if}
 			{/each}
 
 			{#if nowVisible}
@@ -179,6 +248,33 @@
 	}
 	.block:hover {
 		filter: brightness(1.18);
+	}
+	.block.feed {
+		cursor: default;
+		color: var(--text-2);
+	}
+	.block.feed:hover {
+		filter: none;
+	}
+	.block.feed .b-title {
+		font-weight: var(--fw-regular);
+	}
+	.alldays {
+		display: grid;
+		gap: 2px;
+		margin: 0 0 var(--space-2) 46px;
+		padding: 0;
+		list-style: none;
+	}
+	.allday {
+		min-width: 0;
+		padding: 1px var(--space-2);
+		color: var(--text-2);
+		font-size: var(--fs-xs);
+		line-height: 1.35;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.block.short {
 		align-content: center;

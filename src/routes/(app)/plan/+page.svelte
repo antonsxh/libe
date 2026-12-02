@@ -11,6 +11,10 @@
 	import QuestFilter from '#lib/components/tasks/QuestFilter.svelte';
 	import BacklogColumn from '#lib/components/plan/BacklogColumn.svelte';
 	import PlanColumn from '#lib/components/plan/PlanColumn.svelte';
+	import BlockDialog from '#lib/components/home/BlockDialog.svelte';
+	import { nextHalfHourMinutes, type BlockEditor, type BlockFormResult } from '#lib/timeline.ts';
+	import { formatMinutes } from '#lib/dates.ts';
+	import type { TaskWithQuest } from '#lib/server/tasks.ts';
 	import { addDays } from '#lib/dates.ts';
 	import { dayHref, resolveDay, stepDay, todayHref } from '#lib/day-view.ts';
 	import { isPhoneViewport } from '#lib/motion.ts';
@@ -25,6 +29,21 @@
 	const taskForm = $derived(form as TaskFormResult | null);
 
 	let board = $state<HTMLDivElement | undefined>();
+
+	/* ── Time blocks: "Time-block…" in a row's ⋯ menu plans the task on its own day ── */
+	const blockForm = $derived(form as BlockFormResult | undefined);
+	let blockEditor = $state<BlockEditor | null>(null);
+	function openTaskBlock(task: TaskWithQuest) {
+		const day = task.day ?? data.today;
+		const start = day === data.today ? nextHalfHourMinutes() : 9 * 60;
+		blockEditor = {
+			taskId: task.id,
+			taskTitle: task.title,
+			day,
+			start: formatMinutes(start),
+			duration: String(task.durationMin ?? 30)
+		};
+	}
 
 	/**
 	 * Bring today's column (if shown; else the board start) into view whenever the *week* changes — scrolling as
@@ -215,11 +234,16 @@
 					ontoggleother={toggleOther}
 					{overdueIds}
 					selected={col.day === selected}
+					ontimeblock={openTaskBlock}
 				/>
 			{/each}
 		{/if}
 	</div>
 </DaySwipe>
+
+{#if blockEditor}
+	<BlockDialog editor={blockEditor} form={blockForm} onclose={() => (blockEditor = null)} />
+{/if}
 
 <Dialog bind:open={backlogOpen} title={t.common.backlog} onclosed={() => (backlogMounted = false)}>
 	{#if backlogMounted}

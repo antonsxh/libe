@@ -95,6 +95,11 @@ export const de: Messages = {
 		pauseTimer: 'Timer pausieren',
 		resumeTimer: 'Timer fortsetzen',
 		stopTimer: 'Timer stoppen',
+		addTaskGroup: 'Aufgabe hinzufügen',
+		addTask: (text: string) => `Aufgabe hinzufügen: ${text}`,
+		addTaskToday: 'Für heute — mit @Quest am Ende zuordnen',
+		addTaskBacklog: 'In den Backlog',
+		addTaskFailed: 'Die Aufgabe konnte nicht hinzugefügt werden. Versuch es noch einmal.',
 		editProfile: 'Profil bearbeiten',
 		searching: 'Suche läuft …',
 		noResults: 'Keine Treffer',
@@ -218,6 +223,7 @@ export const de: Messages = {
 			titleNew: 'Zeitblock',
 			titleEdit: 'Zeitblock bearbeiten',
 			fallbackError: 'Diese Zeit passt nicht.',
+			day: 'Tag',
 			duration: 'Dauer (Minuten)',
 			invalidSpan: 'Muss eine positive Dauer haben und bis 24:00 enden',
 			add: 'Block hinzufügen'
@@ -975,6 +981,7 @@ export const de: Messages = {
 		pickTask: 'Wähle eine Aufgabe.',
 		// Zeitblöcke
 		blockStartInvalid: 'Wähle eine Startzeit zwischen 00:00 und 23:59.',
+		blockDayInvalid: 'Wähle einen gültigen Tag.',
 		blockDurationInvalid: 'Die Dauer muss eine positive ganze Zahl von Minuten sein.',
 		blockPastMidnight: 'Der Block muss bis Mitternacht (24:00) enden.',
 		blockGone: 'Diesen Block gibt es nicht mehr.',

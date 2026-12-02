@@ -13,7 +13,8 @@ import { listFeedEvents } from '#lib/server/calendar-feeds.ts';
 import { listPickTasks, listWeekSessions, serverTimeZone } from '#lib/server/calendar.ts';
 import { listOpenQuests } from '#lib/server/quests.ts';
 import { intlLocale } from '#lib/i18n/index.ts';
-import type { PageServerLoad } from './$types';
+import { sharedBlockActions } from '#lib/server/block-actions.ts';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, locals }) => {
 	const intl = intlLocale(locals.locale);
@@ -58,3 +59,6 @@ export const load = (async ({ url, locals }) => {
 		budgetMin: quests_.reduce((sum, q) => sum + (q.weeklyBudgetH ?? 0) * 60, 0)
 	};
 }) satisfies PageServerLoad;
+
+/** Planned blocks ("Show plan"): edit, move and delete from the Calendar. */
+export const actions: Actions = { ...sharedBlockActions };

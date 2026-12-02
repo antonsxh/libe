@@ -44,7 +44,9 @@ test('Ctrl+K finds tasks with their quest; Enter opens where the task lives', as
 
 	await openWithShortcut(page);
 	await input(page).fill(planned.title);
-	const option = palette(page).getByRole('option', { name: new RegExp(planned.title) });
+	const option = palette(page)
+		.getByRole('option', { name: new RegExp(planned.title) })
+		.filter({ hasNotText: 'Add task' });
 	await expect(option).toContainText(quest.name);
 	await expect(option).toHaveAttribute('aria-selected', 'true');
 	await page.keyboard.press('Enter');
@@ -58,7 +60,9 @@ test('Ctrl+K finds tasks with their quest; Enter opens where the task lives', as
 	await openWithShortcut(page);
 	await input(page).fill(backlog.title);
 	await expect(
-		palette(page).getByRole('option', { name: new RegExp(backlog.title) })
+		palette(page)
+			.getByRole('option', { name: new RegExp(backlog.title) })
+			.filter({ hasNotText: 'Add task' })
 	).toBeVisible();
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(/\/$/);
@@ -141,10 +145,11 @@ test('timer actions run on the server: pause, resume, log time, stop', async ({
 	const runAction = async (name: string) => {
 		await openWithShortcut(page);
 		await input(page).fill(name);
-		await expect(palette(page).getByRole('option', { name: new RegExp(name) })).toHaveAttribute(
-			'aria-selected',
-			'true'
-		);
+		await expect(
+			palette(page)
+				.getByRole('option', { name: new RegExp(name) })
+				.filter({ hasNotText: 'Add task' })
+		).toHaveAttribute('aria-selected', 'true');
 		await page.keyboard.press('Enter');
 		await expect(palette(page)).toBeHidden();
 	};
@@ -170,7 +175,11 @@ test('Shift+Enter on a task starts a focus timer for it', async ({ page, sql }) 
 	await gotoLive(page, '/');
 	await openWithShortcut(page);
 	await input(page).fill(task.title);
-	await expect(palette(page).getByRole('option', { name: new RegExp(task.title) })).toBeVisible();
+	await expect(
+		palette(page)
+			.getByRole('option', { name: new RegExp(task.title) })
+			.filter({ hasNotText: 'Add task' })
+	).toBeVisible();
 	await page.keyboard.press('Shift+Enter');
 	await expect(page).toHaveURL(/\/focus$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(task.title);
@@ -195,7 +204,9 @@ test('touch: tapping the search button opens the palette with the keyboard up @m
 	// iOS only shows the keyboard for a focus() inside the tap itself.
 	await expect(input(page)).toBeFocused();
 	await page.keyboard.type(task.title);
-	const option = palette(page).getByRole('option', { name: new RegExp(task.title) });
+	const option = palette(page)
+		.getByRole('option', { name: new RegExp(task.title) })
+		.filter({ hasNotText: 'Add task' });
 	await expect(option).toContainText(quest.name);
 	await expectNoHorizontalScroll(page);
 	const box = (await palette(page).boundingBox())!;

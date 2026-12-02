@@ -2320,7 +2320,7 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   day's sticky header. A tap opens the details (time, place, calendar) with "Log this time" for
   an event that has begun (the log dialog with its span, up to now). A week with only feed
   events is not empty.
-- Not yet: feed events on Home's day plan, per-event colours, editing a feed's link.
+- Feed events are shown read-only in Home's daily plan (#61). Not yet: per-event colours, editing a feed's link.
 
 ## Labs and accountability webhooks — what exists (#48)
 
@@ -2448,3 +2448,10 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   not fix a stale job and could loop. Webhooks are periodic (stale after 5 min without a pass);
   push and calendar refresh are event-driven (stale after failing 5 / 15 min). A dead feed URL
   is the user's problem, not a failed job. Public output is the three states only.
+
+## #61 — planning gaps
+
+- Time blocks on any day: shared `sharedBlockActions` (`server/block-actions.ts`, `day` field) on Home, Plan (row ⋯ → "Time-block…" on the task's day) and Calendar ("Show plan": click a block to change day, time, length or delete). Not yet: drag/resize in the grid, "Log as planned".
+- Subscribed calendar events in Home's daily plan (`DayTimeline` `feedEvents`, all-day chips, shared lanes with blocks).
+- Palette: "Add task: ‹text›" (today / backlog) via `POST /api/tasks`; `text @quest` picks an open quest (`#lib/quick-add.ts`), else Other. "Add task" is not preselected until the search answered (Enter never creates a duplicate by accident); a failed add keeps the text and shows why. Not yet: "Log time…" from the palette without a timer.
+- Calendar: logged and subscribed entries lying over a planned block are drawn a strip narrower (`.over-plan`), so the plan stays visible and tappable. With two overlapping plans under one entry, only the right one gets the strip.

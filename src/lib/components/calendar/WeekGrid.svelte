@@ -39,6 +39,8 @@
 		onlog: (day: string, minute: number) => void;
 		/** A subscribed calendar's event was tapped (its details). */
 		onfeed?: (event: FeedEvent) => void;
+		/** A planned block was clicked (edit / move / delete it). */
+		onplanned?: (block: BlockWithTask) => void;
 		/**
 		 * Phones (≤ 720px): the one day shown full width (day view); the other columns are
 		 * hidden by CSS, so the grid renders the same on the server and needs no JS to switch.
@@ -55,6 +57,7 @@
 		onedit,
 		onlog,
 		onfeed,
+		onplanned,
 		selected
 	}: Props = $props();
 	const t = useI18n();
@@ -109,6 +112,9 @@
 	const hours = $derived(24 - startHour);
 	const placed = $derived(items.map((list) => layoutDay(list, MIN_DRAWN_MIN)));
 	const planned = $derived(days.map((d) => layoutBlocks(blocks.filter((b) => b.day === d.day))));
+	/** Does an entry of day `i`, drawn from `top` to `bottom`, lie over a planned block? */
+	const coversPlan = (i: number, { top, bottom }: { top: number; bottom: number }) =>
+		planned[i].some((p) => top < p.block.endMin && bottom > p.block.startMin);
 
 	const nowDay = $derived(todayISO(timeZone, new Date(now)));
 	const nowMin = $derived(wallMinutes(now, timeZone));
@@ -225,7 +231,8 @@
 					{@const covered = placed[i].some(
 						(e) => e.top <= p.block.startMin && e.bottom > p.block.startMin
 					)}
-					<div
+					<button
+						type="button"
 						class="plan event planned"
 						style:--q={questColorVar(p.block.questColor ?? 'slate')}
 						style:--t={p.block.startMin}
@@ -233,6 +240,13 @@
 						style:--col={p.column}
 						style:--cols={p.columns}
 						title={t.calendar.planned(p.block.taskTitle)}
+						data-planned-block={p.block.id}
+						aria-label={t.home.editBlockAria(
+							p.block.taskTitle,
+							formatMinutes(p.block.startMin),
+							formatMinutes(p.block.endMin)
+						)}
+						onclick={() => onplanned?.(p.block)}
 					>
 						{#if !covered}<span class="plan-title">{p.block.taskTitle}</span>{/if}
 						{#if !covered && p.block.endMin - p.block.startMin >= TALL_MIN}
@@ -240,7 +254,7 @@
 								{formatMinutes(p.block.startMin)} – {formatMinutes(p.block.endMin)}
 							</span>
 						{/if}
-					</div>
+					</button>
 				{/each}
 
 				{#each placed[i] as p (p.item.key)}
@@ -257,6 +271,7 @@
 							type="button"
 							class="entry event feed"
 							class:tall
+							class:over-plan={coversPlan(i, p)}
 							data-feed-event={ev.key}
 							style:--q={questColorVar(ev.color)}
 							style:--t={p.top}
@@ -280,6 +295,7 @@
 							<a
 								class="entry event active"
 								class:tall
+								class:over-plan={coversPlan(i, p)}
 								class:paused={s.paused}
 								href="/focus"
 								data-session={s.id}
@@ -308,6 +324,7 @@
 								type="button"
 								class="entry event"
 								class:tall
+								class:over-plan={coversPlan(i, p)}
 								data-session={s.id}
 								style:--q={colorOf(s)}
 								style:--t={p.top}
@@ -479,6 +496,19 @@
 		width: calc(100% / var(--cols) - 4px);
 	}
 
+	/* Over a planned block an entry leaves a strip free at the right, so the plan under it
+	   stays visible and can be tapped. */
+	.entry.over-plan {
+		--peek: 18px;
+		left: calc(var(--col) * (100% - var(--peek)) / var(--cols) + 2px);
+		width: calc((100% - var(--peek)) / var(--cols) - 4px);
+	}
+	@media (pointer: coarse) {
+		.entry.over-plan {
+			--peek: 28px;
+		}
+	}
+
 	/* A planned block (plan overlay, `.event.planned`): only outlined — dashed. */
 	.plan {
 		z-index: 1;
@@ -486,7 +516,9 @@
 		flex-direction: column;
 		padding: 2px var(--space-2);
 		overflow: hidden;
-		pointer-events: none;
+		text-align: left;
+		color: var(--text);
+		cursor: pointer;
 	}
 	.plan-title,
 	.plan-time {

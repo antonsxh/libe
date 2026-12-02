@@ -95,6 +95,11 @@ export const en = {
 		pauseTimer: 'Pause timer',
 		resumeTimer: 'Resume timer',
 		stopTimer: 'Stop timer',
+		addTaskGroup: 'Add task',
+		addTask: (text: string) => `Add task: ${text}`,
+		addTaskToday: 'To today — end with @quest to pick one',
+		addTaskBacklog: 'To the backlog',
+		addTaskFailed: 'The task could not be added. Try again.',
 		editProfile: 'Edit profile',
 		searching: 'Searching…',
 		noResults: 'No results',
@@ -230,6 +235,7 @@ export const en = {
 			titleNew: 'Time-block',
 			titleEdit: 'Edit time block',
 			fallbackError: 'That time does not work.',
+			day: 'Day',
 			duration: 'Duration (minutes)',
 			invalidSpan: 'Must be a positive span ending by 24:00',
 			add: 'Add block'
@@ -1012,6 +1018,7 @@ export const en = {
 		pickTask: 'Pick a task.',
 		// time blocks
 		blockStartInvalid: 'Pick a start time between 00:00 and 23:59.',
+		blockDayInvalid: 'Pick a valid day.',
 		blockDurationInvalid: 'Duration must be a positive whole number of minutes.',
 		blockPastMidnight: 'The block must end by midnight (24:00).',
 		blockGone: 'This block no longer exists.',

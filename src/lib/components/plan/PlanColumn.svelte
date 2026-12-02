@@ -35,8 +35,18 @@
 		selected?: boolean;
 		/** Overdue tasks (`listOverdue`): their cards on past days get the overdue marker. */
 		overdueIds?: ReadonlySet<string>;
+		/** "Time-block…" in a row's ⋯ menu. */
+		ontimeblock?: (task: TaskWithQuest) => void;
 	};
-	let { col, quests, form = null, ontoggleother, selected = false, overdueIds }: Props = $props();
+	let {
+		col,
+		quests,
+		form = null,
+		ontoggleother,
+		selected = false,
+		overdueIds,
+		ontimeblock
+	}: Props = $props();
 	const t = useI18n();
 
 	const otherCount = $derived(col.otherTasks.length + col.otherDone.length);
@@ -102,6 +112,7 @@
 		overdue={overdueIds?.has(task.id) ?? false}
 		ondragstart={rowDragstart}
 		ondragend={rowDragend}
+		{ontimeblock}
 	/>
 {/snippet}
 

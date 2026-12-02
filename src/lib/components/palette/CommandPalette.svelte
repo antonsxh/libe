@@ -9,6 +9,8 @@
 		Clock,
 		Flag,
 		House,
+		Inbox,
+		Plus,
 		LoaderCircle,
 		Pause,
 		Play,
@@ -51,7 +53,16 @@
 	/** One option and what running it does. */
 	type PaletteItem =
 		| { key: string; kind: 'page'; label: string; href: string; icon: Icon }
-		| { key: string; kind: 'action'; label: string; detail: string; icon: Icon; run: () => void }
+		| {
+				key: string;
+				kind: 'action';
+				label: string;
+				detail: string;
+				icon: Icon;
+				run: () => void;
+				/** `run` closes the palette itself, once it succeeded. */
+				keepOpen?: boolean;
+		  }
 		| { key: string; kind: 'quest'; label: string; quest: SearchQuest }
 		| { key: string; kind: 'task'; label: string; task: SearchTask; today: string };
 
@@ -66,6 +77,9 @@
 	let query = $state('');
 	/** Key of the highlighted option; null/unknown → the first one. */
 	let activeKey = $state<string | null>(null);
+	/** "Add task" in flight, and why the last one failed (until the text changes). */
+	let adding = $state(false);
+	let addError = $state('');
 	/** Where focus goes back to on close (null: leave it, e.g. after navigating). */
 	let returnTo: HTMLElement | null = null;
 
@@ -80,6 +94,7 @@
 		returnTo = from;
 		query = '';
 		activeKey = null;
+		addError = '';
 		measureViewport();
 		dialog.showModal();
 		input.focus();
@@ -147,6 +162,8 @@
 	let results = $state<SearchResult | null>(null);
 	let loading = $state(false);
 	let failed = $state(false);
+	/** The term the search last answered (or failed) for. */
+	let answered = $state('');
 
 	$effect(() => {
 		const term = q;
@@ -154,6 +171,7 @@
 			results = null;
 			loading = false;
 			failed = false;
+			answered = '';
 			return;
 		}
 		loading = true;
@@ -174,6 +192,7 @@
 				results = null;
 				failed = true;
 			}
+			answered = term;
 			loading = false;
 		}, SEARCH_DEBOUNCE_MS);
 		return () => {
@@ -228,6 +247,57 @@
 		...overdueActions(),
 		profileAction
 	]);
+
+	/**
+	 * "Add task: ‹text›" for today and for the backlog while something is typed (the text may
+	 * end in `@quest`, see `parseQuickAdd`; else an Other task). Always offered, never filtered.
+	 */
+	function addTaskActions(): PaletteItem[] {
+		const text = query.trim();
+		if (!text) return [];
+		return [
+			{
+				key: 'action:add-today',
+				kind: 'action',
+				label: t.palette.addTask(text),
+				detail: t.palette.addTaskToday,
+				icon: Plus,
+				keepOpen: true,
+				run: () => void addTask(text, 'today')
+			},
+			{
+				key: 'action:add-backlog',
+				kind: 'action',
+				label: t.palette.addTask(text),
+				detail: t.palette.addTaskBacklog,
+				icon: Inbox,
+				keepOpen: true,
+				run: () => void addTask(text, 'backlog')
+			}
+		];
+	}
+
+	/** The palette closes once the task exists; otherwise the text stays, with the reason. */
+	async function addTask(text: string, to: 'today' | 'backlog') {
+		if (adding) return;
+		adding = true;
+		addError = '';
+		const res = await fetch('/api/tasks', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ text, to })
+		}).catch(() => null);
+		const body = res && !res.ok ? await res.json().catch(() => null) : null;
+		adding = false;
+		// Closed or retyped meanwhile: that palette is not ours to close or to annotate.
+		const unchanged = query.trim() === text;
+		if (res?.ok) {
+			if (unchanged) hide();
+			await refreshAll().catch(() => {});
+		} else if (unchanged) {
+			addError = (res?.status === 400 && body?.message) || t.palette.addTaskFailed;
+		}
+	}
 
 	/** "Move overdue tasks to today" — only while there are any (root layout `overdueCount`). */
 	function overdueActions(): PaletteItem[] {
@@ -306,7 +376,11 @@
 		const label = (i: PaletteItem) => i.label;
 		const all: Group<PaletteItem>[] = [
 			{ key: 'pages', label: t.palette.pages, items: filterByText(pages, q, label) },
-			{ key: 'actions', label: t.palette.actions, items: filterByText(actions, q, label) }
+			{
+				key: 'actions',
+				label: t.palette.actions,
+				items: filterByText(actions, q, label)
+			}
 		];
 		const r = results;
 		if (q && r) {
@@ -334,13 +408,20 @@
 				}
 			);
 		}
+		// Last, so Enter on a search keeps opening the best match.
+		all.push({ key: 'add', label: t.palette.addTaskGroup, items: addTaskActions() });
 		return all.filter((g) => g.items.length > 0);
 	});
 
 	const flat = $derived(flattenGroups(groups));
 	const activeIndex = $derived.by(() => {
 		const i = flat.findIndex((item) => item.key === activeKey);
-		return i >= 0 ? i : flat.length > 0 ? 0 : -1;
+		if (i >= 0) return i;
+		const first = flat[0];
+		// While the search is still out, "Add task" is not preselected: Enter must not create a
+		// duplicate of the task that is about to be found.
+		if (!first || (answered !== q && first.key.startsWith('action:add-'))) return -1;
+		return 0;
 	});
 	const activeItem = $derived(activeIndex >= 0 ? flat[activeIndex] : null);
 	const optionId = (key: string) => `${id}-opt-${key.replace(/[^a-zA-Z0-9-]/g, '-')}`;
@@ -360,7 +441,7 @@
 				await goto(item.href);
 				break;
 			case 'action':
-				hide();
+				if (!item.keepOpen) hide();
 				item.run();
 				break;
 			case 'quest':
@@ -464,7 +545,7 @@
 >
 	<div class="field">
 		<span class="lead" aria-hidden="true">
-			{#if loading}
+			{#if loading || adding}
 				<span class="spin"><LoaderCircle size={18} strokeWidth={1.75} /></span>
 			{:else}
 				<Search size={18} strokeWidth={1.75} />
@@ -485,7 +566,10 @@
 			autocapitalize="off"
 			spellcheck="false"
 			enterkeyhint="go"
-			oninput={() => (activeKey = null)}
+			oninput={() => {
+				activeKey = null;
+				addError = '';
+			}}
 			onkeydown={onInputKey}
 		/>
 		<kbd class="esc">Esc</kbd>
@@ -569,6 +653,7 @@
 	</div>
 
 	<p class="status" role="status" class:empty={!status}>{status}</p>
+	{#if addError}<p class="status error" role="alert">{addError}</p>{/if}
 
 	<footer class="keys" aria-hidden="true">
 		<span><kbd>↑</kbd><kbd>↓</kbd> {t.palette.keys.move}</span>
@@ -784,6 +869,9 @@
 	}
 	.status.empty {
 		display: none;
+	}
+	.status.error {
+		color: var(--danger);
 	}
 
 	.keys {

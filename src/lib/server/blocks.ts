@@ -73,8 +73,16 @@ export async function createBlock(input: BlockInput) {
 	return block;
 }
 
-export async function updateBlock(id: string, startMin: number, endMin: number): Promise<void> {
-	await db.update(blocks).set({ startMin, endMin }).where(eq(blocks.id, id));
+export async function updateBlock(
+	id: string,
+	startMin: number,
+	endMin: number,
+	day?: string
+): Promise<void> {
+	await db
+		.update(blocks)
+		.set(day ? { startMin, endMin, day } : { startMin, endMin })
+		.where(eq(blocks.id, id));
 }
 
 export async function deleteBlock(id: string): Promise<void> {

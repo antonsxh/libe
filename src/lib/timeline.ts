@@ -86,6 +86,7 @@ export interface BlockFormResult {
 	errors?: { time?: string; duration?: string };
 	start?: string;
 	duration?: string;
+	day?: string;
 }
 
 /** Client state for the open "Time-block" dialog (create or edit mode). */
@@ -93,6 +94,8 @@ export interface BlockEditor {
 	taskId: string;
 	blockId?: string;
 	taskTitle: string;
+	/** The block's day (`YYYY-MM-DD`); a new block on Home leaves it out (= today). */
+	day?: string;
 	/** `HH:MM` */
 	start: string;
 	/** minutes, as typed */
