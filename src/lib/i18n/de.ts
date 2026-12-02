@@ -121,7 +121,7 @@ export const de: Messages = {
 	},
 	tasks: {
 		deleteConfirm: (title, logged) =>
-			`„${title}“ löschen? ${logged} erfasste Zeit werden ebenfalls gelöscht.`,
+			`„${title}“ löschen? Die erfasste Zeit (${logged}) wird mitgelöscht.`,
 		startFocus: 'Fokus-Timer für diese Aufgabe starten',
 		timerLive: (display, state) => `Timer ${display}, ${state} – Fokus öffnen`,
 		resumeTimer: 'Timer fortsetzen',
