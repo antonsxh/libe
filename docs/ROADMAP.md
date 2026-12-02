@@ -107,7 +107,7 @@ Decisions / fixes during M1 review:
 ## M2 — what exists
 
 - `/` (Home/Today): header with big date, `X.Xh today` + amber week-progress bar (week hours vs.
-  sum of open-quest weekly budgets, capped 100%) + `Xh this week` (`homeTime()` in `server/stats.ts`).
+  sum of open-quest weekly budgets, capped 100%) + `Xh this week` (`weekHours()` in `server/stats.ts`).
 - **Quest work** list: quest-filter popover (funnel icon, URL `?q=<id>,<id>`; all/none = unfiltered),
   dashed add row (quest picker, title, optional minutes, Top/Bottom), task cards (quest-colour bar,
   checkbox in quest colour, `QuestPill`, duration, ▶ → `/focus?task=…` hidden when done, ↑/↓,
@@ -761,8 +761,8 @@ Phase 1 of 3 — replaces the hard-coded "L" avatar with a real profile.
 - **Logged today**: one definition for Home and the ring — `server/stats.ts` → `todayLog()`:
   completed sessions started today in the server TZ (`dayWeekMinutes`, same attribution as
   the week/Review), one query on `sessions_started_idx`, returned with the day's bounds as
-  root layout data `todayLog` (Home's own `todayMin` was dropped; `homeTime` keeps the
-  week/per-task totals). The root layout reads no tracked `url` property, so it re-runs
+  root layout data `todayLog` (Home's own `todayMin` was dropped; `weekHours` / `loggedByTask`
+  keep the week/per-task totals). The root layout reads no tracked `url` property, so it re-runs
   only on `refreshAll` — after form actions, timer session changes (the timer store already
   refreshes then), Log time and calendar edits.
 - **Live**: the server number never includes the active session; the client adds its
@@ -813,9 +813,12 @@ Phase 1 of 3 — replaces the hard-coded "L" avatar with a real profile.
   `none`. Longest = max over all history with the same rules (the current run included).
   `streakBase` walks only the qualifying days (a gap continues iff every day in it is a rest
   day; ≥ 7 days always breaks); day math via `#lib/dates.ts` (DST-safe, tested).
-- **Server / live**: `server/streak.ts` → `loadStreakBase(goal, restMask)`: one query over the
-  minimal columns of completed sessions started **before today**, bucketed in TS (SQL grouping
-  would duplicate the duration rule with a different precision). Root layout data `streak`
+- **Server / live**: `server/streak.ts` → `loadStreakBase(goal, restMask)`: reads only the last
+  62 days of completed sessions started **before today**, bucketed in TS (SQL grouping
+  would duplicate the duration rule with a different precision); older days enter as the
+  walk's state (`streakPrefix`, cached per process, rebuilt when the older rows' fingerprint,
+  the threshold or the rest days change), so the result — longest streak included — equals
+  the full-history one. Root layout data `streak`
   (`StreakBase`: day, threshold, `fromGoal`, rest mask, streak through yesterday, longest
   before today; null without a device), next to `todayLog`; the layout still re-runs only on
   `refreshAll`. `getRequestSettings` reads the rest days in the existing per-request query
@@ -2388,3 +2391,16 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   **bottom of its new list** on the same day, since quest work and Other keep separate
   `sort_order` lists. Editing an occurrence of a repeating task changes only that occurrence
   (series editing is not built); done tasks can be edited. No palette action yet.
+
+## Perf: bounded session scans
+
+- Home and the root layout used to read every completed session on each load. Now SQL only
+  narrows the rows (`WHERE` on `started_at` / `task_id`, both already indexed:
+  `sessions_started_idx`, `sessions_task_idx`; no migration); the duration and day rule stays
+  the shared TS code (`sessionMinutes`, `loggedMinutesByDay`, `dayWeekMinutes`).
+- Home: `weekHours()` reads sessions started since Monday; `loggedByTask(ids)` only the tasks
+  Home lists with their logged time (today's two lists) — `byTaskMs` shrinks to those ids.
+- Streak: window of 62 days + a cached fold state of everything older (`streakPrefix`),
+  instead of doubling a window, because `longestBefore` needs the whole history anyway.
+- `ensureOccurrencesOnce(locals, …)`: the root layout and Home's page load share one call per
+  request (same `locals`); nothing is remembered across requests.

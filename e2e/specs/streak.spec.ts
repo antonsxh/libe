@@ -120,6 +120,27 @@ test('Home shows the current streak (pending today), menu and Review the longest
 	await expectNoHorizontalScroll(page);
 });
 
+test('a streak and a longest run reaching past the server window stay exact; a past edit shows', async ({
+	page,
+	sql
+}) => {
+	// 70 days in a row ending yesterday (beyond the 62-day window), and an older run of 100.
+	const range = (from: number, to: number) =>
+		Array.from({ length: to - from + 1 }, (_, i) => from + i);
+	const { task, day } = await qualifyingDays(sql, [...range(-70, -1), ...range(-200, -101)]);
+
+	await gotoLive(page, '/');
+	await expect(chip(page)).toHaveText('70 days in a row');
+	await gotoLive(page, '/review');
+	await expect(page.getByTestId('longest-streak')).toHaveText('Longest streak: 100 days');
+
+	// Deleting a session from the old part changes the longest run (the cached part must notice).
+	await sql`delete from sessions where task_id = ${task.id}
+		and (started_at at time zone 'Europe/Berlin')::date = ${addDays(day, -101)}::date`;
+	await reloadLive(page);
+	await expect(page.getByTestId('longest-streak')).toHaveText('Longest streak: 99 days');
+});
+
 test('a rest day saved in Settings bridges a gap; seven rest days are rejected', async ({
 	page,
 	sql,

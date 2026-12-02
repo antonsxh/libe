@@ -146,25 +146,37 @@ export interface StreakInput {
 	threshold: number;
 	restMask: number;
 	fromGoal?: boolean;
+	/**
+	 * State of the walk over every qualifying day *before* all days of `minutesByDay`
+	 * ({@link streakPrefix}) — lets the server load only a recent window of sessions and still
+	 * get exactly the full-history result.
+	 */
+	prefix?: StreakPrefix;
+}
+
+/** State of the walk over qualifying days: the run ending at `prev`, the longest run so far. */
+export interface StreakPrefix {
+	run: number;
+	longest: number;
+	prev: ISODay | null;
+}
+
+export const EMPTY_STREAK_PREFIX: StreakPrefix = { run: 0, longest: 0, prev: null };
+
+/** Qualifying days (reaching the threshold) strictly before `before`, ascending. */
+function qualifyingDays(byDay: MinutesByDay, before: ISODay, threshold: number): ISODay[] {
+	return entries(byDay)
+		.filter(([day, min]) => day < before && qualifies(min, threshold))
+		.map(([day]) => day)
+		.sort();
 }
 
 /**
- * The streak through yesterday from the logged minutes per day — `today` and later days are
- * ignored. Walks only the qualifying days: between two of them the streak continues iff every
- * day in the gap is a rest day (at most six in a row, so a gap of a week always breaks it).
+ * Continue the walk over the ascending qualifying `days`. Between two of them the streak
+ * continues iff every day in the gap is a rest day (at most six in a row, so a gap of a week
+ * always breaks it).
  */
-export function streakBase({
-	minutesByDay,
-	today,
-	threshold,
-	restMask,
-	fromGoal = false
-}: StreakInput): StreakBase {
-	const mask = toRestMask(restMask);
-	const days = entries(minutesByDay)
-		.filter(([day, min]) => day < today && qualifies(min, threshold))
-		.map(([day]) => day)
-		.sort();
+function walk(days: ISODay[], mask: number, from: StreakPrefix) {
 	/** Every day strictly between `a` and `b` is a rest day. */
 	const bridged = (a: ISODay, b: ISODay): boolean => {
 		const gap = daysBetween(a, b) - 1;
@@ -172,18 +184,55 @@ export function streakBase({
 		for (let i = 1; i <= gap; i++) if (!isRestDay(mask, addDays(a, i))) return false;
 		return true;
 	};
-
-	let run = 0;
-	let longest = 0;
-	let prev: ISODay | null = null;
+	let { run, longest, prev } = from;
 	for (const day of days) {
 		if (prev !== null && day === prev) continue;
 		run = prev !== null && bridged(prev, day) ? run + 1 : 1;
 		longest = Math.max(longest, run);
 		prev = day;
 	}
-	const before = prev !== null && bridged(prev, today) ? run : 0;
-	return { day: today, threshold, fromGoal, restMask: mask, before, longestBefore: longest };
+	return { state: { run, longest, prev } satisfies StreakPrefix, bridged };
+}
+
+/**
+ * The walk's state after every qualifying day before `before` — the part of the history a
+ * recent window of sessions leaves out. `streakBase({ …window, prefix })` equals
+ * `streakBase` over the whole history when the window holds exactly the days `>= before`.
+ */
+export function streakPrefix({
+	minutesByDay,
+	before,
+	threshold,
+	restMask
+}: {
+	minutesByDay: MinutesByDay;
+	before: ISODay;
+	threshold: number;
+	restMask: number;
+}): StreakPrefix {
+	return walk(
+		qualifyingDays(minutesByDay, before, threshold),
+		toRestMask(restMask),
+		EMPTY_STREAK_PREFIX
+	).state;
+}
+
+/**
+ * The streak through yesterday from the logged minutes per day — `today` and later days are
+ * ignored. Walks only the qualifying days (see {@link walk}).
+ */
+export function streakBase({
+	minutesByDay,
+	today,
+	threshold,
+	restMask,
+	fromGoal = false,
+	prefix = EMPTY_STREAK_PREFIX
+}: StreakInput): StreakBase {
+	const mask = toRestMask(restMask);
+	const { state, bridged } = walk(qualifyingDays(minutesByDay, today, threshold), mask, prefix);
+	const before = state.prev !== null && bridged(state.prev, today) ? state.run : 0;
+	return { day: today, threshold, fromGoal, restMask: mask, before, longestBefore: state.longest };
 }
 
 /**

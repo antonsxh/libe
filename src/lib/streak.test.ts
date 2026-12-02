@@ -14,6 +14,7 @@ import {
 	STREAK_FALLBACK_MIN,
 	streakBase,
 	streakHint,
+	streakPrefix,
 	streakMarks,
 	streakThreshold,
 	toRestMask,
@@ -349,5 +350,66 @@ describe('streakMarks', () => {
 	test('a past week has no today/future', () => {
 		const past = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ day: addDays('2026-11-09', i), min: 60 }));
 		expect(streakMarks(past, opts).every((m) => m === 'done')).toBe(true);
+	});
+});
+
+describe('windowed history (prefix) equals the full history', () => {
+	const WINDOW = 10;
+	const from = addDays(TODAY, -WINDOW);
+
+	/** Full computation vs. window rows + prefix of everything older — for every rest mask. */
+	function same(byDay: Record<string, number>, mask: number) {
+		const input = { today: TODAY, threshold: T, restMask: mask, fromGoal: true };
+		const full = streakBase({ ...input, minutesByDay: byDay });
+		const old = Object.fromEntries(Object.entries(byDay).filter(([d]) => d < from));
+		const recent = Object.fromEntries(Object.entries(byDay).filter(([d]) => d >= from));
+		const prefix = streakPrefix({ minutesByDay: old, before: from, threshold: T, restMask: mask });
+		expect(streakBase({ ...input, minutesByDay: recent, prefix })).toEqual(full);
+		return full;
+	}
+
+	/** `n` consecutive qualifying days ending `endOffset` days from today. */
+	const run = (n: number, endOffset: number) =>
+		Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays(TODAY, endOffset - i), T]));
+
+	test('streak shorter than, equal to and longer than the window', () => {
+		expect(same(run(4, -1), 0).before).toBe(4);
+		expect(same(run(WINDOW, -1), 0).before).toBe(WINDOW);
+		expect(same(run(WINDOW + 1, -1), 0).before).toBe(WINDOW + 1);
+		expect(same(run(40, -1), 0).before).toBe(40);
+	});
+
+	test('a long streak is carried across the window start', () => {
+		const full = same({ ...run(25, -1), ...run(60, -50) }, 0);
+		expect(full).toMatchObject({ before: 25, longestBefore: 60 });
+	});
+
+	test('rest days at the window edge bridge the streak', () => {
+		// Window starts on `from`; make the days around it rest weekdays.
+		const edge = [weekdayIndex(addDays(from, -1)), weekdayIndex(from)];
+		const mask = restMaskOf(edge);
+		const byDay = { ...run(5, -1), ...run(3, -(WINDOW + 3)), ...run(30, -(WINDOW + 30)) };
+		for (const m of [0, mask, restMaskOf([edge[0]]), restMaskOf([edge[1]])]) same(byDay, m);
+		// Without rest days the gap breaks the streak; with them it bridges to the older run.
+		const gapped = { ...run(WINDOW - 1, -2), [addDays(from, -3)]: T };
+		for (let m = 0; m < 127; m++) same(gapped, m);
+	});
+
+	test('empty window and empty history', () => {
+		expect(same({}, 0)).toMatchObject({ before: 0, longestBefore: 0 });
+		expect(same(run(7, -(WINDOW + 5)), 0)).toMatchObject({ before: 0, longestBefore: 7 });
+	});
+
+	test('exhaustive over small histories and every rest mask', () => {
+		const days = Array.from({ length: 24 }, (_, i) => addDays(TODAY, -24 + i));
+		let seed = 7;
+		for (let n = 0; n < 60; n++) {
+			const byDay: Record<string, number> = {};
+			for (const d of days) {
+				seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+				if (seed % 5 !== 0) byDay[d] = seed % 3 === 0 ? T - 1 : T;
+			}
+			same(byDay, n % 127);
+		}
 	});
 });
