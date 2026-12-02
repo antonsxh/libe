@@ -5,13 +5,14 @@
  * The fetch is an SSRF surface (the server requests a URL a device typed), so every hop is
  * checked: http(s) only, redirects followed by hand (at most {@link MAX_REDIRECTS}, each one
  * re-checked), every address the host resolves to must be public unless
- * `LIBE_CALENDAR_ALLOW_PRIVATE` is set, a timeout and a size cap. The last good copy stays in
+ * `LIBE_CALENDAR_ALLOW_PRIVATE` is set and the connection goes only to a checked address
+ * (`safeFetch`, `server/outbound.ts`), a timeout and a size cap. The last good copy stays in
  * the row, so a feed that is briefly down keeps showing its events.
  */
 import { asc, eq, sql } from 'drizzle-orm';
 import { LIBE_CALENDAR_ALLOW_PRIVATE } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
-import { checkPublicHost } from '#lib/server/outbound.ts';
+import { safeFetch } from '#lib/server/outbound.ts';
 import { calendarFeeds } from '#lib/server/db/schema.ts';
 import {
 	CALENDAR_FEEDS_MAX,
@@ -47,43 +48,6 @@ type FetchResult =
 
 /* ── Fetching ───────────────────────────────────────────────────────────── */
 
-/** Every address of `host` must be public (unless private feeds are allowed). */
-async function checkHost(host: string): Promise<ErrorCode | null> {
-	const blocked = await checkPublicHost(host, LIBE_CALENDAR_ALLOW_PRIVATE);
-	return blocked === 'private'
-		? 'calendarUrlPrivate'
-		: blocked === 'unreachable'
-			? 'calendarUnreachable'
-			: null;
-}
-
-/** Reads at most {@link ICS_MAX_BYTES} of a response body as UTF-8 (null if it is larger). */
-async function readCapped(res: Response): Promise<string | null> {
-	const declared = Number(res.headers.get('content-length'));
-	if (declared > ICS_MAX_BYTES) return null;
-	if (!res.body) return '';
-	const reader = res.body.getReader();
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		size += value.byteLength;
-		if (size > ICS_MAX_BYTES) {
-			await reader.cancel().catch(() => {});
-			return null;
-		}
-		chunks.push(value);
-	}
-	const all = new Uint8Array(size);
-	let at = 0;
-	for (const c of chunks) {
-		all.set(c, at);
-		at += c.byteLength;
-	}
-	return new TextDecoder('utf-8').decode(all);
-}
-
 /** Fetches and parses a feed (a normalised URL from `parseFeedUrl`). */
 export async function fetchFeed(url: string): Promise<FetchResult> {
 	let current = new URL(url);
@@ -92,24 +56,25 @@ export async function fetchFeed(url: string): Promise<FetchResult> {
 		for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
 			if (current.protocol !== 'https:' && current.protocol !== 'http:')
 				return { ok: false, error: 'calendarUrlInvalid' };
-			const blocked = await checkHost(current.hostname);
-			if (blocked) return { ok: false, error: blocked };
-			const res = await fetch(current, {
-				redirect: 'manual',
-				signal,
-				headers: { accept: 'text/calendar, text/plain;q=0.9, */*;q=0.5', 'user-agent': 'libe' }
-			});
-			if (res.status >= 300 && res.status < 400 && res.headers.has('location')) {
-				await res.body?.cancel().catch(() => {});
-				current = new URL(res.headers.get('location')!, current);
+			// Resolved, checked and connected in one step (see `safeFetch`: no second DNS lookup).
+			const res = await safeFetch(
+				current,
+				{ headers: { accept: 'text/calendar, text/plain;q=0.9, */*;q=0.5', 'user-agent': 'libe' } },
+				{ allowPrivate: LIBE_CALENDAR_ALLOW_PRIVATE, signal, maxBytes: ICS_MAX_BYTES }
+			);
+			if (!res.ok)
+				return {
+					ok: false,
+					error: res.error === 'private' ? 'calendarUrlPrivate' : 'calendarUnreachable'
+				};
+			const location = res.headers.location;
+			if (res.status >= 300 && res.status < 400 && location) {
+				current = new URL(location, current);
 				continue;
 			}
-			if (!res.ok) {
-				await res.body?.cancel().catch(() => {});
-				return { ok: false, error: 'calendarHttpError' };
-			}
-			const body = await readCapped(res);
-			if (body === null) return { ok: false, error: 'calendarTooLarge' };
+			if (res.status < 200 || res.status >= 300) return { ok: false, error: 'calendarHttpError' };
+			if (res.tooLarge) return { ok: false, error: 'calendarTooLarge' };
+			const body = new TextDecoder('utf-8').decode(res.body);
 			if (!/BEGIN:VCALENDAR/i.test(body)) return { ok: false, error: 'calendarNotIcs' };
 			const cal = parseIcs(body);
 			return { ok: true, body, events: cal.events, name: cal.name };

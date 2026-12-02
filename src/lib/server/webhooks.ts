@@ -21,7 +21,7 @@ import {
 	webhookDeliveries,
 	webhooks
 } from '#lib/server/db/schema.ts';
-import { checkPublicHost } from '#lib/server/outbound.ts';
+import { checkPublicHost, safeFetch } from '#lib/server/outbound.ts';
 import { getRequestSettings } from '#lib/server/settings.ts';
 import { loadStreakBase } from '#lib/server/streak.ts';
 import { listOverdue } from '#lib/server/tasks.ts';
@@ -340,11 +340,12 @@ async function send(
 			error: checked.error,
 			retryable: checked.error === 'webhookUnreachable'
 		};
-	try {
-		const res = await fetch(checked.value, {
+	// Resolved, checked and connected in one step (see `safeFetch`), so a DNS answer that
+	// changes after `checkUrl` cannot redirect the request to a private address.
+	const res = await safeFetch(
+		new URL(checked.value),
+		{
 			method: 'POST',
-			redirect: 'manual',
-			signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
 			headers: {
 				'content-type': 'application/json',
 				'user-agent': `libe/${SERVER_VERSION}`,
@@ -353,13 +354,18 @@ async function send(
 				[HEADER_SIGNATURE]: signBody(hook.secret, delivery.body)
 			},
 			body: delivery.body
-		});
-		await res.body?.cancel().catch(() => {});
-		if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status };
-		return { ok: false, status: res.status, error: 'webhookHttpError', retryable: true };
-	} catch {
-		return { ok: false, status: 0, error: 'webhookUnreachable', retryable: true };
-	}
+		},
+		{ allowPrivate: LIBE_WEBHOOK_ALLOW_PRIVATE, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) }
+	);
+	if (!res.ok)
+		return {
+			ok: false,
+			status: 0,
+			error: res.error === 'private' ? 'webhookUrlPrivate' : 'webhookUnreachable',
+			retryable: res.error !== 'private'
+		};
+	if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status };
+	return { ok: false, status: res.status, error: 'webhookHttpError', retryable: true };
 }
 
 /** Sends a claimed delivery and stores the outcome. */
