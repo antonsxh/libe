@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { CalendarDays, Plus } from '@lucide/svelte';
@@ -27,6 +28,7 @@
 	import { addDays, formatHours, formatMinutes, todayISO } from '#lib/dates.ts';
 	import { formatDurationMs } from '#lib/duration.ts';
 	import { dayHref, resolveDay, stepDay, todayHref } from '#lib/day-view.ts';
+	import { formAction } from '#lib/form-action.ts';
 	import { clockElapsedMs } from '#lib/timer.ts';
 	import { useTimer } from '#lib/timer-store.svelte.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
@@ -172,6 +174,30 @@
 			duration: String(block.endMin - block.startMin)
 		};
 	}
+	/* A planned block dragged in the grid: the dialog's `blockUpdate`, through a hidden form. */
+	let moveForm = $state<HTMLFormElement>();
+	let move = $state({ blockId: '', day: '', time: '', duration: '' });
+	let moveFailed = $state(false);
+	/** The dragged block and its drag preview's "saved" callback. */
+	let moving: { block: BlockWithTask; saved: () => void } | null = null;
+	async function reschedule(
+		block: BlockWithTask,
+		to: { day: string; startMin: number; endMin: number }
+	) {
+		moveFailed = false;
+		move = {
+			blockId: block.id,
+			day: to.day,
+			time: formatMinutes(to.startMin),
+			duration: String(to.endMin - to.startMin)
+		};
+		await tick();
+		await new Promise<void>((saved) => {
+			moving = { block, saved };
+			moveForm?.requestSubmit();
+		});
+	}
+
 	/** "Log this time" was tapped: the log dialog opens once the details are gone. */
 	let pendingLog: SessionEditor | null = null;
 	function logFeedEvent(ev: Extract<FeedEvent, { allDay: false }>) {
@@ -287,9 +313,42 @@
 			onlog={openLog}
 			onfeed={(ev) => (feedEvent = ev)}
 			onplanned={openPlanned}
+			onreschedule={reschedule}
 		/>
 	</DaySwipe>
 {/if}
+
+{#if moveFailed}
+	<p class="move-error" role="alert">{t.calendar.moveFailed}</p>
+{/if}
+
+<form
+	hidden
+	method="POST"
+	action={formAction('blockUpdate')}
+	bind:this={moveForm}
+	use:enhance={() => {
+		const current = moving;
+		return async ({ result, update }) => {
+			try {
+				// A network or server error stays on this page; the block is where it was.
+				if (result.type === 'error') moveFailed = true;
+				else {
+					await update({ reset: false });
+					// Refused: the block's dialog opens and says why.
+					if (result.type === 'failure' && current) openPlanned(current.block);
+				}
+			} finally {
+				current?.saved();
+			}
+		};
+	}}
+>
+	<input type="hidden" name="blockId" value={move.blockId} />
+	<input type="hidden" name="day" value={move.day} />
+	<input type="hidden" name="time" value={move.time} />
+	<input type="hidden" name="duration" value={move.duration} />
+</form>
 
 {#if blockEditor}
 	<BlockDialog editor={blockEditor} form={blockForm} onclose={() => (blockEditor = null)} />
@@ -321,6 +380,11 @@
 <style>
 	.week-tools {
 		display: contents;
+	}
+	.move-error {
+		margin-top: var(--space-2);
+		color: var(--danger);
+		font-size: var(--fs-sm);
 	}
 	.plan-switch {
 		display: inline-flex;

@@ -100,6 +100,7 @@ export const en = {
 		addTaskToday: 'To today — end with @quest to pick one',
 		addTaskBacklog: 'To the backlog',
 		addTaskFailed: 'The task could not be added. Try again.',
+		logTimeDetail: 'Pick a task',
 		editProfile: 'Edit profile',
 		searching: 'Searching…',
 		noResults: 'No results',
@@ -238,7 +239,12 @@ export const en = {
 			day: 'Day',
 			duration: 'Duration (minutes)',
 			invalidSpan: 'Must be a positive span ending by 24:00',
-			add: 'Add block'
+			add: 'Add block',
+			logPlanned: 'Log as planned',
+			logSpan: (from: string, to: string) => `Logs ${from} – ${to}.`,
+			logUpToNow: (from: string, to: string) => `Logs ${from} – ${to}, up to now.`,
+			logged: 'Time is already logged for this task here.',
+			saveFirst: 'Save your changes before logging.'
 		}
 	},
 	plan: {
@@ -288,6 +294,7 @@ export const en = {
 		grid: 'Week calendar',
 		logTimeOn: (day: string) => `Log time on ${day}`,
 		planned: (title: string) => `Planned: ${title}`,
+		moveFailed: 'The block could not be moved. Try again.',
 		activeAria: (paused: boolean, title: string, since: string) =>
 			`${paused ? 'Paused' : 'Running'}: ${title}, since ${since}`,
 		paused: 'paused',
@@ -372,6 +379,7 @@ export const en = {
 		log: {
 			title: 'Log time',
 			loadFailed: 'Could not load sessions.',
+			tasksFailed: 'Could not load your tasks.',
 			deleteFailed: 'Could not delete that session.',
 			date: 'Date',
 			minutes: 'Minutes',
@@ -1022,6 +1030,7 @@ export const en = {
 		blockDurationInvalid: 'Duration must be a positive whole number of minutes.',
 		blockPastMidnight: 'The block must end by midnight (24:00).',
 		blockGone: 'This block no longer exists.',
+		blockAlreadyLogged: 'Time is already logged for this task here.',
 		// logged time
 		logInFuture: 'That time is in the future.',
 		logTooOld: `Logs can reach back at most ${MANUAL_LOG_MAX_AGE_DAYS} days.`,

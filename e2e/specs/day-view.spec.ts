@@ -3,7 +3,7 @@
  * days (across week boundaries), Plan's backlog sheet and Calendar's one-day grid. iPad and
  * desktop keep the week board / grid → skipped there.
  */
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect, gotoLive, reloadLive, actionDone } from '../support/fixtures.ts';
 import {
 	addDays,
@@ -16,6 +16,7 @@ import {
 	uid,
 	type Sql
 } from '../support/db.ts';
+import { settle, touchDrag } from '../support/touch.ts';
 
 test.beforeEach(async ({ viewport }) => {
 	test.skip(viewport!.width > 720, 'the day view is the phone layout');
@@ -26,37 +27,6 @@ const params = (page: Page) => Object.fromEntries(new URL(page.url()).searchPara
 const strip = (page: Page) => page.getByRole('navigation', { name: 'Days' });
 const card = (page: Page, title: string) => page.locator('li.task', { hasText: title });
 const dayRow = (page: Page) => page.locator('.col.sel');
-
-/** Let running animations (strip pill, day slide, sheet) settle before measuring positions. */
-async function settle(page: Page) {
-	await page.evaluate(() =>
-		Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
-	);
-}
-
-/**
- * A real touch drag (Chromium touch events over CDP): the browser pans vertically itself
- * (`touch-action: pan-y`), sideways moves reach the page as pointer events.
- */
-async function touchDrag(page: Page, from: Locator, dx: number, dy: number) {
-	await from.scrollIntoViewIfNeeded();
-	await settle(page);
-	const box = (await from.boundingBox())!;
-	const x = box.x + box.width / 2;
-	const y = box.y + box.height / 2;
-	const cdp = await page.context().newCDPSession(page);
-	const at = (px: number, py: number) => [{ x: Math.round(px), y: Math.round(py), id: 1 }];
-	await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(x, y) });
-	const steps = 15;
-	for (let i = 1; i <= steps; i++) {
-		await cdp.send('Input.dispatchTouchEvent', {
-			type: 'touchMove',
-			touchPoints: at(x + (dx * i) / steps, y + (dy * i) / steps)
-		});
-	}
-	await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-	await cdp.detach();
-}
 
 test('Plan: the day strip picks the day (kept on reload); adding lands on that day and stays there @mobile', async ({
 	page,

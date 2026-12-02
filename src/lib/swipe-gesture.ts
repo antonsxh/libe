@@ -93,8 +93,8 @@ export function swipeGesture(h: SwipeHandlers) {
 	};
 }
 
-/** A mouse released over a control after a swipe still "clicks" it — swallow that one. */
-function swallowClick() {
+/** A mouse released over a control after a swipe or drag still "clicks" it — swallow that one. */
+export function swallowClick() {
 	const stop = (ev: Event) => {
 		ev.preventDefault();
 		ev.stopPropagation();

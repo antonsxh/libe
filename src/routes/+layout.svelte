@@ -113,8 +113,8 @@
 	<SwitchTimerDialog request={timer.switchRequest} />
 {/if}
 {#if timer.logTarget}
-	{#key timer.logTarget.id}
-		<LogTimeDialog task={timer.logTarget} />
+	{#key timer.logTarget.id ?? 'pick'}
+		<LogTimeDialog target={timer.logTarget} />
 	{/key}
 {/if}
 {#if timer.editTarget}

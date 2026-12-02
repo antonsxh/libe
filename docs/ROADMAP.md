@@ -2451,7 +2451,13 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
 
 ## #61 — planning gaps
 
-- Time blocks on any day: shared `sharedBlockActions` (`server/block-actions.ts`, `day` field) on Home, Plan (row ⋯ → "Time-block…" on the task's day) and Calendar ("Show plan": click a block to change day, time, length or delete). Not yet: drag/resize in the grid, "Log as planned".
+- Time blocks on any day: shared `sharedBlockActions` (`server/block-actions.ts`, `day` field) on Home, Plan (row ⋯ → "Time-block…" on the task's day) and Calendar ("Show plan": click a block to change day, time, length or delete). Drag/resize and "Log as planned": #72.
 - Subscribed calendar events in Home's daily plan (`DayTimeline` `feedEvents`, all-day chips, shared lanes with blocks).
-- Palette: "Add task: ‹text›" (today / backlog) via `POST /api/tasks`; `text @quest` picks an open quest (`#lib/quick-add.ts`), else Other. "Add task" is not preselected until the search answered (Enter never creates a duplicate by accident); a failed add keeps the text and shows why. Not yet: "Log time…" from the palette without a timer.
+- Palette: "Add task: ‹text›" (today / backlog) via `POST /api/tasks`; `text @quest` picks an open quest (`#lib/quick-add.ts`), else Other. "Add task" is not preselected until the search answered (Enter never creates a duplicate by accident); a failed add keeps the text and shows why. "Log time…" without a timer: #72.
 - Calendar: logged and subscribed entries lying over a planned block are drawn a strip narrower (`.over-plan`), so the plan stays visible and tappable. With two overlapping plans under one entry, only the right one gets the strip.
+
+## #72 — planning follow-ups
+
+- Calendar ("Show plan"): planned blocks are dragged to move (also across days) or resized at the lower edge, snapped to 15 minutes (`#lib/block-drag.ts`); the existing `blockUpdate` action saves and its rules stay. Touch picks a block up by press-and-hold, so scrolling and the phone day swipe still start on blocks. A click or tap opens the block dialog as before (the non-drag equivalent). Not built: dragging on Home's daily plan, creating a block by dragging.
+- "Log as planned" in an existing block's dialog (Calendar and Home), one tap: `POST /api/sessions {blockId}` logs the stored block for its task, only up to now while it runs, nothing before it begins. It logs at most once: with a minute or more of the task's time already within the block it is refused (checked under a lock on the task). A block logged while still running is therefore not logged again later — the session is edited in the Calendar instead.
+- Palette: without a timer, "Log time…" opens the Log time dialog with a task picker; with one it stays about the running task.

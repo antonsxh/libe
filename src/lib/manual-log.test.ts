@@ -7,7 +7,8 @@ import {
 	overlaps,
 	validateManualLog,
 	validateSessionSpan,
-	wallTimeToDate
+	wallTimeToDate,
+	plannedLogSpan
 } from './manual-log.ts';
 
 const now = new Date('2026-11-18T15:00:00Z');
@@ -194,5 +195,40 @@ describe('validateSessionSpan', () => {
 		expect(keepSameMinute(new Date('2026-11-17T09:59:00Z'), null).toISOString()).toBe(
 			'2026-11-17T09:59:00.000Z'
 		);
+	});
+});
+
+describe('plannedLogSpan', () => {
+	const tz = 'Europe/Berlin';
+	const block = { day: '2026-03-10', startMin: 600, endMin: 660 };
+	const at = (clock: string, day = block.day) => new Date(`${day}T${clock}+01:00`);
+
+	test('nothing before the block has begun a whole minute', () => {
+		expect(plannedLogSpan(block, at('09:00:00'), tz)).toBeNull();
+		expect(plannedLogSpan(block, at('10:00:59'), tz)).toBeNull();
+		expect(plannedLogSpan(block, at('23:00:00', '2026-03-09'), tz)).toBeNull();
+	});
+
+	test('a running block is cut at now, a finished one logged whole', () => {
+		expect(plannedLogSpan(block, at('10:23:40'), tz)).toEqual({
+			input: { day: block.day, start: '10:00', endDay: block.day, end: '10:23' },
+			upToNow: true
+		});
+		const whole = { day: block.day, start: '10:00', endDay: block.day, end: '11:00' };
+		expect(plannedLogSpan(block, at('11:00:00'), tz)).toEqual({ input: whole, upToNow: false });
+		expect(plannedLogSpan(block, at('08:00:00', '2026-03-12'), tz)).toEqual({
+			input: whole,
+			upToNow: false
+		});
+	});
+
+	test('a block until midnight ends on the next day', () => {
+		const late = { day: block.day, startMin: 1380, endMin: 1440 };
+		expect(plannedLogSpan(late, at('08:00:00', '2026-03-11'), tz)?.input).toEqual({
+			day: block.day,
+			start: '23:00',
+			endDay: '2026-03-11',
+			end: '00:00'
+		});
 	});
 });
