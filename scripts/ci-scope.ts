@@ -74,6 +74,7 @@ export const RULES: readonly Rule[] = [
 				'scripts/dev-db.sh',
 				'compose.yaml',
 				'compose.caddy.yaml',
+				'compose.backup.yaml',
 				'Caddyfile',
 				'drizzle.config.ts',
 				'prettier.config.js',

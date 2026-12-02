@@ -1,0 +1,68 @@
+# Optional automatic Postgres backups (see docs/SELF_HOSTING.md → Backups):
+#
+#   docker compose -f compose.yaml -f compose.backup.yaml up -d
+#
+# - `backup-before-start` dumps the database once on every `up -d`, and the app waits for it,
+#   so an update never migrates without a fresh safety copy. If that dump fails the app does
+#   not start (to skip it, run without this overlay).
+# - `backup` dumps again every LIBE_BACKUP_INTERVAL_HOURS (default 24) and keeps the newest
+#   LIBE_BACKUP_KEEP (default 14) files in LIBE_BACKUP_DIR (default ./backups).
+# Files are `pg_dump -Fc` archives named libe-YYYYMMDDTHHMMSSZ.dump (UTC), written under a
+# temporary name and renamed only when pg_dump succeeded. They hold all your data: keep private.
+x-backup-script: &backup-script |
+  set -u
+  keep=$${LIBE_BACKUP_KEEP:-14}
+  hours=$${LIBE_BACKUP_INTERVAL_HOURS:-24}
+  dump() {
+    f="libe-$$(date -u +%Y%m%dT%H%M%SZ).dump"
+    if pg_dump -h db -U libe -Fc -f "/backups/.$$f.tmp" libe; then
+      mv "/backups/.$$f.tmp" "/backups/$$f"
+      echo "backup: wrote $$f ($$(du -h "/backups/$$f" | cut -f1))"
+    else
+      rm -f "/backups/.$$f.tmp"
+      echo "backup: ERROR pg_dump failed, no backup written, older backups kept" >&2
+      return 1
+    fi
+  }
+  prune() {
+    ls -1 /backups | grep -E '^libe-[0-9]{8}T[0-9]{6}Z\.dump$$' | sort -r | tail -n +$$((keep + 1)) |
+      while read -r old; do rm -f "/backups/$$old" && echo "backup: removed $$old"; done
+  }
+  if [ "$${1:-}" = once ]; then
+    dump && prune
+    exit
+  fi
+  while true; do
+    if [ -z "$$(find /backups -maxdepth 1 -name 'libe-????????T??????Z.dump' -mmin -$$((hours * 60)))" ]; then
+      dump && prune
+    fi
+    sleep $$((hours * 3600))
+  done
+
+x-backup: &backup
+  image: postgres:17-alpine
+  depends_on:
+    db:
+      condition: service_healthy
+  environment:
+    PGPASSWORD: ${POSTGRES_PASSWORD:-libe}
+    LIBE_BACKUP_KEEP: ${LIBE_BACKUP_KEEP:-14}
+    LIBE_BACKUP_INTERVAL_HOURS: ${LIBE_BACKUP_INTERVAL_HOURS:-24}
+  volumes:
+    - ${LIBE_BACKUP_DIR:-./backups}:/backups
+
+services:
+  backup-before-start:
+    <<: *backup
+    restart: 'no'
+    entrypoint: ['sh', '-c', *backup-script, 'sh', 'once']
+
+  backup:
+    <<: *backup
+    restart: unless-stopped
+    entrypoint: ['sh', '-c', *backup-script, 'sh']
+
+  app:
+    depends_on:
+      backup-before-start:
+        condition: service_completed_successfully

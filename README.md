@@ -75,7 +75,7 @@ docker compose up -d
 Open <http://localhost:3000>, enter the server password from `.env` and give this device a
 name — you're in. Add more devices with a 6-digit pairing code from **Settings → Devices**.
 
-For HTTPS (needed on iPhone/iPad and for notifications), updates, backups and running behind
+For HTTPS (needed on iPhone/iPad and for notifications), updates, automatic backups (`compose.backup.yaml`) and running behind
 your own reverse proxy, see the **[self-hosting guide](docs/SELF_HOSTING.md)**.
 
 ## Apps

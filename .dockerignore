@@ -20,3 +20,4 @@ Caddyfile
 compose*.yaml
 Dockerfile
 .dockerignore
+backups
