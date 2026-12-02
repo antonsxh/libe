@@ -366,7 +366,7 @@ jobs:
         working-directory: release
         run: bun ../tools/scripts/release.ts nix-commit
 
-      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         if: steps.commit.outputs.commit != ''
 
       - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
@@ -432,7 +432,7 @@ jobs:
         working-directory: release
         run: bun ../tools/scripts/release.ts nix-commit
 
-      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         if: steps.commit.outputs.commit != ''
 
       # What users of this commit will substitute: both packages must be on libe.cachix.org.
@@ -494,7 +494,7 @@ jobs:
         with:
           bun-version-file: main/package.json
 
-      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         if: env.NIX_TRACK != ''
 
       # Evaluation only (the store hash of the source, like `nix-commit` + flake.nix), no build.
