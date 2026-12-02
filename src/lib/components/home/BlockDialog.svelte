@@ -137,8 +137,9 @@
 </Dialog>
 
 <style>
+	/* No negative top margin: the dialog body scrolls and would clip the name. */
 	.task-name {
-		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+		margin: 0 0 var(--space-4);
 		font-size: var(--fs-sm);
 	}
 	.day-field {
