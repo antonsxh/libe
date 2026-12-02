@@ -2,6 +2,7 @@
  * Planning gaps (#61): time blocks on any day (Plan's row ⋯ → Calendar: move, resize, delete),
  * subscribed calendar events in Home's daily plan, and "Add task" in the command palette.
  */
+import type { Locator, Page } from '@playwright/test';
 import { test, expect, actionDone, gotoLive } from '../support/fixtures.ts';
 import { addDays, createQuest, createSession, createTask, today, uid } from '../support/db.ts';
 import { FakeCalendarHost, ics, icsDay } from '../support/fake-ics.ts';
@@ -201,9 +202,22 @@ test('a planned block under a logged session can still be opened in the Calendar
 
 	await gotoLive(page, `/calendar?week=${day}&day=${day}&plan=1`);
 	const block = page.locator(`[data-planned-block][aria-label*="${task.title}"]`);
-	await block.scrollIntoViewIfNeeded();
-	const box = (await block.boundingBox())!;
-	// The strip the session leaves free at the right edge; a click fails if anything covers it.
-	await block.click({ position: { x: box.width - 6, y: box.height / 2 } });
+	await clickStrip(page, block);
 	await expect(page.getByRole('dialog', { name: 'Edit time block' })).toBeVisible();
 });
+
+/**
+ * Click the strip a covering entry leaves free at a planned block's right edge — a real click
+ * at those coordinates, so whatever lies on top gets it. (Playwright's `position` click
+ * misjudges the hit target under iPhone emulation.) Not at the very edge: the touch press
+ * feedback shrinks the block, and the release would then miss it.
+ */
+async function clickStrip(page: Page, block: Locator) {
+	await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+	// Let running animations settle before measuring.
+	await page.evaluate(() =>
+		Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+	);
+	const box = (await block.boundingBox())!;
+	await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
+}
