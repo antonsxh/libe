@@ -112,6 +112,9 @@
 	const hours = $derived(24 - startHour);
 	const placed = $derived(items.map((list) => layoutDay(list, MIN_DRAWN_MIN)));
 	const planned = $derived(days.map((d) => layoutBlocks(blocks.filter((b) => b.day === d.day))));
+	/** Does an entry of day `i`, drawn from `top` to `bottom`, lie over a planned block? */
+	const coversPlan = (i: number, { top, bottom }: { top: number; bottom: number }) =>
+		planned[i].some((p) => top < p.block.endMin && bottom > p.block.startMin);
 
 	const nowDay = $derived(todayISO(timeZone, new Date(now)));
 	const nowMin = $derived(wallMinutes(now, timeZone));
@@ -268,6 +271,7 @@
 							type="button"
 							class="entry event feed"
 							class:tall
+							class:over-plan={coversPlan(i, p)}
 							data-feed-event={ev.key}
 							style:--q={questColorVar(ev.color)}
 							style:--t={p.top}
@@ -291,6 +295,7 @@
 							<a
 								class="entry event active"
 								class:tall
+								class:over-plan={coversPlan(i, p)}
 								class:paused={s.paused}
 								href="/focus"
 								data-session={s.id}
@@ -319,6 +324,7 @@
 								type="button"
 								class="entry event"
 								class:tall
+								class:over-plan={coversPlan(i, p)}
 								data-session={s.id}
 								style:--q={colorOf(s)}
 								style:--t={p.top}
@@ -488,6 +494,19 @@
 		height: calc((var(--b) - var(--t)) * var(--cal-hour) / 60 - 2px);
 		left: calc(var(--col) * 100% / var(--cols) + 2px);
 		width: calc(100% / var(--cols) - 4px);
+	}
+
+	/* Over a planned block an entry leaves a strip free at the right, so the plan under it
+	   stays visible and can be tapped. */
+	.entry.over-plan {
+		--peek: 18px;
+		left: calc(var(--col) * (100% - var(--peek)) / var(--cols) + 2px);
+		width: calc((100% - var(--peek)) / var(--cols) - 4px);
+	}
+	@media (pointer: coarse) {
+		.entry.over-plan {
+			--peek: 28px;
+		}
 	}
 
 	/* A planned block (plan overlay, `.event.planned`): only outlined — dashed. */

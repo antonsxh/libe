@@ -3,7 +3,7 @@
  * subscribed calendar events in Home's daily plan, and "Add task" in the command palette.
  */
 import { test, expect, actionDone, gotoLive } from '../support/fixtures.ts';
-import { addDays, createQuest, createTask, today, uid } from '../support/db.ts';
+import { addDays, createQuest, createSession, createTask, today, uid } from '../support/db.ts';
 import { FakeCalendarHost, ics, icsDay } from '../support/fake-ics.ts';
 
 test('a task is time-blocked on its own day from Plan, then moved and deleted in the Calendar', async ({
@@ -134,4 +134,76 @@ test('the palette adds a task to today or the backlog, with an optional @quest',
 	await expect
 		.poll(() => row(quested))
 		.toMatchObject({ kind: 'quest', quest_id: quest.id, day: null });
+});
+
+test('Enter before the search has answered opens nothing new: no task is created by accident', async ({
+	page,
+	sql
+}) => {
+	const title = `Existing ${uid()}`;
+	await createTask(sql, { title, day: await today(sql) });
+	const count = async () =>
+		(await sql`select count(*)::int n from tasks where title = ${title}`)[0].n;
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/api/search**', async (route) => {
+		await held;
+		await route.continue();
+	});
+
+	await gotoLive(page, '/plan');
+	await page.keyboard.press('ControlOrMeta+k');
+	const input = page.getByRole('combobox', { name: /Search pages/ });
+	await input.fill(title);
+	await page.keyboard.press('Enter');
+	release();
+	const found = page
+		.getByRole('option', { name: new RegExp(title) })
+		.filter({ hasNotText: 'Add task' });
+	await expect(found).toHaveAttribute('aria-selected', 'true');
+	expect(await count()).toBe(1);
+});
+
+test('a task the palette cannot add keeps the text and says why', async ({
+	page,
+	sql,
+	console: guard
+}) => {
+	guard.allow(/status of 400/);
+	const text = `Long ${uid()} ${'x'.repeat(220)}`;
+	await gotoLive(page, '/plan');
+	await page.keyboard.press('ControlOrMeta+k');
+	const palette = page.getByRole('dialog', { name: 'Command palette' });
+	const input = palette.getByRole('combobox', { name: /Search pages/ });
+	await input.fill(text);
+	await palette.getByRole('option', { name: /Add task.*To today/ }).click();
+	await expect(palette.getByRole('alert')).toContainText('at most 200 characters');
+	await expect(input).toHaveValue(text);
+	expect(await sql`select 1 from tasks where title = ${text}`).toHaveLength(0);
+	// Shortened, it goes through.
+	await input.fill(text.slice(0, 40));
+	await expect(palette.getByRole('alert')).toHaveCount(0);
+	await palette.getByRole('option', { name: /Add task.*To today/ }).click();
+	await expect(palette).toBeHidden();
+	await expect
+		.poll(async () => (await sql`select 1 from tasks where title = ${text.slice(0, 40)}`).length)
+		.toBe(1);
+});
+
+test('a planned block under a logged session can still be opened in the Calendar @mobile', async ({
+	page,
+	sql
+}) => {
+	const day = addDays(await today(sql), -1);
+	const task = await createTask(sql, { title: `Covered ${uid()}`, day });
+	await sql`insert into blocks (task_id, day, start_min, end_min) values (${task.id}, ${day}, 600, 660)`;
+	await createSession(sql, { taskId: task.id, day, start: '10:00', minutes: 60 });
+
+	await gotoLive(page, `/calendar?week=${day}&day=${day}&plan=1`);
+	const block = page.locator(`[data-planned-block][aria-label*="${task.title}"]`);
+	await block.scrollIntoViewIfNeeded();
+	const box = (await block.boundingBox())!;
+	// The strip the session leaves free at the right edge; a click fails if anything covers it.
+	await block.click({ position: { x: box.width - 6, y: box.height / 2 } });
+	await expect(page.getByRole('dialog', { name: 'Edit time block' })).toBeVisible();
 });

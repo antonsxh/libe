@@ -99,6 +99,7 @@ export const de: Messages = {
 		addTask: (text: string) => `Aufgabe hinzufügen: ${text}`,
 		addTaskToday: 'Für heute — mit @Quest am Ende zuordnen',
 		addTaskBacklog: 'In den Backlog',
+		addTaskFailed: 'Die Aufgabe konnte nicht hinzugefügt werden. Versuch es noch einmal.',
 		editProfile: 'Profil bearbeiten',
 		searching: 'Suche läuft …',
 		noResults: 'Keine Treffer',

@@ -2453,4 +2453,5 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
 
 - Time blocks on any day: shared `sharedBlockActions` (`server/block-actions.ts`, `day` field) on Home, Plan (row ⋯ → "Time-block…" on the task's day) and Calendar ("Show plan": click a block to change day, time, length or delete). Not yet: drag/resize in the grid, "Log as planned".
 - Subscribed calendar events in Home's daily plan (`DayTimeline` `feedEvents`, all-day chips, shared lanes with blocks).
-- Palette: "Add task: ‹text›" (today / backlog) via `POST /api/tasks`; `text @quest` picks an open quest (`#lib/quick-add.ts`), else Other. Not yet: "Log time…" from the palette without a timer.
+- Palette: "Add task: ‹text›" (today / backlog) via `POST /api/tasks`; `text @quest` picks an open quest (`#lib/quick-add.ts`), else Other. "Add task" is not preselected until the search answered (Enter never creates a duplicate by accident); a failed add keeps the text and shows why. Not yet: "Log time…" from the palette without a timer.
+- Calendar: logged and subscribed entries lying over a planned block are drawn a strip narrower (`.over-plan`), so the plan stays visible and tappable. With two overlapping plans under one entry, only the right one gets the strip.

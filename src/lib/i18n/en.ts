@@ -99,6 +99,7 @@ export const en = {
 		addTask: (text: string) => `Add task: ${text}`,
 		addTaskToday: 'To today — end with @quest to pick one',
 		addTaskBacklog: 'To the backlog',
+		addTaskFailed: 'The task could not be added. Try again.',
 		editProfile: 'Edit profile',
 		searching: 'Searching…',
 		noResults: 'No results',
