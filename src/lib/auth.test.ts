@@ -16,6 +16,7 @@ import {
 	pairRedirect,
 	parseDeviceKind,
 	parseDeviceName,
+	isLocalPath,
 	safeNext,
 	touchPlan
 } from './auth.ts';
@@ -200,6 +201,16 @@ describe('routing', () => {
 		expect(isApiPath('/api')).toBe(true);
 		expect(isApiPath('/apiary')).toBe(false);
 		expect(isApiPath('/plan')).toBe(false);
+	});
+
+	test('isLocalPath rejects other origins, backslashes and control characters', () => {
+		expect(isLocalPath('/focus')).toBe(true);
+		expect(isLocalPath('/plan?week=2026-11-16')).toBe(true);
+		expect(isLocalPath('//evil.example')).toBe(false);
+		expect(isLocalPath('/\\evil.example')).toBe(false);
+		expect(isLocalPath('/a\nb')).toBe(false);
+		expect(isLocalPath('https://evil.example')).toBe(false);
+		expect(isLocalPath(undefined)).toBe(false);
 	});
 
 	test('safeNext keeps local paths, rejects loops and other origins', () => {

@@ -138,13 +138,22 @@ export function isApiPath(pathname: string): boolean {
 	return pathname === '/api' || pathname.startsWith('/api/');
 }
 
+/** A same-origin path: starts with one `/`, no backslashes (browsers read `/\\evil` as `//evil`) or control characters. */
+export function isLocalPath(raw: unknown): raw is string {
+	return (
+		typeof raw === 'string' &&
+		raw.startsWith('/') &&
+		!raw.startsWith('//') &&
+		!/[\\\u0000-\u001f]/.test(raw)
+	);
+}
+
 /**
  * Where to go after pairing: a local path from `?next=`, never back to the pairing pages
  * (loop) and never another origin (`//evil.example`, `/\\evil`).
  */
 export function safeNext(raw: unknown): string {
-	if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) return '/';
-	if (/[\\\u0000-\u001f]/.test(raw)) return '/';
+	if (!isLocalPath(raw)) return '/';
 	const path = raw.split(/[?#]/)[0];
 	if (path === '/pair' || path.startsWith('/pair/') || path === '/setup' || path === '/offline')
 		return '/';

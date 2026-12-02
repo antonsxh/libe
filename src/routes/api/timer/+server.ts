@@ -1,4 +1,5 @@
 import { error, json, redirect } from '@sveltejs/kit';
+import { isLocalPath } from '#lib/auth.ts';
 import {
 	completeTimer,
 	discardTimer,
@@ -47,7 +48,7 @@ const STATUS = { conflict: 409, invalid: 400, not_found: 404 } as const;
 
 /** Local path to land on after a no-JS form post (`redirectTo` field), default `/focus`. */
 function landing(raw: unknown): string {
-	return typeof raw === 'string' && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/focus';
+	return isLocalPath(raw) ? raw : '/focus';
 }
 
 /**
