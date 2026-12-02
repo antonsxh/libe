@@ -3,7 +3,8 @@
 	import { formatDurationMin } from '#lib/duration.ts';
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
-	import { ArrowRight } from '@lucide/svelte';
+	import { ArrowRight, Pencil } from '@lucide/svelte';
+	import { useTimer } from '#lib/timer-store.svelte.ts';
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
 	import { questColorVar } from '#lib/quest-colors.ts';
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
@@ -31,6 +32,7 @@
 	} = $props();
 
 	const t = useI18n();
+	const timer = useTimer();
 	const count = $derived(tasks.length + otherTasks.length);
 </script>
 
@@ -54,6 +56,14 @@
 				<span class="sr-only">{t.tasks.planned}</span>
 			</span>
 		{/if}
+		<button
+			type="button"
+			class="op icon-op hit-target"
+			aria-label={t.tasks.edit.menu}
+			onclick={() => (timer.editTarget = { id: task.id, title: task.title })}
+		>
+			<Pencil size={14} />
+		</button>
 		<form class="inline" method="POST" action={formAction('today')} use:enhance>
 			<input type="hidden" name="taskId" value={task.id} />
 			<button type="submit" class="op primary-op" aria-label={t.home.scheduleToday}>

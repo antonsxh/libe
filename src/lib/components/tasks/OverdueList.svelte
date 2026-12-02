@@ -5,6 +5,7 @@
 	import type { Snippet } from 'svelte';
 	import { ArrowRight, CalendarClock, Inbox } from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
+	import EditTaskItem from '#lib/components/tasks/EditTaskItem.svelte';
 	import QuestPill from '#lib/components/QuestPill.svelte';
 	import { fadeScale, listFlip, rowIn } from '#lib/motion.ts';
 	import { untrack } from 'svelte';
@@ -119,6 +120,7 @@
 			</form>
 			<Menu label={t.common.actionsFor(task.title)}>
 				{#snippet children(close)}
+					<EditTaskItem {task} {close} />
 					<form method="POST" action={formAction('overdueTo')} use:enhance={() => close()}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<input type="hidden" name="to" value="tomorrow" />

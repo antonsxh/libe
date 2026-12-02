@@ -4,6 +4,7 @@
 	import { ArrowDown, ArrowUp, CalendarClock, ChevronLeft, Sun } from '@lucide/svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Menu from '#lib/components/Menu.svelte';
+	import EditTaskItem from '#lib/components/tasks/EditTaskItem.svelte';
 	import QuestForm from '#lib/components/quests/QuestForm.svelte';
 	import QuestTaskRow from '#lib/components/quests/QuestTaskRow.svelte';
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
@@ -115,6 +116,7 @@
 					{#snippet menu()}
 						<Menu label={t.common.actionsFor(task.title)}>
 							{#snippet children(close)}
+								<EditTaskItem {task} {close} />
 								<form method="POST" action={formAction('moveUp')} use:enhance={() => close()}>
 									<input type="hidden" name="taskId" value={task.id} />
 									<button type="submit" class="item" role="menuitem" disabled={i === 0}>

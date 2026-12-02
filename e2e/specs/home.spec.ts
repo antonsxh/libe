@@ -164,6 +164,75 @@ test("↑/↓ stay inside a task's own list and open/done group: done tasks sink
 	await expect(cardOf(list, `G2 ${id}`)).toHaveClass(/done/);
 });
 
+test('Edit… changes title, quest, duration and notes of a task; an empty title is refused @mobile', async ({
+	page,
+	sql,
+	console
+}) => {
+	console.allow(/status of 400/);
+	const id = uid();
+	const quest = await createQuest(sql, { name: `Edit ${id}` });
+	const day = await today(sql);
+	const other = await createTask(sql, { title: `Other stays ${id}`, day });
+	const task = await createTask(sql, {
+		title: `Typo ${id}`,
+		questId: quest.id,
+		day,
+		durationMin: 20
+	});
+	const row = async () =>
+		(
+			await sql`select title, kind, quest_id, duration_min, description, sort_order from tasks where id = ${task.id}`
+		)[0];
+	await gotoLive(page, '/');
+	const list = todayList(page);
+
+	await cardMenu(page, cardOf(list, task.title), task.title, 'Edit…');
+	const dialog = page.getByRole('dialog', { name: 'Edit task' });
+	await expect(dialog.getByLabel('Title')).toHaveValue(task.title);
+	await expect(dialog.getByLabel('Planned duration (min)')).toHaveValue('20');
+
+	// Validation: an empty title shows the server's message and saves nothing.
+	await dialog.getByLabel('Title').fill('   ');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog.getByRole('alert')).toHaveText('Write what needs to be done.');
+	expect((await row())?.title).toBe(task.title);
+
+	// Change everything: title, quest → Other, duration, notes.
+	const title = `Fixed ${id}`;
+	await dialog.getByLabel('Title').fill(title);
+	await dialog.getByRole('button', { name: 'Choose quest' }).click();
+	await page.getByRole('menuitemradio', { name: 'Other', exact: true }).click();
+	await dialog.getByLabel('Planned duration (min)').fill('45');
+	await dialog.locator('summary', { hasText: 'More options' }).click();
+	await dialog.getByLabel('Notes').fill('first line\nsecond line');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+
+	const saved = await row();
+	expect(saved).toMatchObject({
+		title,
+		kind: 'other',
+		quest_id: null,
+		duration_min: 45,
+		description: 'first line\nsecond line'
+	});
+	// Lands at the bottom of Other's list of the day, behind the task that was there.
+	const [o] = await sql`select sort_order from tasks where id = ${other.id}`;
+	expect(saved?.sort_order).toBeGreaterThan(o?.sort_order);
+
+	await reloadLive(page);
+	const edited = cardOf(todayList(page), title);
+	await expect(edited).toContainText('Other');
+	await expect(edited).toContainText('45 min');
+	await expect(cardOf(todayList(page), task.title)).toHaveCount(0);
+
+	// Reopening shows the notes (More options open) and the new values.
+	await cardMenu(page, edited, title, 'Edit…');
+	await expect(dialog.getByLabel('Notes')).toHaveValue('first line\nsecond line');
+	await expect(dialog.getByLabel('Planned duration (min)')).toHaveValue('45');
+});
+
 test('row ⋯ actions: backlog and back from the Backlog sheet, tomorrow, delete', async ({
 	page,
 	sql

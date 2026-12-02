@@ -12,6 +12,7 @@ import { MAX_REST_DAYS } from '#lib/streak.ts';
 import { WEBHOOKS_MAX, WEBHOOK_NAME_MAX } from '#lib/webhooks.ts';
 import { QUEST_BUDGET_MAX_H, QUEST_DESC_MAX, QUEST_NAME_MAX } from '#lib/quest-form.ts';
 import { TASK_DURATION_MAX_MIN, TASK_TITLE_MAX } from '#lib/task-form.ts';
+import { TASK_NOTES_MAX } from '#lib/task-edit.ts';
 import { MAX_TIMER_MIN, POMODORO_LIMITS } from '#lib/timer.ts';
 import { formatDurationMin } from '#lib/duration.ts';
 
@@ -132,6 +133,19 @@ export const en = {
 		resumeTimer: 'Resume timer',
 		pauseTimer: 'Pause timer',
 		timeBlock: 'Time-block…',
+		edit: {
+			menu: 'Edit…',
+			title: 'Edit task',
+			titleLabel: 'Title',
+			titlePlaceholder: 'What needs to be done?',
+			quest: 'Quest',
+			duration: 'Planned duration (min)',
+			notes: 'Notes',
+			notesPlaceholder: 'Notes (optional)',
+			more: 'More options',
+			moreHint: 'Notes',
+			loadFailed: 'Could not load the task.'
+		},
 		movePrevDay: 'Move to previous day',
 		moveNextDay: 'Move to next day',
 		moveToDay: 'Move to day',
@@ -984,6 +998,8 @@ export const en = {
 		unknownDay: 'Unknown day.',
 		taskGone: 'Task no longer exists.',
 		taskNotFound: 'Task not found.',
+		taskNotesTooLong: `Keep the notes to at most ${TASK_NOTES_MAX} characters.`,
+		questClosed: 'That quest is closed.',
 		pickTask: 'Pick a task.',
 		// time blocks
 		blockStartInvalid: 'Pick a start time between 00:00 and 23:59.',

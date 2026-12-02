@@ -117,6 +117,13 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
   can't exist: every picker offers "Other" (`otherOption`; without open quests it is the only
   choice), and Home without open quests also shows `FirstQuestCard` (creates one in a dialog
   via the shared `createQuestAction`, `server/quest-actions.ts`).
+- **Edit task**: every task ⋯ menu starts with `EditTaskItem` ("Edit…"; Home's backlog sheet has
+  a pencil button); it sets `timer.editTarget`, and the one app-wide `EditTaskDialog` (root
+  layout, like Log time) loads `GET /api/tasks/[id]` and saves with `PATCH /api/tasks/[id]`
+  (title, quest or Other, minutes, notes in "More options"). Pure rules `#lib/task-edit.ts`
+  (`validateTaskEdit` → `ErrorCode`s), data `updateTask` (`server/tasks.ts`): a changed list puts
+  the task at the bottom of its new list; closed/unknown quests are rejected. New task menus
+  include `EditTaskItem`.
 - **Home is one list** (O3a, `components/home/`): header (greeting, large date, one meta line:
   logged today · this week (not on phones) · `StreakStatus`), `NextUpCard`, the
   `OverdueGroup` (overdue tasks as rows above Today: 3 + "Show N more", "All to today"),
