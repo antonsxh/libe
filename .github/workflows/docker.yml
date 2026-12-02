@@ -125,6 +125,15 @@ jobs:
           curl -fsS http://127.0.0.1:3000/setup | grep -q '<form'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/timer)" = 401
 
+      # Self-hosting stack on the image built above (no pull, no second build): data made by
+      # the published `stable` image survives it, and compose.backup.yaml dumps and restores.
+      # amd64 only; the arm64 image is the same code.
+      - name: Upgrade and backup smoke test
+        if: matrix.arch == 'amd64'
+        run: |
+          docker rm -f libe # frees :3000 (the Postgres service keeps :5432)
+          NEW_IMAGE=libe:smoke STABLE_IMAGE="${IMAGE,,}:stable" scripts/ci/upgrade-smoke.sh
+
       - name: Log in to GHCR
         if: inputs.push
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

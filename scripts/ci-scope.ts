@@ -62,7 +62,18 @@ export const RULES: readonly Rule[] = [
 	// nix/source.nix builds the package from src-tauri/; the flake caches it by that source.
 	{ match: under('src-tauri'), jobs: ['tauri', 'nix'] },
 	{ match: (p) => under('nix')(p) || exact('flake.nix', 'flake.lock')(p), jobs: ['nix'] },
-	{ match: exact('Dockerfile', '.dockerignore', '.github/workflows/docker.yml'), jobs: ['docker'] },
+	// compose.yaml + compose.backup.yaml and the script are what the upgrade/backup smoke runs.
+	{
+		match: exact(
+			'Dockerfile',
+			'.dockerignore',
+			'.github/workflows/docker.yml',
+			'compose.yaml',
+			'compose.backup.yaml',
+			'scripts/ci/upgrade-smoke.sh'
+		),
+		jobs: ['docker']
+	},
 	// Read by none of the four jobs (formatting/typecheck run in `verify`).
 	{
 		match: (p) =>
@@ -72,9 +83,7 @@ export const RULES: readonly Rule[] = [
 				'scripts/contrast.ts',
 				'scripts/icons.ts',
 				'scripts/dev-db.sh',
-				'compose.yaml',
 				'compose.caddy.yaml',
-				'compose.backup.yaml',
 				'Caddyfile',
 				'drizzle.config.ts',
 				'prettier.config.js',
