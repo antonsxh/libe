@@ -22,7 +22,8 @@ import {
 	sql
 } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
-import { quests, taskSeries, tasks, type Task } from '#lib/server/db/schema.ts';
+import { quests, sessions, taskSeries, tasks, type Task } from '#lib/server/db/schema.ts';
+import { sessionMinutes } from '#lib/stats-core.ts';
 import { dropIntoList, moveWithinGroup, orderAtBottom, orderAtTop } from '#lib/ordering.ts';
 import { addDays } from '#lib/dates.ts';
 import { appendOrders } from '#lib/overdue.ts';
@@ -371,6 +372,42 @@ export async function setTaskDone(id: string, done: boolean): Promise<void> {
 		.update(tasks)
 		.set({ doneAt: done ? new Date() : null })
 		.where(eq(tasks.id, id));
+}
+
+/**
+ * Logged time that deleting the task would destroy: `null` without any session row, else the
+ * minutes of its completed sessions (at least 1 — a running session alone still counts as
+ * time). Deleting a task with logged time needs an explicit `confirm=1` (`deleteTaskGuarded`).
+ */
+export async function taskLoggedMin(id: string): Promise<number | null> {
+	const rows = await db
+		.select({
+			state: sessions.state,
+			startedAt: sessions.startedAt,
+			endedAt: sessions.endedAt,
+			pausedMs: sessions.pausedMs,
+			durationMin: sessions.durationMin
+		})
+		.from(sessions)
+		.where(eq(sessions.taskId, id));
+	if (rows.length === 0) return null;
+	const min = rows
+		.filter((r) => r.state === 'completed')
+		.reduce((sum, r) => sum + sessionMinutes(r), 0);
+	return Math.max(1, Math.round(min));
+}
+
+/** Result of {@link deleteTaskGuarded}: deleted, or refused because logged time would go too. */
+export type GuardedDelete = { deleted: true } | { deleted: false; loggedMin: number };
+
+/** `deleteTask`, but a task with logged time is only deleted when `confirmed`. */
+export async function deleteTaskGuarded(id: string, confirmed: boolean): Promise<GuardedDelete> {
+	if (!confirmed) {
+		const loggedMin = await taskLoggedMin(id);
+		if (loggedMin !== null) return { deleted: false, loggedMin };
+	}
+	await deleteTask(id);
+	return { deleted: true };
 }
 
 /**

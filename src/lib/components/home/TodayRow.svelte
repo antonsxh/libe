@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DeleteTaskItem from '#lib/components/tasks/DeleteTaskItem.svelte';
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { goto } from '$app/navigation';
@@ -13,8 +14,7 @@
 		Pause,
 		Play,
 		Repeat,
-		RepeatOff,
-		Trash2
+		RepeatOff
 	} from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import { formatDurationMin, formatDurationMs } from '#lib/duration.ts';
@@ -231,13 +231,7 @@
 						</button>
 					</form>
 				{/if}
-				<form method="POST" action={formAction('deleteTask')} use:enhance={() => close()}>
-					<input type="hidden" name="taskId" value={task.id} />
-					<button type="submit" class="item danger" role="menuitem">
-						<Trash2 size={14} />
-						{t.common.delete}
-					</button>
-				</form>
+				<DeleteTaskItem taskId={task.id} title={task.title} {close} />
 			{/snippet}
 		</Menu>
 	</span>
@@ -466,9 +460,6 @@
 	.item:disabled {
 		opacity: 0.4;
 		cursor: not-allowed;
-	}
-	.item.danger {
-		color: var(--danger);
 	}
 	.sep {
 		display: block;

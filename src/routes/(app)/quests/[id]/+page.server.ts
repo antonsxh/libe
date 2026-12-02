@@ -6,9 +6,9 @@ import { getQuest } from '#lib/server/quests.ts';
 import { updateQuestAction } from '#lib/server/quest-actions.ts';
 import { questDetailTime } from '#lib/server/stats.ts';
 import { ensureOccurrences } from '#lib/server/recurrence.ts';
-import { addTaskAction, formStr } from '#lib/server/task-actions.ts';
+import { addTaskAction, confirmDeleteFailure, formStr } from '#lib/server/task-actions.ts';
 import {
-	deleteTask,
+	deleteTaskGuarded,
 	getTask,
 	listQuestBacklog,
 	listQuestScheduled,
@@ -47,8 +47,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 };
 
 /** The `taskId` of a task action, if it names a task of this quest. */
-async function ownTask(request: Request, questId: string): Promise<Task | undefined> {
-	const id = formStr(await request.formData(), 'taskId');
+async function ownTask(form: FormData, questId: string): Promise<Task | undefined> {
+	const id = formStr(form, 'taskId');
 	if (!isUuid(id)) return undefined;
 	const task = await getTask(id);
 	return task?.questId === questId ? task : undefined;
@@ -57,10 +57,11 @@ async function ownTask(request: Request, questId: string): Promise<Task | undefi
 type TaskEvent = { params: { id: string }; request: Request };
 
 /** A row action on one of this quest's tasks (other ids are ignored). */
-function taskAction(run: (task: Task) => Promise<void>) {
+function taskAction<R = void>(run: (task: Task, form: FormData) => Promise<R>) {
 	return async ({ params, request }: TaskEvent) => {
-		const task = await ownTask(request, params.id);
-		if (task) await run(task);
+		const form = await request.formData();
+		const task = await ownTask(form, params.id);
+		if (task) return run(task, form);
 	};
 }
 
@@ -79,7 +80,11 @@ export const actions = {
 	update: updateQuestAction,
 
 	toggle: taskAction((task) => setTaskDone(task.id, task.doneAt === null)),
-	delete: taskAction((task) => deleteTask(task.id)),
+	/** Needs `confirm=1` when the task has logged time (409 `confirmDelete` otherwise). */
+	delete: taskAction(async (task, form) => {
+		const res = await deleteTaskGuarded(task.id, formStr(form, 'confirm') === '1');
+		if (!res.deleted) return confirmDeleteFailure(task.id, res.loggedMin);
+	}),
 	moveUp: taskAction((task) => moveTask(task.id, 'up')),
 	moveDown: taskAction((task) => moveTask(task.id, 'down')),
 	/** ⋯ Today / Tomorrow: a backlog task onto today's or tomorrow's list (server `TZ`). */

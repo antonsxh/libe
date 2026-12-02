@@ -125,6 +125,8 @@ export const en = {
 			`${date}${today ? ' (today)' : ''}${mark ? `, ${mark}` : ''}`
 	},
 	tasks: {
+		deleteConfirm: (title: string, logged: string) =>
+			`Delete “${title}”? ${logged} of logged time will be deleted too.`,
 		startFocus: 'Start focus timer for this task',
 		timerLive: (display: string, state: string) => `Timer ${display}, ${state} — open focus`,
 		resumeTimer: 'Resume timer',

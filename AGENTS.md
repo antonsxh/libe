@@ -107,10 +107,12 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
 - Keep components small; shared ones in `src/lib/components/`, feature-specific ones in
   `src/lib/components/<feature>/`. Use `type Props = {...}; let {...}: Props = $props()`.
   Task-list pieces live in `components/tasks/` (`TaskAddForm`, `QuestPicker`, `QuestFilter`,
-  `OverdueList`), Plan's in `components/plan/` (`PlanRow`, `PlanColumn`, `BacklogColumn`,
+  `OverdueList`, `DeleteTaskItem`), Plan's in `components/plan/` (`PlanRow`, `PlanColumn`, `BacklogColumn`,
   `drag.svelte.ts`); their shared form actions
   (toggle, ↑/↓, backlog, delete, `overdueTo`, `addTaskAction` factory) in
-  `src/lib/server/task-actions.ts`. Add rows have one **Add** button: Enter/Add append at the
+  `src/lib/server/task-actions.ts`. **Deleting a task with logged time** (sessions cascade) needs
+  `confirm=1` (`deleteTaskGuarded`, 409 `confirmDelete` + `loggedMin` otherwise); every delete
+  button is `DeleteTaskItem`, which asks after that answer. Add rows have one **Add** button: Enter/Add append at the
   bottom, Shift+Enter adds at the top (no visible Top/Bottom). No add row may need a quest that
   can't exist: every picker offers "Other" (`otherOption`; without open quests it is the only
   choice), and Home without open quests also shows `FirstQuestCard` (creates one in a dialog
