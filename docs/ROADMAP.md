@@ -2431,3 +2431,20 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   uses `oven/bun`, which must follow `packageManager`'s minor.
 - Ignored: framework/Tauri majors, postgres majors, exact test-tool pins (see CLAUDE.md). Nix
   flake inputs and `packageManager` stay manual (`nix flake update`, `release.ts`-style care).
+
+## Ops: structured logs, error IDs and job health
+
+- No log library or external service: `#lib/server/log.ts` writes JSON lines (stderr for
+  error/warn, stdout otherwise, `LIBE_LOG_LEVEL`); formatting, redaction and error IDs are pure
+  (`#lib/log-core.ts`, tested). The operator reads them with `docker compose logs app`.
+- `handleError` logs only server faults (unexpected exceptions, `error(5xx)`) with method,
+  pathname and route — never the query string (pairing codes) — and returns a short `errorId`
+  that the new root `+error.svelte` shows. 404s and other 4xx are not logged.
+- Background jobs report passes to an in-memory registry (`#lib/job-health.ts`,
+  `server/job-health.ts`); a failure streak logs once (first failure + recovery). The schedulers
+  already caught everything; they now also record it.
+- `/api/health` reports `jobs: { push, webhooks, calendars }` as `ok | stale | off`. Decision:
+  it stays 200 while the DB is up — the Docker healthcheck restarts the container, which would
+  not fix a stale job and could loop. Webhooks are periodic (stale after 5 min without a pass);
+  push and calendar refresh are event-driven (stale after failing 5 / 15 min). A dead feed URL
+  is the user's problem, not a failed job. Public output is the three states only.

@@ -20,6 +20,7 @@ import type { TimerSnapshot } from '#lib/timer.ts';
 import { getTimerSnapshot } from '#lib/server/timer.ts';
 import { subscribePhaseEnd, subscribeTimer } from '#lib/server/timer-hub.ts';
 import { claimEvent, hasSubscriptions, sendTimerPush } from '#lib/server/push.ts';
+import { jobFailed, jobOk } from '#lib/server/job-health.ts';
 
 interface Scheduler {
 	stop(): void;
@@ -50,7 +51,8 @@ export function startPushScheduler(): void {
 			sentKey = event.key;
 			if (!claimed || !(await hasSubscriptions())) return;
 			await sendTimerPush(event);
-		})().catch((err) => console.error('[libe] push: timer notification failed', err));
+			jobOk('push');
+		})().catch((err) => jobFailed('push', err, 'push: timer notification failed'));
 	};
 
 	const check = async () => {
@@ -58,8 +60,10 @@ export function startPushScheduler(): void {
 		try {
 			// Rolls a pomodoro run over (→ publishPhaseEnd + publishTimer → re-armed below).
 			arm(await getTimerSnapshot());
+			jobOk('push');
 		} catch (err) {
-			console.error('[libe] push: timer check failed', err);
+			// Never stops the scheduler: retry in 30 s (logged once per failure streak).
+			jobFailed('push', err, 'push: timer check failed');
 			timeout = setTimeout(check, 30_000);
 		}
 	};

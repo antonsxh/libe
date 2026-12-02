@@ -6,6 +6,15 @@ const SETUP_SECRET_MIN = 12;
 const SETUP_SECRET_PLACEHOLDER = /^change-?me/i;
 
 export const variables = defineEnvVars({
+	LIBE_LOG_LEVEL: {
+		description:
+			'Server log verbosity: `error`, `warn`, `info` (default) or `debug`. Logs are JSON lines on stdout/stderr.',
+		// Keep in sync with `parseLogLevel` in `#lib/log-core.ts`.
+		schema: (value) => {
+			const v = value?.trim().toLowerCase();
+			return v === 'error' || v === 'warn' || v === 'debug' ? v : 'info';
+		}
+	},
 	DATABASE_URL: {
 		description: 'Postgres connection string, e.g. postgres://libe:libe@localhost:5432/libe',
 		// Optional here because `vite build` evaluates the env without a database (Docker/CI);

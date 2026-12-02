@@ -78,7 +78,7 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
   `LIBE_SETUP_SECRET` (≥ 12 chars; unset = `/setup` disabled; the UI calls it "server
   password"), `LIBE_CALENDAR_ALLOW_PRIVATE` (`true` = subscribed calendars may be fetched
   from private/loopback addresses; off by default), `LIBE_WEBHOOK_ALLOW_PRIVATE` (`true` =
-  Labs webhooks may go to private/loopback addresses and plain http), `LIBE_PUSH_TEST_ENDPOINT_ORIGIN`
+  Labs webhooks may go to private/loopback addresses and plain http), `LIBE_LOG_LEVEL` (`error|warn|info|debug`, default `info`), `LIBE_PUSH_TEST_ENDPOINT_ORIGIN`
   (e2e only: one loopback origin push subscriptions may use; unset in production). adapter-node reads `ORIGIN`,
   `PROTOCOL_HEADER`, `ADDRESS_HEADER`, `XFF_DEPTH`, `PORT`, `HOST` itself.
 - Kit 3 CSRF: non-GET requests that are form-encoded **or have no body/content-type** must come
@@ -350,6 +350,17 @@ timer.serverNow)` so today moves live with the timer.
 - Pages hold an open SSE connection, so `networkidle` never fires in browser tests — wait for
   `html[data-timer=live]` (set by the root layout once the stream is connected) instead
   (`gotoLive` / `live` in `e2e/support/fixtures.ts`).
+- **Logging and errors**: server code never calls `console.*` — use `log.error/warn/info/debug`
+  from `#lib/server/log.ts` (one JSON line per entry, stderr for error/warn; `LIBE_LOG_LEVEL`,
+  default `info`; fields named like secrets are redacted by the pure `#lib/log-core.ts`). Log
+  an `err` field, never request bodies, cookies, tokens or query strings. `handleError`
+  (`hooks.server.ts`) logs every unexpected error / `error(5xx)` once (method, pathname, route,
+  status) and returns `errorId` (`App.Error`), which `routes/+error.svelte` shows; 4xx are not
+  logged. Background jobs report each pass through `server/job-health.ts` (`jobOk` / `jobFailed`
+  → first failure and recovery are logged, repeats not); `/api/health` adds
+  `jobs: { push, webhooks, calendars }` = `ok | stale | off` (200 while the DB is up, 503 only
+  when it is down; never any messages). A new background job registers there and must catch
+  everything so its loop survives.
 - **Auth** (M7): `hooks.server.ts` sets `event.locals.device` (cookie `libe_device` or
   `Authorization: Bearer`). Routes outside `isPublicPath()` (`#lib/auth.ts`) can rely on
   `locals.device!`; a new public route must be added there (and to its test). Pure rules live

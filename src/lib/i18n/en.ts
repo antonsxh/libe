@@ -967,6 +967,15 @@ export const en = {
 			'libe needs a connection to your server. Your plans and timers live there, so nothing is lost — reconnect and carry on.',
 		retry: 'Try again'
 	},
+	/** The error page (`routes/+error.svelte`). */
+	errorPage: {
+		notFoundTitle: 'Page not found',
+		notFoundSubtitle: 'There is nothing at this address.',
+		title: 'Something went wrong',
+		subtitle: 'The server hit an unexpected problem. Try again in a moment.',
+		errorId: (id: string) => `Error ID: ${id}`,
+		home: 'Back to Home'
+	},
 	/** Default device names from the user agent (`deviceNameFromUA`). */
 	deviceNames: DEVICE_MODEL_NAMES,
 	/** `formatAgo` */

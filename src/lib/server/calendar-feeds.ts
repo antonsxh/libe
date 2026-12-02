@@ -25,6 +25,7 @@ import { ICS_MAX_BYTES, expandEvents, parseIcs, type IcsEvent } from '#lib/ics.t
 import type { ISODay } from '#lib/dates.ts';
 import type { QuestColor } from '#lib/quest-colors.ts';
 import type { ErrorCode } from '#lib/i18n/index.ts';
+import { jobFailed, jobOk } from '#lib/server/job-health.ts';
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
@@ -189,7 +190,14 @@ export function refreshFeed(id: string, url: string): Promise<ErrorCode | null> 
 		parsed.set(id, { syncedAt: now.getTime(), events: fetched.events });
 		return null;
 	})()
-		.catch((): ErrorCode => 'calendarUnreachable')
+		.then((result) => {
+			jobOk('calendars');
+			return result;
+		})
+		.catch((err): ErrorCode => {
+			jobFailed('calendars', err, 'calendar refresh failed');
+			return 'calendarUnreachable';
+		})
 		.finally(() => inflight.delete(id));
 	inflight.set(id, run);
 	return run;
