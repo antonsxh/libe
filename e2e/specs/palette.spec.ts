@@ -241,9 +241,10 @@ test('without a timer, "Log time…" asks for the task and logs it @mobile', asy
 		.getByRole('option', { name: /Log time…/ })
 		.click();
 	const log = page.getByRole('dialog', { name: 'Log time' });
-	await log.getByLabel('Date').fill(day);
-	await log.getByLabel('Start').fill('08:15');
-	await log.getByLabel('Minutes').fill('25');
+	// Exact: the task picker's options are labels too, and other tests' titles contain these words.
+	await log.getByLabel('Date', { exact: true }).fill(day);
+	await log.getByLabel('Start', { exact: true }).fill('08:15');
+	await log.getByLabel('Minutes', { exact: true }).fill('25');
 	const submit = log.getByRole('button', { name: 'Log time', exact: true });
 	// No task yet: nothing is logged.
 	await submit.click();
