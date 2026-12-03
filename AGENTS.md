@@ -86,8 +86,14 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
 - `browser`, `dev`, `building` come from **`$app/env`**. Page state from **`$app/state`** (`page.url`, …).
 - Generated types: `import type { PageProps, PageServerLoad, Actions } from './$types'`.
 - **Form submissions land on the action URL minus `/name`** (enhanced _and_ native). A bare
-  `action="?/add"` drops the page's query (`?week=`, `?q=`, `?hideDone=`) and navigates away.
-  On pages with query state use `action={formAction('add')}` (`#lib/form-action.ts`).
+  `action="?/add"` drops the page's query (`?week=`, `?q=`, `?hideDone=`) and navigates away,
+  and — being pathless — resolves against the _document_ URL, which a history Back changes
+  before Kit swaps the page (a tap in that window posted to the next route: 405, error page).
+  Every page form uses `action={formAction('add')}` (`#lib/form-action.ts`: the rendering
+  route's path + its query; `route-conventions.test.ts` rejects a bare `?/name`).
+- **Every page and error page sets its own `<title>`**: Svelte assigns `document.title` and
+  never restores it on unmount, so an untitled page kept the previous page's title (guarded by
+  `route-conventions.test.ts`).
 - `goto` options: `{ reset: false }` keeps scroll/focus (no `noScroll`/`keepFocus`), `replace`
   instead of `replaceState`; links use `data-sveltekit-reset="false"`.
 
@@ -557,7 +563,7 @@ timer.serverNow)` so today moves live with the timer.
 Playwright (`@playwright/test`, pinned) in `e2e/`: config `e2e/playwright.config.ts`, specs per
 feature in `e2e/specs/` (quests, home, plan, focus, calendar, review, auth, pwa, pages, mobile,
 i18n, palette, profile, streak, mobile-polish, day-view, push, overdue, onboarding, settings,
-recurring, calendar-feeds, webhooks, menus, optimistic),
+recurring, calendar-feeds, webhooks, menus, optimistic, navigation),
 helpers in `e2e/support/` (`settings.ts`: `openSettings` — the sheet on phones, the pane
 on wider screens — `choose`, `closeSheet`; `touch.ts`: real touch drags over CDP, `settle`, `safariTapFocus`), the Tauri spec in `e2e/tauri/`. Artefacts (traces/screenshots only on
 failure, HTML report, auth state) go to the ignored `e2e/.output/`.
