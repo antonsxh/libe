@@ -5,6 +5,7 @@
 	import { formatDurationMin } from '#lib/duration.ts';
 	import { formAction } from '#lib/form-action.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
 
 	/**
 	 * "Delete" for one task, shared by every task list. A task with logged time is only deleted
@@ -12,6 +13,10 @@
 	 * `confirmDelete` + `loggedMin`, and this item then asks — inline in the ⋯ menu (`menu`,
 	 * like a quest's delete) or in a small dialog (`icon`, a bare trash button) — before it
 	 * posts again with `confirm=1`. A task without logged time is deleted at once.
+	 *
+	 * Optimistic (`#lib/pending.svelte.ts`) where the answer is known: the row goes on the tap
+	 * for a task without any session (`hasTime` false) and for the confirmed post; a task with
+	 * time waits for the server's question (its menu must stay to ask it).
 	 */
 	type Props = {
 		taskId: string;
@@ -21,10 +26,16 @@
 		action?: string;
 		/** Closes the surrounding menu after a delete. */
 		close?: () => void;
+		/**
+		 * The task has a session (`TaskWithQuest.hasTime`): the first post will ask. Unknown
+		 * (omitted) = not optimistic.
+		 */
+		hasTime?: boolean;
 	};
-	let { taskId, title, variant = 'menu', action = 'deleteTask', close }: Props = $props();
+	let { taskId, title, variant = 'menu', action = 'deleteTask', close, hasTime }: Props = $props();
 
 	const t = useI18n();
+	const pending = usePending();
 	/** Logged minutes the server reported; set = the confirmation is showing. */
 	let loggedMin = $state<number | null>(null);
 	let dialogOpen = $state(false);
@@ -38,25 +49,29 @@
 		dialogOpen = false;
 	}
 
-	function submit({ formData }: { formData: FormData }) {
-		const confirmed = formData.get('confirm') === '1';
-		return async ({
-			result,
-			update
-		}: {
-			result: { type: string; data?: Record<string, unknown> };
-			update: (opts?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>;
-		}) => {
-			if (!confirmed && result.type === 'failure' && result.data?.code === 'confirmDelete') {
-				loggedMin = Number(result.data.loggedMin);
+	const submit = pending.enhance(
+		(formData) =>
+			formData.get('confirm') === '1' || hasTime === false
+				? [{ type: 'delete', id: taskId }]
+				: null,
+		{
+			ontap: () => {
+				// The row goes now: close its menu with it (a post that will ask keeps it open).
+				if (hasTime === false) close?.();
+			},
+			onfailure: (data) => {
+				if (data?.code !== 'confirmDelete') return false;
+				loggedMin = Number(data.loggedMin);
 				dialogOpen = variant === 'icon';
-				return;
+				// Removed on the tap after all (time logged meanwhile): its menu is gone — say so.
+				return hasTime !== false;
+			},
+			onsuccess: () => {
+				cancel();
+				close?.();
 			}
-			cancel();
-			close?.();
-			await update();
-		};
-	}
+		}
+	);
 </script>
 
 {#snippet confirmForm(cls: string)}

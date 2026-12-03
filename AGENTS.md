@@ -95,7 +95,27 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
 
 - **Server is the source of truth.** Read in `+page.server.ts` `load`, write via **form actions**
   (progressive enhancement with `use:enhance`) or JSON endpoints under `src/routes/api/**`
-  (needed for SSE/Tauri). Validate all input on the server. No client-side DB or local-only state for data.
+  (needed for SSE/Tauri). Validate all input on the server. No client-side DB or local-only state for data
+  — the one exception is the optimistic overlay below, which holds pending _changes_, never data.
+- **Optimistic task mutations** (the owner's choice: a tap must never wait for the server):
+  check, add, ↑/↓, move (day, backlog, Plan drag & drop, overdue → today/tomorrow), delete and
+  edit change the list on the tap; the request runs in the background. Pure rules in
+  `#lib/optimistic.ts` (`TaskMutation`, `ScopedList` membership = the server queries' rules,
+  `applyMutations`, `addMutation`), the page shapes in `#lib/optimistic-views.ts`
+  (`overlayHome`, `overlayPlan`), the store in `#lib/pending.svelte.ts` (context from the root
+  layout, `usePending()`): `pending.enhance(mutations, opts)` wraps a form's `use:enhance`
+  (no-JS forms still post), `pending.run` a JSON request (the edit dialog's `PATCH`). Pages show
+  `$derived(overlayX(data, pending.active(data.seq)))` and `prune(data.seq)`. The server stays
+  the source of truth: every task action answers `{ seq }` (`stampedAll` / `bumpSeq`,
+  `server/data-seq.ts`, after the commit) and Home's/Plan's `load` return `seq` (read before
+  the first query); an entry is dropped once data with `seq ≥` its own is on screen (so no
+  flicker while the refresh is on its way, and an older refresh can't undo it), or rolled back
+  when the server refuses (the row returns, `PendingNotice` says so). Requests go out one at a
+  time, in tap order (`turn`); a refresh follows only the last queued answer. Only input the
+  shared rules accept is optimistic (`validateTaskTitle`, `validateTaskEdit`, …); a delete of a
+  task with time (`TaskWithQuest.hasTime`) waits for the server's question. An added row has a
+  `tmp-` id (inert) until the answer's `id` swaps in (`keyOf` keeps its `{#each}` key). Toggle
+  forms post the wanted state (`done=1|0`), never "flip". New task mutations follow this pattern.
 - Server-only code goes in `src/lib/server/**`. Put data access for a feature in
   `src/lib/server/<feature>.ts` (e.g. `quests.ts`) rather than inline in routes.
 - **Days** are ISO strings `YYYY-MM-DD` (`date` columns). Use helpers in `src/lib/dates.ts`
@@ -231,7 +251,9 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
   days = `settings.streak_rest_days` weekday bitmask, past days judged with the current goal);
   a day's minutes use the same attribution as `todayLog`/stats (`loggedMinutesByDay`) — never a
   second rule. The server sends only the streak through yesterday (root layout data `streak`,
-  `server/streak.ts`); pages show `pageStreak(data.streak, data.todayLog, runningSpan(…),
+  `server/streak.ts`; cached under an aggregate fingerprint of the past sessions — every
+  `refreshAll` re-runs the root layout, and re-bucketing the history blocked the event loop
+  ≈ 20 ms); pages show `pageStreak(data.streak, data.todayLog, runningSpan(…),
 timer.serverNow)` so today moves live with the timer.
 - Week navigation (`?week=`) is the shared `WeekNav.svelte`: Review uses ‹ range › + "This
   week" (extra controls in its children snippet); Plan and Calendar use `variant="toolbar"`
@@ -505,7 +527,8 @@ timer.serverNow)` so today moves live with the timer.
     `--ease-sheet`). Never animate the first paint (Svelte's local intros already skip it).
     Touch press feedback is global (`scale`/`filter`, so components keep their `transform`s).
     Everything stops under `prefers-reduced-motion` (global rule + `motionMs` → 0).
-    Animate on the tap, but the data still comes from the server (no faked state).
+    Animate on the tap; task changes also _show_ on the tap through the optimistic overlay
+    (above), never through local copies of the data — the server's answer reconciles them.
   - _Never overload data_: on phones show less, details on demand; don't add numbers/charts —
     fold or drop them (Home's week total is hidden on phones; the streak hint is a tooltip).
 - The mark's geometry and colour roles live once in `#lib/logo.ts` (used by `Logo.svelte`).
@@ -519,7 +542,7 @@ timer.serverNow)` so today moves live with the timer.
 Playwright (`@playwright/test`, pinned) in `e2e/`: config `e2e/playwright.config.ts`, specs per
 feature in `e2e/specs/` (quests, home, plan, focus, calendar, review, auth, pwa, pages, mobile,
 i18n, palette, profile, streak, mobile-polish, day-view, push, overdue, onboarding, settings,
-recurring, calendar-feeds, webhooks, menus),
+recurring, calendar-feeds, webhooks, menus, optimistic),
 helpers in `e2e/support/` (`settings.ts`: `openSettings` — the sheet on phones, the pane
 on wider screens — `choose`, `closeSheet`; `touch.ts`: real touch drags over CDP, `settle`, `safariTapFocus`), the Tauri spec in `e2e/tauri/`. Artefacts (traces/screenshots only on
 failure, HTML report, auth state) go to the ignored `e2e/.output/`.

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import DeleteTaskItem from '#lib/components/tasks/DeleteTaskItem.svelte';
-	import { formatDayLabel, weekDays } from '#lib/dates.ts';
+	import { addDays, formatDayLabel, weekDays } from '#lib/dates.ts';
 	import { formAction } from '#lib/form-action.ts';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import {
 		ArrowDown,
@@ -27,6 +27,8 @@
 	import { timerLabelText } from '#lib/timer.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 	import { rulePreset } from '#lib/recurrence.ts';
+	import { isTempId } from '#lib/optimistic.ts';
+	import { toggleMutation, usePending } from '#lib/pending.svelte.ts';
 
 	/**
 	 * One task of a Plan day (AB3): a row of the day's inset grouped list — like Home's Today
@@ -78,18 +80,40 @@
 	/** Live timer view when this task owns the active timer. */
 	const live = $derived(timer.view?.taskId === task.id ? timer.view : null);
 
-	/** The check pops on the tap; the tick draws and the title is struck once the server agrees. */
+	/**
+	 * Optimistic (`#lib/pending.svelte.ts`): every tap changes the board at once, the request
+	 * follows; a refused one is undone again. The check pops, the tick draws and the title is
+	 * struck on the tap. A just-added row (temporary id) is inert until the server named it.
+	 */
+	const pending = usePending();
+	const temp = $derived(isTempId(task.id));
 	let popping = $state(false);
 	let celebrate = $state(false);
-	const onToggle: SubmitFunction = () => {
-		const wasDone = done;
-		popping = true;
-		celebrate = false;
-		return async ({ update }) => {
-			await update();
-			celebrate = !wasDone && done;
-		};
-	};
+	const onToggle = pending.enhance(toggleMutation, {
+		ontap: () => {
+			celebrate = !done;
+			popping = true;
+		}
+	});
+	const move = (day: string | null, close: () => void) =>
+		pending.enhance(() => [{ type: 'move', id: task.id, day }], { ontap: close });
+	/** `n` days later/earlier (rows of a day only). */
+	const shift = (n: number, close: () => void) =>
+		pending.enhance(
+			() => (task.day ? [{ type: 'move', id: task.id, day: addDays(task.day, n) }] : null),
+			{ ontap: close }
+		);
+	const reorder = (dir: 'up' | 'down', close: () => void) =>
+		pending.enhance(() => [{ type: 'reorder', id: task.id, dir }], { ontap: close });
+	/** "Move to day": the pressed day button's value. */
+	const moveToDay = (close: () => void) =>
+		pending.enhance(
+			(form) => {
+				const day = String(form.get('day') ?? '');
+				return day ? [{ type: 'move', id: task.id, day }] : null;
+			},
+			{ ontap: close }
+		);
 
 	/** ▶: start a focus timer for this task (or ask to stop the current one), then open Focus. */
 	async function play(e: MouseEvent) {
@@ -111,6 +135,8 @@
 	class:running={live !== null}
 	class:drop-before={dropBefore}
 	class:dragging
+	class:pending={temp}
+	inert={temp}
 	data-task={task.id}
 	style:--q={questColorVar(task.questColor)}
 	draggable={ondragstart ? 'true' : undefined}
@@ -119,6 +145,7 @@
 >
 	<form class="inline" method="POST" action={formAction('toggle')} use:enhance={onToggle}>
 		<input type="hidden" name="taskId" value={task.id} />
+		<input type="hidden" name="done" value={done ? '0' : '1'} />
 		<button
 			type="submit"
 			class="check"
@@ -231,14 +258,14 @@
 						{t.common.logTimeMenu}
 					</button>
 					<span class="sep" aria-hidden="true"></span>
-					<form method="POST" action={formAction('moveUp')} use:enhance={() => close()}>
+					<form method="POST" action={formAction('moveUp')} use:enhance={reorder('up', close)}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<button type="submit" class="item" role="menuitem" disabled={first}>
 							<ArrowUp size={14} />
 							{t.common.moveUp}
 						</button>
 					</form>
-					<form method="POST" action={formAction('moveDown')} use:enhance={() => close()}>
+					<form method="POST" action={formAction('moveDown')} use:enhance={reorder('down', close)}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<button type="submit" class="item" role="menuitem" disabled={last}>
 							<ArrowDown size={14} />
@@ -246,14 +273,14 @@
 						</button>
 					</form>
 					<span class="sep" aria-hidden="true"></span>
-					<form method="POST" action={formAction('prevDay')} use:enhance={() => close()}>
+					<form method="POST" action={formAction('prevDay')} use:enhance={shift(-1, close)}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<button type="submit" class="item" role="menuitem">
 							<ArrowLeft size={14} />
 							{t.tasks.movePrevDay}
 						</button>
 					</form>
-					<form method="POST" action={formAction('nextDay')} use:enhance={() => close()}>
+					<form method="POST" action={formAction('nextDay')} use:enhance={shift(1, close)}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<button type="submit" class="item" role="menuitem">
 							<ArrowRight size={14} />
@@ -266,7 +293,7 @@
 							class="days"
 							method="POST"
 							action={formAction('moveTo')}
-							use:enhance={() => close()}
+							use:enhance={moveToDay(close)}
 						>
 							<input type="hidden" name="taskId" value={task.id} />
 							<input type="hidden" name="beforeId" value="" />
@@ -291,7 +318,7 @@
 							</span>
 						</form>
 					{/if}
-					<form method="POST" action={formAction('toBacklog')} use:enhance={() => close()}>
+					<form method="POST" action={formAction('toBacklog')} use:enhance={move(null, close)}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<button type="submit" class="item" role="menuitem">
 							<Inbox size={14} />
@@ -307,7 +334,7 @@
 							</button>
 						</form>
 					{/if}
-					<DeleteTaskItem taskId={task.id} title={task.title} {close} />
+					<DeleteTaskItem taskId={task.id} title={task.title} hasTime={task.hasTime} {close} />
 				{/snippet}
 			</Menu>
 		</span>
@@ -391,6 +418,9 @@
 		.check:hover {
 			background: color-mix(in srgb, var(--q) 18%, transparent);
 		}
+	}
+	.pending {
+		opacity: 0.7; /* just added, waiting for its id */
 	}
 	.done .check {
 		background: var(--q);

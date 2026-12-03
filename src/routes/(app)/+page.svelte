@@ -37,10 +37,24 @@
 	import { useTimer } from '#lib/timer-store.svelte.ts';
 	import { liveLoggedMin, runningSpan } from '#lib/daily-goal.ts';
 	import { pageStreak } from '#lib/streak.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
+	import { overlayHome } from '#lib/optimistic-views.ts';
 
 	let { data, form } = $props();
 	const t = useI18n();
 	const timer = useTimer();
+	const pending = usePending();
+
+	/**
+	 * Today's, the backlog's and the overdue lists with the pending task mutations on top
+	 * (optimistic overlay): a tap shows at once; entries the fresh data already contains are
+	 * dropped (`prune`).
+	 */
+	const view = $derived(overlayHome(data, pending.active<TaskWithQuest>(data.seq)));
+	$effect(() => {
+		const seq = data.seq;
+		untrack(() => pending.prune(seq));
+	});
 
 	/**
 	 * Minutes logged today: the root layout's server number (completed sessions) plus the
@@ -68,10 +82,10 @@
 	);
 
 	/** Nothing open today (nor overdue): Next up becomes the "All done" card. */
-	const allDone = $derived(isAllDone({ ...data.dayCounts, overdue: data.overdue.length }));
+	const allDone = $derived(isAllDone({ ...view.dayCounts, overdue: view.overdue.length }));
 
 	/** Quest work and Other as one list: open first, each stored list in its order. */
-	const rows = $derived(mergeDayLists(data.questTasks, data.otherTasks));
+	const rows = $derived(mergeDayLists(view.questTasks, view.otherTasks));
 
 	/** "Next up" empty state: jump to the add row (keyboard opens in the tap). */
 	let mainCol = $state<HTMLElement>();
@@ -108,7 +122,7 @@
 		backlogMounted = true;
 		backlogOpen = true;
 	}
-	const backlogCount = $derived(data.backlog.length + data.otherBacklog.length);
+	const backlogCount = $derived(view.backlog.length + view.otherBacklog.length);
 	// A failed backlog add without JS comes back as a fresh page: show it in the open sheet.
 	if (untrack(() => taskForm?.intent === 'addBacklog' && taskForm.errors)) openBacklog();
 
@@ -228,21 +242,21 @@
 
 		{#if allDone}
 			<AllDoneCard
-				total={data.dayCounts.total}
+				total={view.dayCounts.total}
 				loggedMin={todayMin}
 				goalMin={data.dailyGoalMin ?? null}
 				tomorrowHref={planDayHref(addDays(data.day, 1))}
 			/>
 		{:else}
 			<NextUpCard
-				questTasks={data.questTasks}
-				otherTasks={data.otherTasks}
-				overdueCount={data.overdue.length}
+				questTasks={view.questTasks}
+				otherTasks={view.otherTasks}
+				overdueCount={view.overdue.length}
 				onadd={focusAdd}
 			/>
 		{/if}
 
-		<OverdueGroup tasks={data.overdue} today={data.day} />
+		<OverdueGroup tasks={view.overdue} today={data.day} />
 
 		<TodayList
 			{rows}
@@ -255,6 +269,7 @@
 			{hideDoneHref}
 			form={taskForm}
 			ontimeblock={openTaskBlock}
+			day={data.day}
 		/>
 
 		{#if noQuests}
@@ -310,9 +325,10 @@
 <Dialog bind:open={backlogOpen} title={t.common.backlog} onclosed={() => (backlogMounted = false)}>
 	{#if backlogMounted}
 		<BacklogList
-			tasks={data.backlog}
-			otherTasks={data.otherBacklog}
+			tasks={view.backlog}
+			otherTasks={view.otherBacklog}
 			quests={data.quests}
+			today={data.day}
 			form={taskForm}
 		/>
 	{/if}

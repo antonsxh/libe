@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -22,10 +22,23 @@
 	import { overdueDays } from '#lib/overdue.ts';
 	import type { TaskFormResult } from '#lib/task-form.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
+	import { overlayPlan } from '#lib/optimistic-views.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const t = useI18n();
+	const pending = usePending();
+
+	/**
+	 * The board's lists with the pending task mutations on top (optimistic overlay): a tap shows
+	 * at once; entries the fresh data already contains are dropped (`prune`).
+	 */
+	const view = $derived(overlayPlan(data, pending.active<TaskWithQuest>(data.seq)));
+	$effect(() => {
+		const seq = data.seq;
+		untrack(() => pending.prune(seq));
+	});
 
 	const taskForm = $derived(form as TaskFormResult | null);
 
@@ -112,7 +125,7 @@
 			navOpts
 		);
 	}
-	const isCurrentWeek = $derived(data.columns.some((c) => c.isToday));
+	const isCurrentWeek = $derived(view.columns.some((c) => c.isToday));
 
 	/* ── Phones: day view (`?day=`, client-only — the server loads the whole week) ── */
 	const selected = $derived(
@@ -129,13 +142,13 @@
 	/** The strip's dot: days with open tasks. */
 	const openDays = $derived(
 		new Set(
-			data.columns.filter((c) => c.questTasks.length + c.otherTasks.length > 0).map((c) => c.day)
+			view.columns.filter((c) => c.questTasks.length + c.otherTasks.length > 0).map((c) => c.day)
 		)
 	);
 
 	/** Overdue tasks: marked cards on past days, the strip's overdue dot (phones). */
-	const overdueIds = $derived(new Set(data.overdue.map((task) => task.id)));
-	const overdueOn = $derived(overdueDays(data.overdue));
+	const overdueIds = $derived(new Set(view.overdue.map((task) => task.id)));
+	const overdueOn = $derived(overdueDays(view.overdue));
 
 	/**
 	 * A week without any planned task: one symbol, one sentence and "Add a task" instead of
@@ -219,10 +232,10 @@
 	<div class="board" bind:this={board}>
 		<div class="rail-slot">
 			<BacklogColumn
-				overdue={data.overdue}
-				groups={data.backlogGroups}
+				overdue={view.overdue}
+				groups={view.backlogGroups}
 				quests={data.visibleQuests}
-				count={data.backlogCount}
+				count={view.backlogCount}
 				today={data.today}
 				form={taskForm}
 			/>
@@ -240,7 +253,7 @@
 				/>
 			</div>
 		{:else}
-			{#each data.columns as col (col.day)}
+			{#each view.columns as col (col.day)}
 				<PlanColumn
 					{col}
 					quests={data.visibleQuests}
@@ -267,10 +280,10 @@
 		<BacklogColumn
 			sheet
 			day={selected}
-			overdue={data.overdue}
-			groups={data.backlogGroups}
+			overdue={view.overdue}
+			groups={view.backlogGroups}
 			quests={data.visibleQuests}
-			count={data.backlogCount}
+			count={view.backlogCount}
 			today={data.today}
 			form={taskForm}
 		/>

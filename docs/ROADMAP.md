@@ -2404,7 +2404,8 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
   the shared TS code (`sessionMinutes`, `loggedMinutesByDay`, `dayWeekMinutes`).
 - Home: `weekHours()` reads sessions started since Monday; `loggedByTask(ids)` only the tasks
   Home lists with their logged time (today's two lists) — `byTaskMs` shrinks to those ids.
-- Streak: unchanged — it still reads all completed sessions before today. `longestBefore`
+- Streak: unchanged here — it still reads all completed sessions before today (since
+  "Perf: instant task actions" cached behind a fingerprint, see there). `longestBefore`
   needs the whole history, and a cached fold state with a change fingerprint saved only the
   transfer (the database still scans the rows) at the cost of a stale-cache gap; not worth it
   for one user's few thousand sessions. Revisit if the root layout load gets measurably slow.
@@ -2468,3 +2469,45 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
 - Day columns share the board's width (`--plan-col-w` preferred, `--plan-col-min` 160 px ‥ `--plan-col-max`), so the rail and seven days fit from about 1600 px without scrolling sideways.
 - In the current week the past days fold into narrow strips (weekday, date, open count with the overdue dot) — their open tasks are overdue and also in the rail's Overdue group. A folded day is still a drop target (the task goes to the end of its list); a tap unfolds it, its header's chevron folds it again (client-only, like the folded backlog rail; a reload folds again). The palette unfolds a day before revealing a task on it. Other weeks and phones (the day view) are unchanged.
 - Too narrow anyway, the board opens scrolled until Sunday ends at the right edge, but never past today's left edge.
+
+## Perf: instant task actions
+
+The owner (Linux desktop app on a remote server): every tap waited for the form action **and**
+the full data reload before the list changed. Measured against the production build and the
+dev Postgres (seed data, Chromium, `+150 ms` = emulated round-trip latency; "UI" = tap until
+the list shows the change, timed in the page):
+
+| Action            | UI before (local) | UI after (local) | UI before (+150 ms) | UI after (+150 ms) |
+| ----------------- | ----------------- | ---------------- | ------------------- | ------------------ |
+| Home: check       | 97–131 ms         | 11–19 ms         | 337–354 ms          | 11–19 ms           |
+| Home: add         | 110 ms            | 18 ms            | 337 ms              | 12 ms              |
+| Home: ↑ / Backlog | 98–104 ms         | 10–12 ms         | 336–343 ms          | 9–11 ms            |
+| Plan: check, move | 110–111 ms        | 16–19 ms         | 346–353 ms          | 16–19 ms           |
+
+Server (median of 9, `__data.json` per node): root layout 27–30 ms → 14–15 ms (the streak
+re-bucketed the whole session history on every refresh, ≈ 20 ms of blocked event loop), Home
+and Plan page loads unchanged (13–19 ms), a whole refresh 35–40 → 21–26 ms. Per action still
+one POST + one reload (≈ 7 kB Home, ≈ 11 kB Plan) — now in the background.
+
+- **Optimistic overlay** (`#lib/optimistic.ts`, `#lib/optimistic-views.ts`,
+  `#lib/pending.svelte.ts`): check, add, ↑/↓, move (day, backlog, drag & drop, overdue →
+  today/tomorrow, "All to today"), delete and edit show on the tap, the request follows; the
+  rules are in AGENTS.md ("Optimistic task mutations"). Reconciled by a data sequence
+  (`server/data-seq.ts`): actions answer `{ seq }`, Home's/Plan's loads return `seq`, an entry
+  goes once the data contains it. Refused → rolled back, with a quiet notice
+  (`PendingNotice`). Requests go out in tap order, one at a time; toggles post the wanted
+  state (`done`), so two quick taps can't flip twice.
+- Delete stays a question for tasks with time: lists carry `hasTime` (an `exists` on
+  `sessions_task_idx`), only rows without any session vanish on the tap.
+- Server: streak base cached under a fingerprint (count and sums of the past sessions' columns,
+  computed in Postgres); the hook reads the settings row alongside the device lookup; Home's
+  and Plan's loads no longer wait for `ensureOccurrences` before the queries that don't need
+  it; ↑/↓ and drag & drop renumber a list in one `UPDATE … FROM (VALUES …)` touching only
+  changed rows (was one `UPDATE` per row); a repeated check keeps the first `done_at`.
+- Plan's backlog groups come unfiltered from the server; the page hides empty ones after the
+  overlay (a task may move into an empty group) and counts the open rows.
+- Navigation: links already preload their data on hover / touch start
+  (`data-sveltekit-preload-data="hover"` on `<body>`); nothing changed there.
+- Not done: the reload after each action still re-runs the root layout with the page (its
+  counts — badge, overdue dot, logged today — depend on the same tasks); `invalidate` keys
+  would only skip ≈ 15 ms of server time, now off the critical path.

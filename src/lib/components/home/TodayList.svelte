@@ -9,6 +9,7 @@
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
 	import type { TaskFormResult } from '#lib/task-form.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
 	import { listFlip, tickIn } from '#lib/motion.ts';
 	import { untrack } from 'svelte';
 
@@ -31,6 +32,8 @@
 		hideDoneHref: string;
 		form?: TaskFormResult;
 		ontimeblock: (task: TaskWithQuest) => void;
+		/** Today (the server's): where the add row's task lands. */
+		day: string;
 	};
 	let {
 		rows,
@@ -42,9 +45,11 @@
 		hideDone,
 		hideDoneHref,
 		form,
-		ontimeblock
+		ontimeblock,
+		day
 	}: Props = $props();
 	const t = useI18n();
+	const pending = usePending();
 
 	const open = $derived(rows.filter((r) => r.task.doneAt === null).length);
 
@@ -84,7 +89,7 @@
 	</div>
 
 	<ul class="group" data-testid="today-list" bind:this={list}>
-		{#each rows as row (row.task.id)}
+		{#each rows as row (pending.keyOf(row.task.id))}
 			<TodayRow
 				task={row.task}
 				loggedMs={byTaskMs[row.task.id] ?? 0}
@@ -102,6 +107,7 @@
 				showDuration
 				repeat
 				row
+				listDay={day}
 				{form}
 			/>
 		</li>

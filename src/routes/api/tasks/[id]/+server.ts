@@ -5,6 +5,7 @@ import { getTask, updateTask } from '#lib/server/tasks.ts';
 import { translateErrors } from '#lib/server/errors.ts';
 import { validateTaskEdit, type TaskEditData } from '#lib/task-edit.ts';
 import { i18n } from '#lib/i18n/index.ts';
+import { bumpSeq } from '#lib/server/data-seq.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -40,7 +41,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
  * uuid | 'other', duration, description }`, rules in `validateTaskEdit`. The quest must exist
  * and be open (the task's current quest may stay even when closed). Editing an occurrence of a
  * repeating task changes only that occurrence. 400 `{ ok: false, errors }` per field, 404 for an
- * unknown task, `{ ok: true }` otherwise.
+ * unknown task, `{ ok: true, seq }` otherwise (`seq`: `server/data-seq.ts`, the optimistic
+ * overlay's receipt).
  */
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	const t = i18n(locals.locale);
@@ -64,5 +66,5 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		if (code) return json({ ok: false, errors: { quest: t.errors[code] } }, { status: 400 });
 	}
 	if (!(await updateTask(task.id, result.value))) error(404, t.errors.taskNotFound);
-	return json({ ok: true });
+	return json({ ok: true, seq: bumpSeq() });
 };

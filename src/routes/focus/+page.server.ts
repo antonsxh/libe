@@ -25,7 +25,7 @@ export interface PickTask {
 	durationMin: number | null;
 }
 
-const pick = (t: Omit<TaskWithQuest, 'repeat'>): PickTask => ({
+const pick = (t: Omit<TaskWithQuest, 'repeat' | 'hasTime'>): PickTask => ({
 	id: t.id,
 	title: t.title,
 	questName: t.questName,

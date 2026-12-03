@@ -2,7 +2,7 @@
 	import { Plus } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { formAction } from '#lib/form-action.ts';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
 	import QuestPicker, {
 		OTHER_VALUE,
@@ -12,6 +12,8 @@
 	import type { TaskFormResult } from '#lib/task-form.ts';
 	import { parseRepeatPreset, type RepeatPreset } from '#lib/recurrence.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { addMutation } from '#lib/optimistic.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
 
 	let {
 		action,
@@ -23,6 +25,7 @@
 		repeat = false,
 		row = false,
 		quests,
+		listDay,
 		form
 	}: {
 		/** Form action name (e.g. `addQuest`, `add`). */
@@ -47,6 +50,11 @@
 		row?: boolean;
 		/** Omitted for backlog / "other" forms — then no picker is rendered. */
 		quests?: QuestOption[];
+		/**
+		 * The list the task lands in, for the optimistic row (`#lib/pending.svelte.ts`): a day,
+		 * `null` = the backlog. Omitted = not optimistic (the form waits for the server).
+		 */
+		listDay?: string | null;
 		/** Page form data — used to re-show values after a no-JS validation failure. */
 		form?: TaskFormResult | null;
 	} = $props();
@@ -83,19 +91,47 @@
 			questId = quests[0]?.id ?? '';
 	});
 
-	// Default behavior already resets the form after a *successful* submission;
-	// this keeps focus in the input so several tasks can be typed in a row — without
-	// scrolling (a scrolled plan board must not jump back to the backlog rail).
-	const onSubmit: SubmitFunction<Record<string, unknown>, Record<string, unknown>> = () => {
-		return async ({ result, update }) => {
-			await update();
-			if (result.type === 'success') {
-				hasTitle = false;
-				repeatChoice = 'none';
-				el?.querySelector<HTMLInputElement>('input[name=title]')?.focus({ preventScroll: true });
+	/**
+	 * Optimistic where the page shows the overlay (`listDay` given): the row appears and the
+	 * field empties on Enter/Add — focus stays, so the next task can be typed at once, even
+	 * while the request runs (a success never resets the form then). Input the server would
+	 * refuse isn't optimistic: the form waits and shows the server's error as before; a refusal
+	 * of an optimistic add puts the title back. Elsewhere the default reset after a success
+	 * applies. Focus is kept without scrolling (a scrolled plan board must not jump).
+	 */
+	const pending = usePending();
+	let optimistic = false;
+	const titleField = () => el?.querySelector<HTMLInputElement>('input[name=title]');
+	function cleared() {
+		hasTitle = false;
+		repeatChoice = 'none';
+		titleField()?.focus({ preventScroll: true });
+	}
+	const onSubmit = pending.enhance(
+		(formData) => {
+			const add = listDay === undefined ? null : addMutation(formData, listDay, quests ?? []);
+			optimistic = add !== null;
+			return add ? [add] : null;
+		},
+		{
+			reset: false,
+			ontap: () => {
+				if (!optimistic || !el) return;
+				const field = titleField();
+				if (field) field.value = '';
+				const minutes = el.querySelector<HTMLInputElement>('input[name=duration]');
+				if (minutes) minutes.value = '';
+				cleared();
+			},
+			// The server's echo shows the error and puts the title back into the emptied field.
+			onfailure: () => true,
+			onsuccess: () => {
+				if (optimistic) return;
+				el?.reset();
+				cleared();
 			}
-		};
-	};
+		}
+	);
 
 	/* `row`: unfolded while focus is inside the form or its picker menu (portalled to <body>). */
 	let active = $state(false);

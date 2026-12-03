@@ -13,6 +13,8 @@
 	import { questColorVar } from '#lib/quest-colors.ts';
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { addDays } from '#lib/dates.ts';
+	import { moveTaskMutation, toggleMutation, usePending } from '#lib/pending.svelte.ts';
 
 	/**
 	 * Overdue tasks as rows (Home's Overdue group, Plan's rail and phone sheet): done check,
@@ -59,6 +61,13 @@
 		draggingId = null
 	}: Props = $props();
 	const t = useI18n();
+	/** Every way out is optimistic (`#lib/pending.svelte.ts`): the row leaves on the tap. */
+	const pending = usePending();
+	const toToday = $derived(pending.enhance(moveTaskMutation(today)));
+	const toTomorrow = (close: () => void) =>
+		pending.enhance(moveTaskMutation(addDays(today, 1)), { ontap: close });
+	const toBacklog = (close: () => void) =>
+		pending.enhance(moveTaskMutation(null), { ontap: close });
 
 	/** Home (grouped): rows slide in when they appear and the others glide into place. */
 	let list = $state<HTMLUListElement>();
@@ -89,8 +98,14 @@
 			{ondragend}
 			out:fadeScale
 		>
-			<form class="inline" method="POST" action={formAction('toggle')} use:enhance>
+			<form
+				class="inline"
+				method="POST"
+				action={formAction('toggle')}
+				use:enhance={pending.enhance(toggleMutation)}
+			>
 				<input type="hidden" name="taskId" value={task.id} />
+				<input type="hidden" name="done" value="1" />
 				<button type="submit" class="check" aria-label={t.common.markDone}></button>
 			</form>
 			<span class="main">
@@ -110,7 +125,7 @@
 					<span class="age">{age(task.day)}</span>
 				</span>
 			</span>
-			<form class="inline" method="POST" action={formAction('overdueTo')} use:enhance>
+			<form class="inline" method="POST" action={formAction('overdueTo')} use:enhance={toToday}>
 				<input type="hidden" name="taskId" value={task.id} />
 				<input type="hidden" name="to" value="today" />
 				<button type="submit" class="today" aria-label={t.overdue.todayAria(task.title)}>
@@ -121,7 +136,7 @@
 			<Menu label={t.common.actionsFor(task.title)}>
 				{#snippet children(close)}
 					<EditTaskItem {task} {close} />
-					<form method="POST" action={formAction('overdueTo')} use:enhance={() => close()}>
+					<form method="POST" action={formAction('overdueTo')} use:enhance={toTomorrow(close)}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<input type="hidden" name="to" value="tomorrow" />
 						<button type="submit" class="item" role="menuitem">
@@ -129,14 +144,14 @@
 							{t.tasks.moveToTomorrow}
 						</button>
 					</form>
-					<form method="POST" action={formAction('toBacklog')} use:enhance={() => close()}>
+					<form method="POST" action={formAction('toBacklog')} use:enhance={toBacklog(close)}>
 						<input type="hidden" name="taskId" value={task.id} />
 						<button type="submit" class="item" role="menuitem">
 							<Inbox size={14} />
 							{t.tasks.moveToBacklog}
 						</button>
 					</form>
-					<DeleteTaskItem taskId={task.id} title={task.title} {close} />
+					<DeleteTaskItem taskId={task.id} title={task.title} hasTime={task.hasTime} {close} />
 				{/snippet}
 			</Menu>
 		</li>

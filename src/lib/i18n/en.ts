@@ -53,6 +53,8 @@ export const en = {
 		hideDone: 'Hide done tasks',
 		networkError: 'Network error — try again.',
 		couldNotSave: (status: number) => `Could not save (${status}).`,
+		/** A tap the server refused (the optimistic change is undone again). */
+		changeUndone: "Couldn't save that change — it was undone.",
 		requestFailed: (status: number) => `Request failed (${status}).`,
 		pctOfTarget: (pct: number) => `${pct}% of target`,
 		closedQuest: 'Closed quest',

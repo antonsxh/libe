@@ -76,6 +76,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const token = bearer ?? cookieToken ?? null;
 
 	event.locals.device = null;
+	// The settings row is read alongside the device lookup (one round trip instead of two in a
+	// row); it is used only once the device turned out valid.
+	const settings = token ? getRequestSettings() : null;
+	settings?.catch(() => {}); // awaited below for a paired device only
 	if (token) {
 		const auth = await authenticate(token, !bearer);
 		if (auth) {
@@ -92,7 +96,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.dailyGoalMin = null;
 	event.locals.streakRestDays = 0;
 	if (event.locals.device) {
-		const { language, profile, dailyGoalMin, streakRestDays } = await getRequestSettings();
+		const { language, profile, dailyGoalMin, streakRestDays } = await (settings ??
+			getRequestSettings());
 		event.locals.locale = resolveLocale(language, acceptLanguage);
 		event.locals.profile = profile;
 		event.locals.dailyGoalMin = dailyGoalMin;
