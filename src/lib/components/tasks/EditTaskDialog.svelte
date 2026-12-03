@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { refreshAll } from '$app/navigation';
-	import { ChevronDown } from '@lucide/svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import GroupedList from '#lib/components/GroupedList.svelte';
@@ -17,8 +16,9 @@
 	/**
 	 * The one app-wide "Edit task" dialog (opened by `timer.editTarget = task`, rendered by the
 	 * root layout like Log time): loads the task and the open quests from `GET /api/tasks/[id]`
-	 * and saves through `PATCH /api/tasks/[id]`; the server's field errors show inline. Notes
-	 * sit behind a native "More options" disclosure, open when the task has notes.
+	 * and saves through `PATCH /api/tasks/[id]`; the server's field errors show inline. Notes are
+	 * always visible: a multi-line row under title, quest and duration that grows with its text
+	 * (like Reminders' "Notes").
 	 */
 	type Props = { task: TaskRef };
 	let { task }: Props = $props();
@@ -36,7 +36,6 @@
 	let quest = $state(OTHER_VALUE);
 	let duration = $state<number | string | null>('');
 	let notes = $state('');
-	let more = $state(false);
 	let errors = $state<Partial<Record<TaskEditField | 'form', string>>>({});
 	let saving = $state(false);
 
@@ -53,7 +52,6 @@
 				quest = body.task.questId ?? OTHER_VALUE;
 				duration = body.task.durationMin ?? '';
 				notes = body.task.description;
-				more = body.task.description.trim() !== '';
 				loaded = true;
 			} catch {
 				if (!cancelled) loadError = true;
@@ -82,8 +80,6 @@
 			} | null;
 			if (!body?.ok) {
 				errors = body?.errors ?? { form: t.common.couldNotSave(res.status) };
-				// Folded notes with an error must be visible.
-				if (errors.description) more = true;
 				return;
 			}
 			errors = {};
@@ -94,6 +90,18 @@
 		} finally {
 			saving = false;
 		}
+	}
+
+	/** Grows the notes field with its text where CSS `field-sizing` is missing (older Safari). */
+	function autogrow(el: HTMLTextAreaElement) {
+		if (CSS.supports('field-sizing', 'content')) return;
+		const fit = () => {
+			el.style.height = 'auto';
+			el.style.height = `${el.scrollHeight}px`;
+		};
+		fit();
+		el.addEventListener('input', fit);
+		return () => el.removeEventListener('input', fit);
 	}
 
 	const errorList = $derived(Object.values(errors).filter(Boolean));
@@ -144,25 +152,17 @@
 			</GroupedList>
 
 			<GroupedList>
-				<details class="more" bind:open={more}>
-					<summary class="disclosure">
-						<span class="grow">{e.more}</span>
-						{#if !more}<span class="trail">{e.moreHint}</span>{/if}
-						<ChevronDown class="chev" size={18} aria-hidden="true" />
-					</summary>
-					<div class="more-rows">
-						<div class="field-row">
-							<textarea
-								name="description"
-								rows="3"
-								maxlength={TASK_NOTES_MAX}
-								aria-label={e.notes}
-								aria-invalid={errors.description ? true : undefined}
-								placeholder={e.notesPlaceholder}
-								bind:value={notes}></textarea>
-						</div>
-					</div>
-				</details>
+				<div class="notes-row">
+					<textarea
+						name="description"
+						rows="3"
+						maxlength={TASK_NOTES_MAX}
+						aria-label={e.notes}
+						aria-invalid={errors.description ? true : undefined}
+						placeholder={e.notesPlaceholder}
+						bind:value={notes}
+						{@attach autogrow}></textarea>
+				</div>
 			</GroupedList>
 
 			{#if errorList.length > 0}
@@ -190,70 +190,13 @@
 		color: var(--danger);
 	}
 
-	/* "More options": a native disclosure styled as a grouped row (like the quest dialog). */
-	.disclosure {
+	/* Notes: a borderless multi-line field filling its row (the row is the field). */
+	.notes-row {
 		display: flex;
-		align-items: center;
-		gap: var(--space-3);
 		min-height: var(--grouped-row-h);
-		padding: var(--space-2) var(--grouped-inset);
-		cursor: pointer;
-		list-style: none;
-		color: var(--text);
-		-webkit-tap-highlight-color: transparent;
-		transition: background var(--dur) var(--ease);
+		padding: var(--space-3) var(--grouped-inset);
 	}
-	.disclosure::-webkit-details-marker {
-		display: none;
-	}
-	.disclosure:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: -4px;
-		border-radius: var(--radius-md);
-		box-shadow: none;
-	}
-	@media (hover: hover) {
-		.disclosure:hover {
-			background: var(--surface-hover);
-		}
-	}
-	.grow {
-		flex: 1;
-		min-width: 0;
-	}
-	.trail {
-		color: var(--text-muted);
-		font-size: var(--fs-sm);
-	}
-	.disclosure :global(.chev) {
-		flex: none;
-		color: var(--text-faint);
-		transition: rotate var(--dur) var(--ease);
-	}
-	.more[open] > .disclosure :global(.chev) {
-		rotate: 180deg;
-	}
-	.more-rows > * {
-		position: relative;
-	}
-	.more-rows > *::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: var(--grouped-inset);
-		right: 0;
-		height: 1px;
-		background: var(--grouped-separator);
-		pointer-events: none;
-	}
-	.field-row {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		min-height: var(--grouped-row-h);
-		padding: var(--space-2) var(--grouped-inset);
-	}
-	.field-row:has(:focus-visible) {
+	.notes-row:has(:focus-visible) {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: -4px;
 		border-radius: var(--radius-md);
@@ -277,8 +220,14 @@
 		resize: none;
 		field-sizing: content; /* grows with its text where supported */
 		min-height: 3lh;
+		max-height: 12lh; /* then it scrolls, so the sheet keeps its Save button in reach */
 		font-family: inherit;
 		line-height: 1.4;
+		/* The focused field scrolls clear of the keyboard and the sticky button row. */
+		scroll-margin-block: var(--space-6);
+	}
+	textarea::placeholder {
+		color: var(--text-faint);
 	}
 	.duration {
 		width: 7ch;

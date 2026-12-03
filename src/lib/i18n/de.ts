@@ -142,9 +142,7 @@ export const de: Messages = {
 			quest: 'Quest',
 			duration: 'Geplante Dauer (Min.)',
 			notes: 'Notizen',
-			notesPlaceholder: 'Notizen (optional)',
-			more: 'Weitere Optionen',
-			moreHint: 'Notizen',
+			notesPlaceholder: 'Notizen',
 			loadFailed: 'Die Aufgabe konnte nicht geladen werden.'
 		},
 		movePrevDay: 'Auf den Vortag verschieben',

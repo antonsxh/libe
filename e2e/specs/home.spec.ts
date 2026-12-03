@@ -191,6 +191,9 @@ test('Edit… changes title, quest, duration and notes of a task; an empty title
 	const dialog = page.getByRole('dialog', { name: 'Edit task' });
 	await expect(dialog.getByLabel('Title')).toHaveValue(task.title);
 	await expect(dialog.getByLabel('Planned duration (min)')).toHaveValue('20');
+	// Notes are part of the dialog, not behind a disclosure.
+	await expect(dialog.getByLabel('Notes')).toBeVisible();
+	await expect(dialog.locator('details')).toHaveCount(0);
 
 	// Validation: an empty title shows the server's message and saves nothing.
 	await dialog.getByLabel('Title').fill('   ');
@@ -204,7 +207,6 @@ test('Edit… changes title, quest, duration and notes of a task; an empty title
 	await dialog.getByRole('button', { name: 'Choose quest' }).click();
 	await page.getByRole('menuitemradio', { name: 'Other', exact: true }).click();
 	await dialog.getByLabel('Planned duration (min)').fill('45');
-	await dialog.locator('summary', { hasText: 'More options' }).click();
 	await dialog.getByLabel('Notes').fill('first line\nsecond line');
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
@@ -227,8 +229,9 @@ test('Edit… changes title, quest, duration and notes of a task; an empty title
 	await expect(edited).toContainText('45 min');
 	await expect(cardOf(todayList(page), task.title)).toHaveCount(0);
 
-	// Reopening shows the notes (More options open) and the new values.
+	// Reopening shows the notes right away and the new values.
 	await cardMenu(page, edited, title, 'Edit…');
+	await expect(dialog.getByLabel('Notes')).toBeVisible();
 	await expect(dialog.getByLabel('Notes')).toHaveValue('first line\nsecond line');
 	await expect(dialog.getByLabel('Planned duration (min)')).toHaveValue('45');
 });
