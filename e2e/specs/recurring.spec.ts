@@ -60,7 +60,7 @@ test('Home adds a daily task; Plan shows it on every day of next week, once — 
 	await gotoLive(page, '/');
 	const form = addForm(page);
 	await form.getByPlaceholder('Add a task…').fill(title);
-	await form.getByRole('button', { name: 'Choose quest' }).click();
+	await form.getByRole('button', { name: /^Quest: / }).click();
 	await page.getByRole('menuitemradio', { name: quest.name, exact: true }).click();
 	await form.getByRole('button', { name: 'Repeat: Never (change)' }).click();
 	await page.getByRole('menuitemradio', { name: 'Every day' }).click();

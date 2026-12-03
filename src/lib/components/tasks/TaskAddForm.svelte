@@ -38,9 +38,11 @@
 		/** Day lists (not backlogs): a repeat choice (`RepeatPicker`, posts `repeat`). */
 		repeat?: boolean;
 		/**
-		 * The last row of an inset grouped list (Home's "Today"): "+ placeholder" only; the quest
-		 * picker, duration and Add unfold below the title while the row is in use (focused, the
-		 * picker's menu open, or holding a title) — on every width.
+		 * The last row of an inset grouped list (Home's "Today"): "+ placeholder" only (a click
+		 * anywhere on it, the "+" included, focuses the title). While the row is in use (focused,
+		 * the picker's menu open, or holding a title) the quest picker — a circle in the quest's
+		 * colour — replaces the "+", and repeat, duration and Add unfold under the title — on
+		 * every width.
 		 */
 		row?: boolean;
 		/** Omitted for backlog / "other" forms — then no picker is rendered. */
@@ -50,6 +52,7 @@
 	} = $props();
 
 	const t = useI18n();
+	const titleId = $props.id();
 	let el: HTMLFormElement | undefined = $state();
 	let topButton: HTMLButtonElement | undefined = $state();
 
@@ -129,8 +132,17 @@
 		window.addEventListener('pointerup', fold, { once: true, capture: true });
 		window.addEventListener('pointercancel', fold, { once: true, capture: true });
 	}
+
+	/** `row`: a click on the row's own padding (not on a control) focuses the title too. */
+	function onRowClick(e: MouseEvent) {
+		if (e.target === el || (e.target instanceof Element && e.target.matches('.extras'))) {
+			el?.querySelector<HTMLInputElement>('input[name=title]')?.focus();
+		}
+	}
 </script>
 
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions
+	(a pointer shortcut to the title field, which is in the tab order itself) -->
 <form
 	class="add"
 	class:compact
@@ -143,10 +155,33 @@
 	bind:this={el}
 	onfocusin={row ? () => (active = true) : undefined}
 	onfocusout={row ? onFocusOut : undefined}
+	onclick={row ? onRowClick : undefined}
 >
-	{#if row}<span class="plus" aria-hidden="true"><Plus size={14} strokeWidth={2.5} /></span>{/if}
+	{#if row}
+		<!--
+			The leading circle: "+" (a label — a click anywhere on the row focuses the title) while
+			folded; once unfolded the quest picker takes its place, a circle in the quest's colour.
+		-->
+		<span class="lead">
+			<label class="plus" for={titleId} aria-hidden="true">
+				<Plus size={14} strokeWidth={2.5} />
+			</label>
+			{#if quests}{@render questPicker(true)}{/if}
+		</span>
+		{@render titleInput()}
+		<div class="extras">
+			{@render repeatPicker()}
+			{@render durationInput()}
+			{@render addButton()}
+		</div>
+	{:else}
+		{#if quests}{@render questPicker(false)}{/if}
+		{@render repeatPicker()}
+		{@render titleInput()}
+		{@render durationInput()}
+		{@render addButton()}
+	{/if}
 	{#if quests}
-		<span class="pick"><QuestPicker {quests} {otherOption} {compact} bind:value={questId} /></span>
 		<input
 			type="hidden"
 			name="questId"
@@ -154,12 +189,37 @@
 		/>
 	{/if}
 	{#if repeat}
-		<span class="rep"><RepeatPicker bind:value={repeatChoice} /></span>
 		<input type="hidden" name="repeat" value={repeatChoice === 'none' ? '' : repeatChoice} />
 	{/if}
 	{#if day !== undefined}<input type="hidden" name="day" value={day} />{/if}
+	<!-- After the Add button: the form's default (Enter) button must stay "bottom". -->
+	<button
+		bind:this={topButton}
+		type="submit"
+		name="pos"
+		value="top"
+		hidden
+		tabindex="-1"
+		aria-hidden="true"
+	></button>
+</form>
+
+{#snippet questPicker(circle: boolean)}
+	{#if quests}
+		<span class="pick">
+			<QuestPicker {quests} {otherOption} {compact} {circle} bind:value={questId} />
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet repeatPicker()}
+	{#if repeat}<span class="rep"><RepeatPicker bind:value={repeatChoice} /></span>{/if}
+{/snippet}
+
+{#snippet titleInput()}
 	<input
 		class="title"
+		id={titleId}
 		name="title"
 		type="text"
 		maxlength="200"
@@ -170,6 +230,9 @@
 		onkeydown={onTitleKeydown}
 		oninput={(e) => (hasTitle = e.currentTarget.value !== '')}
 	/>
+{/snippet}
+
+{#snippet durationInput()}
 	{#if showDuration}
 		<input
 			class="duration"
@@ -183,21 +246,14 @@
 			value={echo?.duration ?? ''}
 		/>
 	{/if}
+{/snippet}
+
+{#snippet addButton()}
 	<Button size="sm" type="submit" icon={compact} aria-label={compact ? t.common.add : undefined}>
 		<Plus size={16} />
 		{#if !compact}{t.common.add}{/if}
 	</Button>
-	<!-- After the Add button: the form's default (Enter) button must stay "bottom". -->
-	<button
-		bind:this={topButton}
-		type="submit"
-		name="pos"
-		value="top"
-		hidden
-		tabindex="-1"
-		aria-hidden="true"
-	></button>
-</form>
+{/snippet}
 
 {#if echo?.errors?.title}<p class="error">{echo.errors.title}</p>{/if}
 {#if echo?.errors?.duration}<p class="error">{echo.errors.duration}</p>{/if}
@@ -273,8 +329,9 @@
 	}
 
 	/*
-	 * `row`: a grouped-list row — "+ Add a task…" on the first line; picker, duration and Add
-	 * on a second line under the title while unfolded. Without JS, focus unfolds it (CSS).
+	 * `row`: a grouped-list row — the leading circle and the title on line 1 (like a task row);
+	 * repeat, duration and Add on line 2 under the title while unfolded (Add at the right).
+	 * Without JS, focus unfolds it (CSS).
 	 */
 	.add.row {
 		flex-wrap: wrap;
@@ -284,6 +341,7 @@
 		padding: var(--space-2) var(--grouped-inset);
 		border: 0;
 		border-radius: 0;
+		cursor: text;
 	}
 	/* The focused field marks its row (like `GroupedRow`): a ring just inside the row. */
 	.add.row:has(:focus-visible) {
@@ -295,37 +353,16 @@
 		box-shadow: none;
 		outline: none;
 	}
-	/* Line 1: + and the title; line 2: picker, duration, Add. */
-	.add.row > .plus {
-		order: 0;
-	}
-	.add.row > .title {
-		order: 1;
-	}
-	.add.row > .pick > :global(*) {
-		order: 2;
-		flex: 1 1 0; /* takes the rest of line 2 (shrinks before duration/Add wrap) */
-		min-width: 0;
-	}
-	.add.row > .pick :global(:is(button, .picker)) {
-		min-width: 0;
-		max-width: 100%;
-	}
-	.add.row > .duration {
-		width: 56px;
-	}
-	.add.row > .rep > :global(*),
-	.add.row > .duration {
-		order: 3;
-	}
-	.add.row > .rep > :global(*) {
+	.lead {
 		flex: none;
+		display: grid;
+		width: var(--row-check);
+		height: var(--row-check);
 	}
-	.add.row > :global(.btn) {
-		order: 4;
+	.lead > * {
+		grid-area: 1 / 1;
 	}
 	.plus {
-		flex: none;
 		display: grid;
 		place-items: center;
 		width: var(--row-check);
@@ -333,9 +370,17 @@
 		border-radius: 50%;
 		background: var(--accent);
 		color: var(--accent-ink);
+		cursor: pointer;
+	}
+	.lead > .pick {
+		display: grid;
+		place-items: center;
+	}
+	.lead > .pick :global(.trigger-custom) {
+		border-radius: 50%;
 	}
 	.add.row .title {
-		flex: 1 1 calc(100% - var(--row-check) - var(--space-3));
+		flex: 1 1 0;
 		padding: var(--space-1) 0;
 	}
 	.add.row .title::placeholder {
@@ -345,28 +390,36 @@
 	.add.row .title:focus::placeholder {
 		color: var(--text-faint);
 	}
-	/* Second line, aligned with the title. */
-	.add.row > .pick > :global(*) {
-		margin-left: calc(var(--row-check) + var(--space-3));
+	.extras {
+		flex: 1 0 100%;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-2);
+		/* Aligned with the title. */
+		padding-left: calc(var(--row-check) + var(--space-3));
+		cursor: default;
 	}
-	.add.row > .duration {
+	.extras > .rep {
+		display: flex;
+		margin-right: auto; /* repeat on the left, the rest to the right */
+		margin-left: calc(-1 * var(--space-1)); /* its icon lines up with the title text */
+	}
+	.add.row .duration {
+		width: 56px;
 		background: var(--surface-2);
 		border-color: transparent;
 	}
-	/* Without a quest picker (a quest's own backlog) the duration starts line 2 under the title. */
-	.add.row:not(:has(> .pick)) > .duration {
-		margin-left: calc(var(--row-check) + var(--space-3));
-	}
-	.add.row:not(.unfolded, :focus-within) > .pick,
-	.add.row:not(.unfolded, :focus-within) > .rep,
-	.add.row:not(.unfolded, :focus-within) > .duration,
-	.add.row:not(.unfolded, :focus-within) > :global(.btn) {
+
+	/* Folded: "+ placeholder" only. Unfolded: the quest circle replaces the "+". */
+	.add.row:not(.unfolded, :focus-within) > .extras,
+	.add.row:not(.unfolded, :focus-within) > .lead > .pick,
+	.add.row:is(.unfolded, :focus-within) > .lead:has(> .pick) > .plus {
 		display: none;
 	}
-	.add.row.unfolded > .pick > :global(*),
-	.add.row.unfolded > .rep > :global(*),
-	.add.row.unfolded > .duration,
-	.add.row.unfolded > :global(.btn) {
+	.add.row.unfolded > .extras,
+	.add.row.unfolded > .lead > .pick {
 		animation: fade-in var(--dur) var(--ease-out);
 	}
 	.add.row + .error,

@@ -16,6 +16,7 @@
 		quests,
 		otherOption = false,
 		compact = false,
+		circle = false,
 		value = $bindable('')
 	}: {
 		/** Open quests to choose from (grid order). */
@@ -24,6 +25,11 @@
 		otherOption?: boolean;
 		/** Dot-only trigger (narrow plan columns); the quest name is in the label/tooltip. */
 		compact?: boolean;
+		/**
+		 * A round trigger in the quest colour, the size of a task row's check (the add row's
+		 * leading circle); the quest name is in the label/tooltip.
+		 */
+		circle?: boolean;
 		/** Selected quest id; falls back to the first quest (or Other when empty). */
 		value?: string;
 	} = $props();
@@ -37,21 +43,31 @@
 </script>
 
 {#if selected || otherSelected}
-	<Menu label={compact ? t.tasks.pickerCompact(selectedName) : t.tasks.chooseQuest}>
+	<Menu label={compact || circle ? t.tasks.pickerCompact(selectedName) : t.tasks.chooseQuest}>
 		{#snippet trigger()}
-			<span class="picker" class:compact title={compact ? selectedName : undefined}>
-				{#if compact}
-					<span
-						class="dot big"
-						style:--q={otherSelected ? undefined : questColorVar(selected?.color)}
-					></span>
-				{:else if otherSelected}
-					<QuestPill color={null} label={t.common.other} outlined />
-				{:else if selected}
-					<QuestPill color={selected.color} label={selected.name} outlined />
-				{/if}
-				<ChevronDown size={14} />
-			</span>
+			{#if circle}
+				<span
+					class="ring"
+					style:--q={otherSelected ? undefined : questColorVar(selected?.color)}
+					title={selectedName}
+				>
+					<span class="dot big"></span>
+				</span>
+			{:else}
+				<span class="picker" class:compact title={compact ? selectedName : undefined}>
+					{#if compact}
+						<span
+							class="dot big"
+							style:--q={otherSelected ? undefined : questColorVar(selected?.color)}
+						></span>
+					{:else if otherSelected}
+						<QuestPill color={null} label={t.common.other} outlined />
+					{:else if selected}
+						<QuestPill color={selected.color} label={selected.name} outlined />
+					{/if}
+					<ChevronDown size={14} />
+				</span>
+			{/if}
 		{/snippet}
 		{#snippet children(close)}
 			{#each quests as quest (quest.id)}
@@ -108,6 +124,21 @@
 	}
 	.picker.compact:hover {
 		background: var(--surface-hover);
+	}
+	/* Like a task row's round check, filled with a dot: "this task goes to this quest". */
+	.ring {
+		display: grid;
+		place-items: center;
+		width: var(--row-check);
+		height: var(--row-check);
+		border: 1.5px solid var(--q, var(--quest-slate));
+		border-radius: 50%;
+		transition: background var(--dur) var(--ease);
+	}
+	@media (hover: hover) {
+		.ring:hover {
+			background: color-mix(in srgb, var(--q, var(--quest-slate)) 18%, transparent);
+		}
 	}
 	.dot.big {
 		width: 10px;
