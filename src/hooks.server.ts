@@ -17,6 +17,7 @@ import { i18n, negotiateLocale, resolveLocale } from '#lib/i18n/index.ts';
 import { classifyCaught, loggablePath, newErrorId } from '#lib/log-core.ts';
 import { log } from '#lib/server/log.ts';
 import { THEME_COOKIE, parseTheme, themeMetaHtml } from '#lib/theme.ts';
+import { preloadAsset } from '#lib/preload.ts';
 
 /**
  * Server start: arm the Web Push scheduler for timer phase ends (`push-scheduler.ts`) and the
@@ -121,6 +122,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const lang = event.locals.locale;
 	const theme = parseTheme(event.cookies.get(THEME_COOKIE));
 	return resolve(event, {
+		preload: preloadAsset,
 		transformPageChunk: ({ html }) =>
 			html
 				.replace('%libe.theme-metas%', themeMetaHtml(theme))

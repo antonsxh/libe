@@ -12,6 +12,7 @@ const MESSAGES = {
 		checking: 'Checking this device with your libe server.',
 		opening: 'Opening libe…',
 		offlineTitle: 'Can’t reach your server',
+		blockedTitle: 'Can’t open libe',
 		retry: 'Retry',
 		change: 'Change server / Unpair',
 		pairTitle: 'Pair this app',
@@ -51,6 +52,7 @@ const MESSAGES = {
 		checking: 'Dieses Gerät wird mit deinem libe-Server geprüft.',
 		opening: 'libe wird geöffnet …',
 		offlineTitle: 'Dein Server ist nicht erreichbar',
+		blockedTitle: 'libe lässt sich nicht öffnen',
 		retry: 'Erneut versuchen',
 		change: 'Server wechseln / Kopplung aufheben',
 		pairTitle: 'Diese App koppeln',
@@ -115,15 +117,22 @@ function problemText(problem) {
 // ─── Views ───────────────────────────────────────────────────────────────────
 
 function show(view) {
+	$('view-start').hidden = view !== 'start';
+	$('shell').hidden = view === 'start';
 	for (const v of ['busy', 'offline', 'pair']) $(`view-${v}`).hidden = v !== view;
 }
 
+/** Problems that mean the network or the server, not this app's setup. */
+const NETWORK = new Set(['unreachable', 'timeout', 'serverStatus']);
+
 function render(status) {
 	if (status.state === 'connecting') {
-		$('busy-title').textContent = t.opening;
-		$('busy-text').textContent = status.server;
-		show('busy');
+		// The webview is already loading libe: the app's skeleton until its page paints.
+		show('start');
 	} else if (status.state === 'unreachable') {
+		$('offline-title').textContent = NETWORK.has(status.error?.code)
+			? t.offlineTitle
+			: t.blockedTitle;
 		$('offline-text').textContent = problemText(status.error);
 		show('offline');
 	} else {
@@ -136,12 +145,18 @@ function render(status) {
 	}
 }
 
-async function resume() {
-	$('busy-title').textContent = t.connecting;
-	$('busy-text').textContent = t.checking;
-	show('busy');
+/**
+ * A start answers at once (no network): the pairing form, or the skeleton while the webview
+ * loads libe. Retry first asks the server, so it shows "Connecting…" meanwhile.
+ */
+async function resume(retry = false) {
+	if (retry) {
+		$('busy-title').textContent = t.connecting;
+		$('busy-text').textContent = t.checking;
+		show('busy');
+	}
 	try {
-		render(await invoke('resume'));
+		render(await invoke('resume', { retry }));
 	} catch (e) {
 		render({ state: 'pair', server: null, name: t.desktopApp, notice: e });
 	}
@@ -166,9 +181,7 @@ $('pair-form').addEventListener('submit', async (e) => {
 			// The server words its own errors ("Wrong code…") in this language.
 			language: languages.join(',')
 		});
-		$('busy-title').textContent = t.opening;
-		$('busy-text').textContent = '';
-		show('busy');
+		show('start');
 	} catch (err) {
 		$('error').textContent = problemText(err);
 		$('error').hidden = false;
@@ -178,7 +191,7 @@ $('pair-form').addEventListener('submit', async (e) => {
 	}
 });
 
-$('retry').addEventListener('click', resume);
+$('retry').addEventListener('click', () => resume(true));
 $('change').addEventListener('click', async () => {
 	render(await invoke('unpair'));
 });

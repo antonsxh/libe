@@ -136,10 +136,13 @@ A `nix run github:antonsxh/libe/channel/stable` always fetches the channel's cur
 
 ## Troubleshooting
 
-- **Blank or white window, “GBM” / “DMABUF” errors** (mostly the proprietary NVIDIA driver):
-  WebKitGTK's DMABUF renderer. Start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1 libe`; to make
-  that permanent, `environment.sessionVariables.WEBKIT_DISABLE_DMABUF_RENDERER = "1";` (affects
-  every WebKitGTK app). The package already sets `__NV_DISABLE_EXPLICIT_SYNC=1` (nixpkgs'
+- **Blank or white window, “GBM” / “DMABUF” errors, slow painting**: WebKitGTK's DMABUF
+  renderer. The app turns it off by itself with NVIDIA's proprietary driver and on machines
+  without a GPU render node ([TAURI.md → Speed](TAURI.md#speed)); elsewhere start it with
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1 libe` (`=0` keeps the renderer where the app would turn it
+  off); to make that permanent,
+  `environment.sessionVariables.WEBKIT_DISABLE_DMABUF_RENDERER = "1";` (affects every
+  WebKitGTK app). The package already sets `__NV_DISABLE_EXPLICIT_SYNC=1` (nixpkgs'
   Tauri hook) for the NVIDIA explicit-sync flicker. Overriding the package itself would change
   its store path and therefore build it locally.
 - **Your server uses a self-signed certificate**: the app accepts only certificates the system

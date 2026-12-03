@@ -9,7 +9,38 @@
 		<script src="main.js" defer></script>
 	</head>
 	<body>
-		<main class="shell">
+		<!--
+			A start with a paired device: the app's top bar and a quiet page while libe loads
+			(no card, no spinner — usually gone within a moment). Same place, size and colours as
+			the real nav (AppNav), so the switch to libe looks like the page filling in.
+		-->
+		<div class="skeleton" id="view-start" hidden>
+			<header class="skeleton-nav">
+				<span class="skeleton-brand">
+					<svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+						<path
+							d="M11 7v14.5a3.5 3.5 0 0 0 3.5 3.5H22"
+							fill="none"
+							stroke="currentColor"
+							class="stroke"
+							stroke-width="3.2"
+							stroke-linecap="round"
+						/>
+						<circle cx="21.5" cy="10.5" r="2.6" class="dot" />
+					</svg>
+					<span>libe</span>
+				</span>
+			</header>
+			<div class="skeleton-page" aria-hidden="true">
+				<span class="ph ph-title"></span>
+				<span class="ph ph-line"></span>
+				<span class="ph ph-card"></span>
+				<span class="ph ph-card short"></span>
+			</div>
+			<p class="sr-only" role="status" id="start-text" data-i18n="opening">Opening libe…</p>
+		</div>
+
+		<main class="shell" id="shell" hidden>
 			<div class="brand" aria-hidden="true">
 				<svg width="34" height="34" viewBox="0 0 32 32">
 					<path
@@ -26,7 +57,7 @@
 			</div>
 
 			<!-- Connecting / checking the stored device -->
-			<section class="card panel" id="view-busy" aria-live="polite">
+			<section class="card panel" id="view-busy" aria-live="polite" hidden>
 				<h1 id="busy-title" data-i18n="connecting">Connecting…</h1>
 				<p class="sub" id="busy-text" data-i18n="checking">
 					Checking this device with your libe server.
@@ -36,7 +67,7 @@
 
 			<!-- Server unreachable -->
 			<section class="card panel" id="view-offline" hidden>
-				<h1 data-i18n="offlineTitle">Can’t reach your server</h1>
+				<h1 id="offline-title" data-i18n="offlineTitle">Can’t reach your server</h1>
 				<p class="sub" id="offline-text"></p>
 				<div class="actions">
 					<button type="button" class="btn primary" id="retry" data-i18n="retry">Retry</button>

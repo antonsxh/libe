@@ -9,7 +9,8 @@
 	import SwitchTimerDialog from '#lib/components/focus/SwitchTimerDialog.svelte';
 	import LogTimeDialog from '#lib/components/focus/LogTimeDialog.svelte';
 	import EditTaskDialog from '#lib/components/tasks/EditTaskDialog.svelte';
-	import { syncAppBadge } from '#lib/push-client.ts';
+	import { removeServiceWorker, syncAppBadge } from '#lib/push-client.ts';
+	import { desktopApp } from '#lib/desktop.ts';
 	import { PendingStore, setPendingStore } from '#lib/pending.svelte.ts';
 	import PendingNotice from '#lib/components/PendingNotice.svelte';
 	import type { LayoutProps } from './$types';
@@ -100,8 +101,16 @@
 
 	// PWA: offline fallback + cached app shell (production builds only; needs HTTPS or
 	// localhost). Kit bundles the worker as an ES module (it imports `/_app/env.js`).
+	// Not in the desktop app: it has no Web Push, its own "Can't reach your server" page, and
+	// the webview's HTTP cache already keeps the immutable build files — a worker there only
+	// slowed every start (each file through the worker) and re-downloaded the whole build after
+	// each server update. An earlier app's worker and caches are removed.
 	$effect(() => {
 		if (dev || !('serviceWorker' in navigator)) return;
+		if (desktopApp()) {
+			void removeServiceWorker();
+			return;
+		}
 		navigator.serviceWorker.register('/service-worker.js', { type: 'module' }).catch((err) => {
 			console.warn('[libe] service worker registration failed', err);
 		});

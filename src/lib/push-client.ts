@@ -39,6 +39,23 @@ export async function swRegistration(timeoutMs = 4000): Promise<ServiceWorkerReg
 	}
 }
 
+/**
+ * Drops this origin's service worker and its caches (`libe-<version>`, see
+ * `src/service-worker/`) — the desktop app runs without one. Best effort, never throws.
+ */
+export async function removeServiceWorker(): Promise<void> {
+	try {
+		const regs = await navigator.serviceWorker.getRegistrations();
+		await Promise.all(regs.map((r) => r.unregister()));
+		if ('caches' in globalThis) {
+			const keys = await caches.keys();
+			await Promise.all(keys.filter((k) => k.startsWith('libe-')).map((k) => caches.delete(k)));
+		}
+	} catch {
+		// nothing to remove, or storage not available
+	}
+}
+
 /** This browser's current push subscription (null when none / unsupported). */
 export async function currentSubscription(): Promise<PushSubscription | null> {
 	if (!pushSupported()) return null;

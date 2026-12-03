@@ -424,7 +424,18 @@ timer.serverNow)` so today moves live with the timer.
   `update_state` reports `managedBy: "nix"` and Settings explains the flake input instead.
   The Nix package's source is a `lib.fileset` of `src-tauri/` files (`nix/source.nix`): a new file the client
   build reads must be added there.
-- **PWA**: the service worker (`src/service-worker/`, production only) must never cache
+  **Start speed** (docs/TAURI.md → "Speed"): a paired start navigates straight to
+  `{server}/` (the cookie lives in the webview's persistent store) while Rust checks the token
+  alongside only to show "Can't reach your server" quickly (`watch_start`, 5 s connect
+  timeout); the `/pair/session` bootstrap runs only after pairing or when the server redirects
+  to `/pair` (lost cookie). The local page shows the app's top bar as a skeleton meanwhile. The
+  desktop app registers **no service worker** (and removes an earlier one: the webview's HTTP
+  cache keeps the immutable build files). On Linux `src-tauri/src/rendering.rs` turns
+  WebKit's DMA-BUF renderer off for NVIDIA's driver / no GPU render node (user's
+  `WEBKIT_DISABLE_DMABUF_RENDERER` wins). Pages preload the Latin Geist font
+  (`#lib/preload.ts`): WebKit holds the first paint until it is there.
+- **PWA**: the service worker (`src/service-worker/`, production only, never inside the
+  desktop app) must never cache
   `/api/**`, page data or authenticated HTML — only build assets, `static/` files and
   `/offline`. Its `push` handler always shows a notification (iOS drops subscriptions after
   silent pushes) and opens only in-app paths on click. Full-screen/fixed UI must pad with the `--safe-top/right/bottom/left` tokens.
