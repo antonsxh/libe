@@ -107,9 +107,24 @@
 	 * fold only after it is released (and its click has run).
 	 */
 	let pointerDown = false;
+	/*
+	 * Safari (iOS above all) doesn't focus a tapped button: tapping the quest circle (or the
+	 * repeat picker, Add) moves the focus to nowhere — a focusout without a `relatedTarget`, and
+	 * on iOS only after the finger has lifted. Folding then would hide the very control that was
+	 * tapped (the picker's menu opened detached, or its tap was dropped). So the target of the
+	 * last pointer press decides too: a press inside the form or its menu keeps it in use.
+	 */
+	let lastPress: Element | null = null;
+	const pressedInside = () =>
+		lastPress !== null &&
+		lastPress.isConnected &&
+		(el?.contains(lastPress) || lastPress.closest('[role=menu]') !== null);
 	$effect(() => {
 		if (!row || !active) return;
-		const down = () => (pointerDown = true);
+		const down = (e: PointerEvent) => {
+			pointerDown = true;
+			lastPress = e.target instanceof Element ? e.target : null;
+		};
 		const up = () => setTimeout(() => (pointerDown = false));
 		window.addEventListener('pointerdown', down, true);
 		window.addEventListener('pointerup', up, true);
@@ -119,11 +134,13 @@
 			window.removeEventListener('pointerup', up, true);
 			window.removeEventListener('pointercancel', up, true);
 			pointerDown = false;
+			lastPress = null;
 		};
 	});
 	function onFocusOut(e: FocusEvent) {
 		const next = e.relatedTarget instanceof Element ? e.relatedTarget : null;
 		if (next && (el?.contains(next) || next.closest('[role=menu]'))) return;
+		if (!next && pressedInside()) return;
 		if (!pointerDown) {
 			active = false;
 			return;

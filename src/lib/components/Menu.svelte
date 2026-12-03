@@ -3,6 +3,7 @@
 	import { tick } from 'svelte';
 	import { MoreHorizontal } from '@lucide/svelte';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { placeMenu, visibleBounds, type MenuPlacement } from '#lib/menu-place.ts';
 
 	let {
 		label,
@@ -32,31 +33,45 @@
 
 	/**
 	 * Viewport position of the popover. It is `position: fixed` so it escapes scrolling /
-	 * clipping ancestors (plan board columns, the horizontally scrolling board): right-aligned
-	 * under the trigger (or `anchor`), shifted inside the viewport, flipped above when it doesn't
-	 * fit below and there's more room above (a trigger in the phone's bottom tab bar opens
-	 * upwards). It never runs past the viewport: a long menu (many quests in the picker) is capped
-	 * at the room on its side and scrolls inside — otherwise its lower items could only be
-	 * reached by scrolling the page, which moves the trigger and with it the menu.
+	 * clipping ancestors (plan board columns, the horizontally scrolling board). `placeMenu`
+	 * (`#lib/menu-place.ts`) keeps it next to the trigger (or `anchor`) and fully on screen:
+	 * below, else above (a trigger in the phone's bottom tab bar opens upwards), else shifted
+	 * over the trigger, else capped and scrolling inside — always within the visual viewport
+	 * minus the safe-area insets (status bar / Dynamic Island, home indicator, the iOS keyboard).
 	 */
-	let pos = $state<{ top: number; left: number; maxHeight: number } | null>(null);
-	const EDGE = 8;
+	let pos = $state<MenuPlacement | null>(null);
+	let insets = { top: 0, right: 0, bottom: 0, left: 0 };
+	/** The `--safe-*` insets in px (`env()` can't be read from script directly). */
+	function measureInsets() {
+		const probe = document.createElement('div');
+		probe.style.cssText =
+			'position:fixed;visibility:hidden;pointer-events:none;' +
+			'padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)';
+		document.body.appendChild(probe);
+		const cs = getComputedStyle(probe);
+		insets = {
+			top: parseFloat(cs.paddingTop) || 0,
+			right: parseFloat(cs.paddingRight) || 0,
+			bottom: parseFloat(cs.paddingBottom) || 0,
+			left: parseFloat(cs.paddingLeft) || 0
+		};
+		probe.remove();
+	}
 	function place() {
 		if (!triggerEl || !pop) return;
-		const t = (anchor ?? triggerEl).getBoundingClientRect();
-		const w = pop.offsetWidth;
-		// Full content height (+ borders), even while a previous `max-height` clips it.
-		const h = pop.scrollHeight + (pop.offsetHeight - pop.clientHeight);
-		let left = t.right - w;
-		if (left < EDGE) left = t.left;
-		left = Math.max(EDGE, Math.min(left, window.innerWidth - w - EDGE));
-		const below = window.innerHeight - EDGE - (t.bottom + gap);
-		const above = t.top - gap - EDGE;
-		if (h <= below || below >= above) {
-			pos = { top: t.bottom + gap, left, maxHeight: Math.max(0, below) };
-		} else {
-			pos = { top: t.top - gap - Math.min(h, above), left, maxHeight: above };
-		}
+		const vv = window.visualViewport;
+		const bounds = visibleBounds(
+			vv
+				? { offsetTop: vv.offsetTop, offsetLeft: vv.offsetLeft, width: vv.width, height: vv.height }
+				: { offsetTop: 0, offsetLeft: 0, width: window.innerWidth, height: window.innerHeight },
+			insets
+		);
+		// Full content size (+ borders), even while a previous `max-height` clips it.
+		const size = {
+			width: pop.offsetWidth,
+			height: pop.scrollHeight + (pop.offsetHeight - pop.clientHeight)
+		};
+		pos = placeMenu((anchor ?? triggerEl).getBoundingClientRect(), size, bounds, gap);
 	}
 
 	function close() {
@@ -73,6 +88,7 @@
 		} else {
 			open = true;
 			tick().then(() => {
+				measureInsets();
 				place();
 				pop?.querySelector<HTMLElement>('button:not([disabled]), a, input')?.focus();
 			});
@@ -117,7 +133,13 @@
 		// Any scrolling ancestor moves the trigger: follow it.
 		document.addEventListener('scroll', place, { capture: true, passive: true });
 		window.addEventListener('resize', place);
+		// iOS: the keyboard and a scrolled visual viewport change the visible area only.
+		const vv = window.visualViewport;
+		vv?.addEventListener('resize', place);
+		vv?.addEventListener('scroll', place);
 		return () => {
+			vv?.removeEventListener('resize', place);
+			vv?.removeEventListener('scroll', place);
 			document.removeEventListener('keydown', onKey);
 			document.removeEventListener('click', onClick, true);
 			document.removeEventListener('scroll', place, { capture: true });
@@ -147,6 +169,7 @@
 			style:top={pos ? `${pos.top}px` : undefined}
 			style:left={pos ? `${pos.left}px` : undefined}
 			style:max-height={pos ? `${pos.maxHeight}px` : undefined}
+			style:max-width={pos ? `${pos.maxWidth}px` : undefined}
 			style:visibility={pos ? undefined : 'hidden'}
 		>
 			{@render children(close)}
