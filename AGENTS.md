@@ -123,7 +123,8 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
 - **Edit task**: every task ⋯ menu starts with `EditTaskItem` ("Edit…"; Home's backlog sheet has
   a pencil button); it sets `timer.editTarget`, and the one app-wide `EditTaskDialog` (root
   layout, like Log time) loads `GET /api/tasks/[id]` and saves with `PATCH /api/tasks/[id]`
-  (title, quest or Other, minutes, notes in "More options"). Pure rules `#lib/task-edit.ts`
+  (title, quest or Other, minutes, and the notes — always visible, a multi-line row that grows
+  with its text; no disclosure). Pure rules `#lib/task-edit.ts`
   (`validateTaskEdit` → `ErrorCode`s), data `updateTask` (`server/tasks.ts`): a changed list puts
   the task at the bottom of its new list; closed/unknown quests are rejected. New task menus
   include `EditTaskItem`.

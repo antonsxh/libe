@@ -147,9 +147,7 @@ export const en = {
 			quest: 'Quest',
 			duration: 'Planned duration (min)',
 			notes: 'Notes',
-			notesPlaceholder: 'Notes (optional)',
-			more: 'More options',
-			moreHint: 'Notes',
+			notesPlaceholder: 'Notes',
 			loadFailed: 'Could not load the task.'
 		},
 		movePrevDay: 'Move to previous day',

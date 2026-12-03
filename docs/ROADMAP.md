@@ -2386,7 +2386,8 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
 - One app-wide dialog like Log time: `timer.editTarget = task` → `EditTaskDialog.svelte`
   (rendered by the root layout) loads `GET /api/tasks/[id]` (the task's editable fields + the open
   quests) and saves with `PATCH /api/tasks/[id]`. Fields: title, quest or Other, planned minutes,
-  notes (`tasks.description`, behind "More options", open when set). Rules in the pure
+  notes (`tasks.description`, always visible as a growing multi-line row — no "More options" since
+  the notes-visible fix). Rules in the pure
   `#lib/task-edit.ts` (`validateTaskEdit`, notes ≤ 2000 characters), reusing the add form's title
   and duration rules; the endpoint also rejects unknown/closed quests (the task's current quest
   may stay). Server: `updateTask` in `server/tasks.ts`.
