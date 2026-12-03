@@ -147,6 +147,13 @@
 	</a>
 {/snippet}
 
+<!--
+	Phones: the top bar is `position: fixed` (this spacer keeps its place in the flow) — never
+	sticky, because the tab bar's `<nav>` lives inside it: WebKit moves a fixed element with a
+	sticky ancestor (rubber-band bounce, async scrolling), so the capsule drifted, e.g. upward on
+	a short page such as an empty Calendar week. A fixed ancestor never moves.
+-->
+<div class="nav-space" aria-hidden="true"></div>
 <header class="nav">
 	<a class="brand" href="/" aria-label={t.nav.brandHome}>
 		<Logo />
@@ -535,8 +542,18 @@
 	 * Phones: the sections move into a floating capsule at the bottom (thumb reach, icons only);
 	 * the top bar keeps only brand and search. The avatar is the capsule's last slot.
 	 */
+	.nav-space {
+		display: none;
+	}
 	@media (max-width: 720px) {
 		.nav {
+			position: fixed;
+			left: 0;
+			right: 0;
+			height: calc(var(--nav-h-compact) + var(--safe-top));
+		}
+		.nav-space {
+			display: block;
 			height: calc(var(--nav-h-compact) + var(--safe-top));
 		}
 		.brand span {

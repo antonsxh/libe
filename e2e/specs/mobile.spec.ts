@@ -3,7 +3,17 @@
  * day" picker instead of drag & drop, Review's tap-to-pin tooltips, touch sizing.
  */
 import { test, expect, gotoLive, actionDone } from '../support/fixtures.ts';
-import { addDays, createQuest, createTask, mondayOf, today, uid } from '../support/db.ts';
+import type { Page } from '@playwright/test';
+import {
+	addDays,
+	createQuest,
+	createTask,
+	emptyPastWeek,
+	mondayOf,
+	today,
+	uid
+} from '../support/db.ts';
+import { settle, touch } from '../support/touch.ts';
 
 test('phone: the floating tab bar navigates between sections @mobile-only', async ({
 	page,
@@ -29,6 +39,86 @@ test('phone: the floating tab bar navigates between sections @mobile-only', asyn
 		await expect(nav.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
 		await expect(nav.locator('a[aria-current=page]')).toHaveCount(1);
 	}
+});
+
+/**
+ * Where the tab bar is: its bottom edge, the bottom edge it should have (`innerHeight` minus its
+ * CSS `bottom`, the lift above the home indicator) and every ancestor that could carry it along.
+ * WebKit moves a fixed element with a sticky (or transformed/filtered) ancestor while the page
+ * scrolls or bounces — Chromium doesn't, so the ancestors are checked too.
+ */
+const tabBar = (page: Page) =>
+	page.getByRole('navigation', { name: 'Main' }).evaluate((nav) => {
+		const box = nav.getBoundingClientRect();
+		const movers: string[] = [];
+		for (let el = nav.parentElement; el; el = el.parentElement) {
+			const s = getComputedStyle(el);
+			if (
+				s.position === 'sticky' ||
+				s.transform !== 'none' ||
+				s.translate !== 'none' ||
+				s.scale !== 'none' ||
+				s.filter !== 'none' ||
+				s.backdropFilter !== 'none' ||
+				s.perspective !== 'none' ||
+				s.willChange !== 'auto' ||
+				s.contain !== 'none'
+			)
+				movers.push(`${el.tagName.toLowerCase()}.${el.className} (${s.position})`);
+		}
+		return {
+			bottom: Math.round(box.bottom),
+			expected: Math.round(innerHeight - parseFloat(getComputedStyle(nav).bottom)),
+			movers
+		};
+	});
+
+async function expectPinned(page: Page) {
+	const bar = await tabBar(page);
+	expect(bar.movers).toEqual([]);
+	expect(bar.bottom).toBe(bar.expected);
+}
+
+test('phone: the tab bar stays pinned to the bottom — empty week, long scrolled page, day swipe @mobile-only', async ({
+	page,
+	sql,
+	viewport
+}) => {
+	test.skip(viewport!.width > 720, 'the tab bar is the phone layout');
+	const nav = page.getByRole('navigation', { name: 'Main' });
+
+	// A short page: an empty Calendar week (EmptyState).
+	await gotoLive(page, `/calendar?week=${await emptyPastWeek(sql)}`);
+	await expect(page.getByText('This week is empty')).toBeVisible();
+	await expectPinned(page);
+
+	// A long page, scrolled to its end.
+	await gotoLive(page, '/quests');
+	expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(
+		viewport!.height
+	);
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+	await expectPinned(page);
+
+	// During and after a day swipe (the day view's content moves, the bar doesn't).
+	const id = uid();
+	const monday = addDays(mondayOf(await today(sql)), 7);
+	const quest = await createQuest(sql, { name: `Pinned ${id}` });
+	const task = await createTask(sql, { title: `Swipe ${id}`, questId: quest.id, day: monday });
+	await gotoLive(page, `/plan?week=${monday}`);
+	const finger = await touch(
+		page,
+		page.locator('li.task', { hasText: task.title }).locator('.title')
+	);
+	await finger.drag(-120, 0);
+	await expectPinned(page);
+	await finger.drag(-260, 0);
+	await finger.end();
+	await expect(page).toHaveURL(new RegExp(`day=${addDays(monday, 1)}`));
+	await settle(page);
+	await expectPinned(page);
+	await expect(nav.getByRole('link', { name: 'Plan' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('phone: the tab bar avatar opens Settings directly, without a menu @mobile-only', async ({
