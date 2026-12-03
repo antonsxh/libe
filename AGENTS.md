@@ -244,7 +244,11 @@ timer.serverNow)` so today moves live with the timer.
   hover, always on touch; ⋯ holds Log time, ↑/↓, previous/next day, any day of the week,
   Backlog, Delete — the tap equivalent of drag & drop) with the day's **one** add row last
   (`TaskAddForm row`, action `add`: a quest or Other); Other tasks fold under "Other" (`?other=`).
-  Drag & drop between columns and the rail stays. Phones show the selected day as Home's list
+  Drag & drop between columns and the rail stays. Columns share the board's width
+  (`--plan-col-w` preferred, `--plan-col-min`‥`--plan-col-max`); in the **current week** past
+  days fold into narrow strips (weekday, date, open count, overdue dot — still drop targets;
+  a tap unfolds one, client-only), so today … Sunday fit without scrolling sideways; other
+  weeks show all seven. Too narrow anyway, the board opens scrolled to show today … Sunday. Phones show the selected day as Home's list
   ("Thursday · 1 open", rows with "● quest" and the duration, the add row last).
 - **Calendar** (AB3): logged sessions are `.event` blocks (soft quest-colour fill, colour
   edge; the running one with an accent outline), planned blocks `.event.planned` (dashed)

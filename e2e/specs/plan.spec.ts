@@ -359,7 +359,8 @@ test('backlog rail ⋯ Move to today and Delete', async ({ page, sql }) => {
 });
 
 test.describe('narrow board', () => {
-	test.use({ viewport: { width: 900, height: 900 } });
+	// Narrow enough that the week overflows on any weekday (past days fold into strips).
+	test.use({ viewport: { width: 760, height: 900 } });
 
 	test("today is scrolled into view once; mutations don't move the board", async ({
 		page,
@@ -375,12 +376,12 @@ test.describe('narrow board', () => {
 		};
 		await expect.poll(inView).toBe(true);
 
-		// Scroll to whichever end hides today's column, then mutate the page.
+		// Scroll away from where the page put the board, then mutate the page.
 		const max = await board.evaluate((el) => el.scrollWidth - el.clientWidth);
-		await board.evaluate((el) => (el.scrollLeft = 0));
-		const target = (await inView()) ? max : 0;
+		expect(max).toBeGreaterThan(0);
+		const opened = await board.evaluate((el) => el.scrollLeft);
+		const target = opened === 0 ? max : 0;
 		await board.evaluate((el, x) => (el.scrollLeft = x), target);
-		expect(await inView()).toBe(false);
 
 		// Submit without focusing anything on the board (focus would scroll it by itself).
 		const done = actionDone(page, 'addBacklog');
@@ -393,6 +394,56 @@ test.describe('narrow board', () => {
 		await done;
 		expect(await board.evaluate((el) => el.scrollLeft)).toBe(target);
 	});
+});
+
+test('the current week fits at 1600px: today … Sunday without scrolling sideways', async ({
+	page,
+	sql
+}) => {
+	const sunday = addDays(mondayOf(await today(sql)), 6);
+	await createTask(sql, { title: `Sunday ${uid()}`, day: sunday }); // the week shows its columns
+	await gotoLive(page, '/plan');
+	const board = page.locator('.board');
+	expect(await board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+	const b = (await board.boundingBox())!;
+	const c = (await column(page, sunday).boundingBox())!;
+	expect(c.x).toBeGreaterThanOrEqual(b.x);
+	expect(c.x + c.width).toBeLessThanOrEqual(b.x + b.width + 1);
+	expect(c.x + c.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test("the current week's past days fold: a folded day takes drops and unfolds to its tasks", async ({
+	page,
+	sql
+}) => {
+	const id = uid();
+	const day = await today(sql);
+	test.skip(day === mondayOf(day), 'on a Monday the current week has no past day');
+	const yesterday = addDays(day, -1);
+	const quest = await createQuest(sql, { name: `Fold ${id}` });
+	const past = await createTask(sql, { title: `Past ${id}`, questId: quest.id, day: yesterday });
+	const move = await createTask(sql, { title: `Move ${id}`, questId: quest.id, day });
+
+	await gotoLive(page, '/plan');
+	const col = column(page, yesterday);
+	const unfold = col.getByRole('button', { name: /^Show .* open$/ });
+	await expect(unfold).toBeVisible();
+	await expect(card(col, past.title)).toBeHidden();
+
+	// Drop today's task on the folded day: it moves there (the end of its list).
+	const done = actionDone(page, 'moveTo');
+	await card(column(page, day), move.title).dragTo(unfold);
+	await done;
+	expect((await task(sql, move.id)).day).toBe(yesterday);
+	await expect(card(col, move.title)).toBeHidden(); // still folded
+
+	// Unfolding shows the day's tasks; "Collapse" folds it again.
+	await unfold.click();
+	await expect(card(col, past.title)).toBeVisible();
+	await expect(questCards(col)).toContainText([past.title, move.title]);
+	await col.getByRole('button', { name: /^Collapse / }).click();
+	await expect(card(col, past.title)).toBeHidden();
+	await expect(unfold).toBeVisible();
 });
 
 test('a week with nothing planned shows "Nothing planned"; "Add a task" opens the week at its add row', async ({

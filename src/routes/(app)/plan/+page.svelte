@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { CalendarCheck, Inbox, Plus } from '@lucide/svelte';
@@ -46,9 +47,10 @@
 	}
 
 	/**
-	 * Bring today's column (if shown; else the board start) into view whenever the *week* changes — scrolling as
-	 * little as possible. Keyed on a derived string so re-loads after mutations (same
-	 * week) don't yank the board around.
+	 * When the week doesn't fit (a narrow window), open it showing as much of today … Sunday
+	 * as possible: scrolled until Sunday's column ends at the right edge, but never past
+	 * today's left edge. Runs whenever the *week* changes — keyed on a derived string, so
+	 * re-loads after mutations (same week) don't yank the board around.
 	 */
 	const scrollKey = $derived(`${data.weekMonday}|${data.today}`);
 	$effect(() => {
@@ -56,15 +58,27 @@
 		const el = board;
 		const col = el?.querySelector<HTMLElement>(`[data-day="${today}"]`);
 		if (!el || isPhoneViewport()) return; // phones: the day view, nothing to scroll
-		if (!col) {
+		const last = [...el.children].findLast(
+			(c): c is HTMLElement => c instanceof HTMLElement && c.dataset.day !== undefined
+		);
+		if (!col || !last) {
 			el.scrollLeft = 0; // another week: start at the backlog / Monday
 			return;
 		}
-		const left = col.offsetLeft;
-		const right = left + col.offsetWidth;
-		if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
-		if (left < el.scrollLeft) el.scrollLeft = left;
+		const end = last.offsetLeft + last.offsetWidth - el.clientWidth;
+		el.scrollLeft = Math.max(0, Math.min(end, col.offsetLeft));
 	});
+
+	/**
+	 * The current week's past days are folded into narrow strips on the board, so today …
+	 * Sunday fit; a tap unfolds one (client-only, like the folded backlog rail). Their open
+	 * tasks are overdue and also listed in the rail's Overdue group.
+	 */
+	const unfolded = new SvelteSet<string>();
+	function setFolded(day: string, folded: boolean) {
+		if (folded) unfolded.delete(day);
+		else unfolded.add(day);
+	}
 
 	/** Build `?…` from the current URL params; unrelated params survive. */
 	function href(set: (p: URLSearchParams) => void): string {
@@ -235,6 +249,9 @@
 					{overdueIds}
 					selected={col.day === selected}
 					ontimeblock={openTaskBlock}
+					collapsible={isCurrentWeek && col.isPast}
+					collapsed={isCurrentWeek && col.isPast && !unfolded.has(col.day)}
+					oncollapse={(folded) => setFolded(col.day, folded)}
 				/>
 			{/each}
 		{/if}

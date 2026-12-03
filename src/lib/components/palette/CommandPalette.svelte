@@ -469,16 +469,24 @@
 				hide(false);
 				await goto(taskHref(item.task, item.today));
 				await tick();
-				revealTask(item.task.id);
+				await revealTask(item.task.id);
 				break;
 			}
 		}
 	}
 
-	/** Scroll the task's card/row into view (also inside the horizontally scrolling board). */
-	function revealTask(taskId: string) {
+	/**
+	 * Scroll the task's card/row into view (also inside the horizontally scrolling board); a
+	 * card on a folded past day of the Plan board unfolds that day first.
+	 */
+	async function revealTask(taskId: string) {
 		const el = document.querySelector<HTMLElement>(`[data-task="${CSS.escape(taskId)}"]`);
 		if (!el) return;
+		const unfold = el.closest('[data-day]')?.querySelector<HTMLButtonElement>('[data-unfold]');
+		if (unfold) {
+			unfold.click();
+			await tick();
+		}
 		el.scrollIntoView({ block: 'center', inline: 'nearest' });
 		el.animate([{ outline: '2px solid var(--accent)' }, { outline: '2px solid transparent' }], {
 			duration: 1600,

@@ -2461,3 +2461,9 @@ libe has a second theme — **light in iOS grey** — chosen per device in Setti
 - Calendar ("Show plan"): planned blocks are dragged to move (also across days) or resized at the lower edge, snapped to 15 minutes (`#lib/block-drag.ts`); the existing `blockUpdate` action saves and its rules stay. Touch picks a block up by press-and-hold, so scrolling and the phone day swipe still start on blocks. A click or tap opens the block dialog as before (the non-drag equivalent). Not built: dragging on Home's daily plan, creating a block by dragging.
 - "Log as planned" in an existing block's dialog (Calendar and Home), one tap: `POST /api/sessions {blockId}` logs the stored block for its task, only up to now while it runs, nothing before it begins. It logs at most once: with a minute or more of the task's time already within the block it is refused (checked under a lock on the task). A block logged while still running is therefore not logged again later — the session is edited in the Calendar instead.
 - Palette: without a timer, "Log time…" opens the Log time dialog with a task picker; with one it stays about the running task.
+
+## Plan: the week fits the window
+
+- Day columns share the board's width (`--plan-col-w` preferred, `--plan-col-min` 160 px ‥ `--plan-col-max`), so the rail and seven days fit from about 1600 px without scrolling sideways.
+- In the current week the past days fold into narrow strips (weekday, date, open count with the overdue dot) — their open tasks are overdue and also in the rail's Overdue group. A folded day is still a drop target (the task goes to the end of its list); a tap unfolds it, its header's chevron folds it again (client-only, like the folded backlog rail; a reload folds again). The palette unfolds a day before revealing a task on it. Other weeks and phones (the day view) are unchanged.
+- Too narrow anyway, the board opens scrolled until Sunday ends at the right edge, but never past today's left edge.

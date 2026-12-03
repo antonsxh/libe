@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
-	import { ChevronRight } from '@lucide/svelte';
+	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import PlanRow from './PlanRow.svelte';
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
 	import { drag, endDrag, rowBefore, startDrag, submitMove } from './drag.svelte.ts';
@@ -37,6 +37,14 @@
 		overdueIds?: ReadonlySet<string>;
 		/** "Time-block…" in a row's ⋯ menu. */
 		ontimeblock?: (task: TaskWithQuest) => void;
+		/**
+		 * Board only (wider than 720px): a past day of the current week can fold into a narrow
+		 * strip (its open count, the overdue marker), so today … Sunday get the room. Folded,
+		 * the strip is still a drop target (the task goes to the end of the day's list).
+		 */
+		collapsible?: boolean;
+		collapsed?: boolean;
+		oncollapse?: (collapsed: boolean) => void;
 	};
 	let {
 		col,
@@ -45,7 +53,10 @@
 		ontoggleother,
 		selected = false,
 		overdueIds,
-		ontimeblock
+		ontimeblock,
+		collapsible = false,
+		collapsed = false,
+		oncollapse
 	}: Props = $props();
 	const t = useI18n();
 
@@ -53,6 +64,13 @@
 	const empty = $derived(otherCount + col.questTasks.length + col.questDone.length === 0);
 	/** Open tasks of the day (the phone's list header: "Thursday · 1 open"). */
 	const openCount = $derived(col.questTasks.length + col.otherTasks.length);
+	/** The folded strip marks a day whose open tasks are overdue. */
+	const hasOverdue = $derived(
+		[...col.questTasks, ...col.otherTasks].some((task) => overdueIds?.has(task.id))
+	);
+	const longLabel = $derived(
+		formatDayLabel(col.day, { weekday: 'long', month: 'short', day: 'numeric' }, t.intl)
+	);
 
 	/* ── Drag & drop ─────────────────────────────────────────────────────────── */
 
@@ -121,6 +139,8 @@
 	class:sel={selected}
 	class:today={col.isToday}
 	class:past={col.isPast}
+	class:collapsed
+	class:drop-over={collapsed && over !== null}
 	role="group"
 	aria-label={`${col.weekday} ${col.dayNum}`}
 	data-day={col.day}
@@ -129,6 +149,27 @@
 	{ondragleave}
 	{ondrop}
 >
+	{#if collapsed}
+		<button
+			type="button"
+			class="strip"
+			data-unfold
+			aria-expanded="false"
+			aria-label={t.plan.expandDay(longLabel, openCount)}
+			title={t.plan.expandDay(longLabel, openCount)}
+			onclick={() => oncollapse?.(false)}
+		>
+			<span class="weekday">{col.weekday}</span>
+			<span class="daynum tabular">{col.dayNum}</span>
+			{#if openCount > 0}
+				<span class="strip-count tabular" class:late={hasOverdue}>
+					{#if hasOverdue}<span class="late-dot" aria-hidden="true"></span>{/if}
+					{openCount}
+				</span>
+			{/if}
+		</button>
+	{/if}
+
 	<header class="head">
 		<!-- Board: "Mon 23"; phones (the day strip names the date): "Thursday · 1 open". -->
 		<h2 class="day">
@@ -141,6 +182,18 @@
 			</span>
 		</h2>
 		{#if col.isToday}<span class="sr-only">{t.plan.todayMarker}</span>{/if}
+		{#if collapsible && !collapsed}
+			<button
+				type="button"
+				class="fold"
+				aria-expanded="true"
+				aria-label={t.plan.collapseDay(longLabel)}
+				title={t.plan.collapseDay(longLabel)}
+				onclick={() => oncollapse?.(true)}
+			>
+				<ChevronLeft size={15} />
+			</button>
+		{/if}
 	</header>
 
 	<div class="body">
@@ -215,13 +268,69 @@
 </div>
 
 <style>
+	/* Columns share the board's width (preferred, min and max from the tokens): the week fits
+	 * common window widths without scrolling sideways; narrower, the board scrolls. */
 	.col {
-		flex: 0 0 var(--plan-col-w);
+		flex: 1 1 var(--plan-col-w);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
-		min-width: 0;
+		min-width: var(--plan-col-min);
+		max-width: var(--plan-col-max);
 		min-height: 0;
+	}
+
+	/* A folded past day: a narrow full-height strip like the folded backlog rail. */
+	.col.collapsed {
+		flex: 0 0 var(--plan-strip-w);
+		min-width: 0;
+	}
+	.collapsed > .head,
+	.collapsed > .body {
+		display: none;
+	}
+	.strip {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-1);
+		padding: var(--space-3) 0;
+		border: none;
+		border-radius: var(--grouped-radius);
+		background: var(--grouped-bg);
+		color: var(--text-muted);
+		font-size: var(--fs-xs);
+	}
+	@media (hover: hover) {
+		.strip:hover {
+			color: var(--text);
+			background: var(--surface-hover);
+		}
+	}
+	.strip .weekday {
+		font-size: var(--fs-sm);
+		font-weight: var(--fw-semibold);
+	}
+	.strip-count {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		margin-top: var(--space-2);
+		color: var(--text-faint);
+	}
+	.strip-count.late {
+		color: var(--text-muted);
+	}
+	.late-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: var(--radius-pill);
+		background: var(--overdue);
+	}
+	/* Dragging over a folded day: it takes the task (at the end of its list). */
+	.drop-over .strip {
+		box-shadow: inset 0 0 0 2px var(--accent);
 	}
 	/* Past days are dimmed but stay fully interactive. */
 	.past {
@@ -233,7 +342,29 @@
 	}
 
 	.head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 		padding: 0 var(--space-2);
+	}
+	.fold {
+		margin-block: calc(-1 * var(--space-1));
+		margin-left: auto;
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border: none;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--text-muted);
+	}
+	@media (hover: hover) {
+		.fold:hover {
+			color: var(--text);
+			background: var(--surface-hover);
+		}
 	}
 	.day {
 		display: flex;
@@ -357,9 +488,21 @@
 	 * and its open tasks ("Thursday · 1 open"); the page scrolls instead of the column.
 	 */
 	@media (max-width: 720px) {
-		.col {
+		.col,
+		.col.collapsed {
 			flex: none;
 			width: 100%;
+			max-width: none;
+			min-width: 0;
+		}
+		/* Phones show the day view: nothing folds there. */
+		.strip,
+		.fold {
+			display: none;
+		}
+		.collapsed > .head,
+		.collapsed > .body {
+			display: flex;
 		}
 		.col:not(.sel) {
 			display: none;
