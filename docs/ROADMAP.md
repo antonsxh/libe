@@ -2511,3 +2511,16 @@ one POST + one reload (≈ 7 kB Home, ≈ 11 kB Plan) — now in the background.
 - Not done: the reload after each action still re-runs the root layout with the page (its
   counts — badge, overdue dot, logged today — depend on the same tasks); `invalidate` keys
   would only skip ≈ 15 ms of server time, now off the critical path.
+
+### Fix — navigation edges found by fuzzing (Bombadil)
+
+- A form tapped while a history Back was still loading posted to the next route: `formAction`
+  built a pathless `?…&/name`, which the browser resolves against the document URL — already
+  the next route's — so e.g. a quest task's check posted to `/quests?/toggle` or
+  `/review?/toggle` (405, "Something went wrong"). The action URL now carries the rendering
+  route's path (`page.url.pathname`, which Kit swaps together with the component tree); the
+  quest cards' bare `?/…` forms use `formAction` too.
+- Leaving a titled page (or the error page) for Home kept its title: Svelte 5 sets
+  `document.title` and never restores it, and the root layout's constant `libe` runs only once.
+  Home now sets its own title; `route-conventions.test.ts` requires one on every page.
+- e2e: `navigation.spec.ts`.

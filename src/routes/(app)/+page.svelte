@@ -207,6 +207,10 @@
 	});
 </script>
 
+<!-- Every page sets its own title: Svelte assigns `document.title` and never restores it, so
+     without this the previous page's title (or the error page's) stayed after navigating here. -->
+<svelte:head><title>libe</title></svelte:head>
+
 <div class="home">
 	<div class="main-col" bind:this={mainCol}>
 		<header class="hero">
