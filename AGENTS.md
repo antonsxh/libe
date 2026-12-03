@@ -483,6 +483,10 @@ timer.serverNow)` so today moves live with the timer.
   `t.nav` names, "Me" under the account avatar, the active tab in `--accent-text` on a sliding
   pill — no Focus tab; `TAB_ITEMS` / `activeTab` in `#lib/nav.ts`); the top
   bar keeps brand + search. `main` pads for capsule and mini-player (`--tabbar-*`, `--player-h`).
+  The capsule is `position: fixed` and must never have a sticky, transformed or filtered
+  ancestor (WebKit carries a fixed element along with a sticky one — the capsule drifted while
+  the page bounced): on phones the top bar holding it is therefore fixed too (`.nav-space`
+  keeps its place), not sticky. `mobile.spec.ts` checks the ancestors and the bottom edge.
 - **Mobile UX principles** (phones ≤ 720px, the iPhone home-screen PWA):
   - _Hierarchy_: at most **one** filled accent button per screen and per dialog, on every
     width (Settings has none; Quests creates only from its header); everything else
