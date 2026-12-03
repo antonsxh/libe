@@ -5,10 +5,14 @@
 //!   `POST {server}/api/pair` (kind `tauri`), stores `{server, token}` in the OS keychain and
 //!   navigates the main webview to `{server}/pair/session#token=…`, which swaps the token for
 //!   the httpOnly `libe_device` cookie inside the webview's own cookie store.
-//! - Later starts: keychain → `GET /api/pair/session` (Bearer) → session bootstrap → app.
+//! - Later starts (`resume`): the webview keeps the `libe_device` cookie in its persistent
+//!   store, so the app opens `{server}/` at once — one navigation, no round trip first — and
+//!   checks the token with `GET /api/pair/session` (Bearer) alongside (`watch_start`), only to
+//!   notice an unreachable server quickly.
 //! - Revoked device / lost cookie: the server redirects the webview to `/pair`; the navigation
-//!   guard intercepts that, re-checks the token and either restores the cookie or returns to
-//!   the pairing screen. Unreachable server → the local page offers Retry / Change server.
+//!   guard intercepts that, re-checks the token and either restores the cookie (session
+//!   bootstrap) or returns to the pairing screen. Unreachable server → the local page offers
+//!   Retry / Change server.
 //! - macOS: a menu in the global menu bar (Reload, Change server / Unpair…, Quit, Edit).
 //!   Linux/Windows have no menu bar: `shortcuts.js` (injected into every page) handles
 //!   Ctrl+R / Ctrl+Q, and Settings → Desktop app offers Change server / Unpair.
@@ -18,6 +22,8 @@
 //!   `app_quit` (a runtime capability for exactly that origin, see `allow_server_commands`).
 
 mod problem;
+#[cfg(target_os = "linux")]
+mod rendering;
 mod server;
 mod store;
 mod updates;
@@ -25,6 +31,7 @@ mod updates;
 use problem::Problem;
 use serde::Serialize;
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use store::Credentials;
@@ -50,6 +57,11 @@ struct App {
     recoveries: Mutex<Vec<Instant>>,
     /// Server origins whose pages may call the commands in `SERVER_COMMANDS`.
     server_origins: Mutex<HashSet<String>>,
+    /// Set when the server turned out unreachable: the local page shows "Can't reach your
+    /// server" (with Retry) instead of opening libe again.
+    offline: Mutex<Option<Problem>>,
+    /// Counts the starts (`resume`): a start check that answers late acts only on its own start.
+    starts: AtomicU64,
 }
 
 impl App {
@@ -65,6 +77,9 @@ impl App {
     }
     fn set_notice(&self, notice: Problem) {
         *self.notice.lock().unwrap() = Some(notice);
+    }
+    fn set_offline(&self, error: Problem) {
+        *self.offline.lock().unwrap() = Some(error);
     }
 }
 
@@ -114,7 +129,7 @@ enum Status {
         platform: &'static str,
         notice: Option<Problem>,
     },
-    /// Paired and valid: the webview is on its way to the server.
+    /// Paired: the webview is on its way to the server (the page shows the app skeleton).
     Connecting { server: String },
     /// Paired, but the server can't be reached right now.
     Unreachable { server: String, error: Problem },
@@ -180,10 +195,44 @@ fn session_url(creds: &Credentials, next: &str) -> Result<Url, Problem> {
 }
 
 fn open_session(app: &AppHandle, creds: &Credentials, next: &str) -> Result<(), Problem> {
-    let url = session_url(creds, next)?;
+    navigate(app, session_url(creds, next)?)
+}
+
+/// `{server}/` — where a start goes. The webview's persistent cookie store still holds the
+/// `libe_device` cookie (400 days, renewed by the server), so this is one navigation; without
+/// a valid cookie the server redirects to `/pair`, which the navigation guard turns into the
+/// session bootstrap (`recover`).
+fn app_url(creds: &Credentials) -> Result<Url, Problem> {
+    Url::parse(&format!("{}/", creds.server)).map_err(|e| Problem::internal(e.to_string()))
+}
+
+fn navigate(app: &AppHandle, url: Url) -> Result<(), Problem> {
     main_window(app)?
         .navigate(url)
         .map_err(|e| Problem::internal(e.to_string()))
+}
+
+/// What a start (`resume`) does.
+#[derive(Debug, PartialEq)]
+enum Start {
+    /// Not paired: the pairing form.
+    Pair,
+    /// The last attempt could not open libe (server unreachable, cookie loop): say so and
+    /// offer Retry instead of trying again by itself.
+    Offline(Credentials, Problem),
+    /// Retry: check the server first, open libe only once it answers.
+    CheckThenOpen(Credentials),
+    /// A normal start: open libe right away, check the server alongside.
+    Open(Credentials),
+}
+
+fn plan_start(creds: Option<Credentials>, offline: Option<Problem>, retry: bool) -> Start {
+    match (creds, offline) {
+        (None, _) => Start::Pair,
+        (Some(creds), Some(error)) => Start::Offline(creds, error),
+        (Some(creds), None) if retry => Start::CheckThenOpen(creds),
+        (Some(creds), None) => Start::Open(creds),
+    }
 }
 
 /// Back to the bundled pairing page (it calls `resume` on load and shows `notice`).
@@ -205,30 +254,69 @@ fn signed_out() -> Problem {
 
 // ─── Commands (called by ui/main.js) ─────────────────────────────────────────
 
-/// Start-up: use the stored token if there is one, else show the pairing form.
+/// Start-up: open libe with the stored device, else show the pairing form. `retry` (the
+/// "Can't reach your server" page's button) checks the server before leaving the page.
 #[tauri::command]
-async fn resume(app: AppHandle, state: State<'_, App>) -> Result<Status, Problem> {
+async fn resume(
+    app: AppHandle,
+    state: State<'_, App>,
+    retry: Option<bool>,
+) -> Result<Status, Problem> {
     let notice = state.notice.lock().unwrap().take();
-    let Some(creds) = state.creds() else {
-        return Ok(pair_status(&state, notice));
-    };
-    match server::check(&state.http, &creds.server, &creds.token).await {
-        server::Session::Valid => {
-            open_session(&app, &creds, "/")?;
+    let offline = state.offline.lock().unwrap().take();
+    let start = state.starts.fetch_add(1, Ordering::SeqCst) + 1;
+    match plan_start(state.creds(), offline, retry.unwrap_or(false)) {
+        Start::Pair => Ok(pair_status(&state, notice)),
+        Start::Offline(creds, error) => Ok(Status::Unreachable {
+            server: creds.server,
+            error,
+        }),
+        Start::CheckThenOpen(creds) => {
+            match server::check(&state.http, &creds.server, &creds.token).await {
+                server::Session::Valid => {
+                    navigate(&app, app_url(&creds)?)?;
+                    Ok(Status::Connecting {
+                        server: creds.server,
+                    })
+                }
+                server::Session::SignedOut => {
+                    store::clear()?;
+                    state.set_creds(&app, None);
+                    Ok(pair_status(&state, Some(signed_out())))
+                }
+                server::Session::Unreachable(error) => Ok(Status::Unreachable {
+                    server: creds.server,
+                    error,
+                }),
+            }
+        }
+        Start::Open(creds) => {
+            navigate(&app, app_url(&creds)?)?;
+            tauri::async_runtime::spawn(watch_start(app.clone(), creds.clone(), start));
             Ok(Status::Connecting {
                 server: creds.server,
             })
         }
-        server::Session::SignedOut => {
-            store::clear()?;
-            state.set_creds(&app, None);
-            Ok(pair_status(&state, Some(signed_out())))
-        }
-        server::Session::Unreachable(error) => Ok(Status::Unreachable {
-            server: creds.server,
-            error,
-        }),
     }
+}
+
+/// The check that runs alongside a start's navigation. Only an unreachable server matters
+/// here: the webview would otherwise sit on a blank page (or the network's long timeouts) —
+/// the app shows "Can't reach your server" instead. A revoked device needs nothing: the
+/// server sends the webview to `/pair` and the navigation guard handles it (`recover`).
+async fn watch_start(app: AppHandle, creds: Credentials, start: u64) {
+    let state = app.state::<App>();
+    let server::Session::Unreachable(error) =
+        server::check(&state.http, &creds.server, &creds.token).await
+    else {
+        return;
+    };
+    // A later start (Retry) or another pairing owns the window by now.
+    if state.starts.load(Ordering::SeqCst) != start || state.creds().as_ref() != Some(&creds) {
+        return;
+    }
+    state.set_offline(error);
+    show_local(&app, None);
 }
 
 /// Pair with a code from another device, keep the token in the keychain, open libe.
@@ -365,13 +453,12 @@ async fn recover(app: AppHandle, creds: Credentials, next: String) {
                 recent.len() > 2
             };
             if looping {
-                show_local(
-                    &app,
-                    Some(Problem::new(
-                        "cookieLoop",
-                        "libe could not keep a session cookie. Check the server's ORIGIN / HTTPS setup.",
-                    )),
-                );
+                // Not as a pairing notice: a start would just open libe again (a loop).
+                state.set_offline(Problem::new(
+                    "cookieLoop",
+                    "libe could not keep a session cookie. Check the server's ORIGIN / HTTPS setup.",
+                ));
+                show_local(&app, None);
             } else if open_session(&app, &creds, &next).is_err() {
                 show_local(&app, None);
             }
@@ -381,7 +468,10 @@ async fn recover(app: AppHandle, creds: Credentials, next: String) {
             state.set_creds(&app, None);
             show_local(&app, Some(signed_out()));
         }
-        server::Session::Unreachable(error) => show_local(&app, Some(error)),
+        server::Session::Unreachable(error) => {
+            state.set_offline(error);
+            show_local(&app, None);
+        }
     }
 }
 
@@ -439,6 +529,8 @@ const SHORTCUTS: &str = include_str!("shortcuts.js");
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    rendering::apply();
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -469,6 +561,8 @@ pub fn run() {
                 notice: Mutex::new(notice),
                 recoveries: Mutex::new(Vec::new()),
                 server_origins,
+                offline: Mutex::new(None),
+                starts: AtomicU64::new(0),
             });
             updates::init(app.handle());
 
@@ -498,4 +592,60 @@ pub fn run() {
                 updates::install_on_exit(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn creds() -> Credentials {
+        Credentials {
+            server: "https://libe.example.com".into(),
+            token: "t".repeat(43),
+        }
+    }
+
+    #[test]
+    fn a_paired_start_opens_libe_without_waiting() {
+        assert_eq!(plan_start(Some(creds()), None, false), Start::Open(creds()));
+        assert_eq!(plan_start(None, None, false), Start::Pair);
+        assert_eq!(
+            plan_start(None, Some(Problem::new("timeout", "x")), true),
+            Start::Pair
+        );
+    }
+
+    #[test]
+    fn after_an_unreachable_server_the_page_says_so_and_retry_checks_first() {
+        let error = Problem::new("unreachable", "Can't reach it");
+        assert_eq!(
+            plan_start(Some(creds()), Some(error.clone()), false),
+            Start::Offline(creds(), error.clone())
+        );
+        // The offline state wins over Retry once (it was just set by the failed attempt).
+        assert_eq!(
+            plan_start(Some(creds()), Some(error.clone()), true),
+            Start::Offline(creds(), error)
+        );
+        assert_eq!(
+            plan_start(Some(creds()), None, true),
+            Start::CheckThenOpen(creds())
+        );
+    }
+
+    #[test]
+    fn urls_keep_the_token_out_of_the_app_url() {
+        assert_eq!(
+            app_url(&creds()).unwrap().as_str(),
+            "https://libe.example.com/"
+        );
+        let session = session_url(&creds(), "/plan?week=2026-W49").unwrap();
+        assert_eq!(session.path(), "/pair/session");
+        assert_eq!(session.query(), None);
+        assert!(session.fragment().unwrap().starts_with("token=ttt"));
+        assert!(session
+            .fragment()
+            .unwrap()
+            .ends_with("next=%2Fplan%3Fweek%3D2026-W49"));
+    }
 }

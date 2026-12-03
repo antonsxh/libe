@@ -168,6 +168,26 @@ async function launch(port = DRIVER_PORT): Promise<WebDriver> {
 }
 const visible = async (d: WebDriver, id: string, ms = 20_000) =>
 	d.wait(until.elementIsVisible(await d.wait(until.elementLocated(By.id(id)), ms)), ms);
+/**
+ * Waits until the element shows text containing `text` — also across page loads (a start
+ * may pass through the local page more than once, which makes found elements stale).
+ */
+async function waitForText(d: WebDriver, id: string, text: string) {
+	let last = '';
+	await d
+		.wait(async () => {
+			try {
+				const el = await d.findElement(By.id(id));
+				last = (await el.isDisplayed()) ? await el.getText() : '';
+			} catch {
+				last = '';
+			}
+			return last.includes(text);
+		}, 20_000)
+		.catch(() => {
+			throw new Error(`#${id} never showed "${text}" (last: "${last}")`);
+		});
+}
 async function onLibe(d: WebDriver, path = '/') {
 	await d.wait(async () => (await d.getCurrentUrl()) === `${BASE}${path}`, 20_000);
 	await d.wait(until.elementLocated(By.css('html[data-timer=live]')), 20_000);
@@ -244,19 +264,58 @@ test('pairing opens libe with a live stream, as a "tauri" device; the token stay
 	await onLibe(d, '/plan');
 });
 
-test('a restart reuses the stored token and goes straight to Home; no menu bar', async () => {
+/** The document's referrer: `/pair/session` after the session bootstrap, empty after a direct start. */
+const referrer = (d: WebDriver) => d.executeScript<string>('return document.referrer');
+
+test('a restart opens Home directly — no session bootstrap while the cookie is valid; no menu bar', async () => {
 	const d = await launch();
 	await onLibe(d);
+	// The cookie from the pairing is still in the webview's persistent store: the app loads
+	// `/` at once instead of `/pair/session` first (one navigation, no extra round trips).
+	expect(await referrer(d)).toBe('');
 	// Linux/Windows have no native menu bar: the webview fills the whole window (Xvfb has no
 	// window manager, so there is no title bar either). With the old "libe" GTK menu bar the
 	// webview was ~25 px shorter than the window.
 	expect(await d.executeScript('return window.outerHeight - window.innerHeight')).toBe(0);
 });
 
-test('revoking the app in Settings brings it back to pairing, server kept', async () => {
+test('a lost cookie is restored on the next start through the session bootstrap', async () => {
+	let d = wd!;
+	await d.manage().deleteAllCookies();
+	d = await launch();
+	// `/` → the server's redirect to `/pair` → the navigation guard → `/pair/session` → Home.
+	await onLibe(d);
+	expect(await referrer(d)).toBe(`${BASE}/pair/session`);
+	await d.get(`${BASE}/plan`); // the cookie is back: no bootstrap for the next page
+	await onLibe(d, '/plan');
+	expect(await referrer(d)).toBe('');
+});
+
+test('the desktop app runs without a service worker and removes an earlier one', async () => {
 	const d = wd!;
-	const [{ id }] =
-		await sql`select id from devices where name = 'Tauri e2e' and revoked_at is null`;
+	// What an earlier app version left behind: libe's worker and its cache.
+	await d.executeAsyncScript(`
+		const done = arguments[arguments.length - 1];
+		navigator.serviceWorker
+			.register('/service-worker.js', { type: 'module' })
+			.then(() => navigator.serviceWorker.ready)
+			.then(() => caches.open('libe-old'))
+			.then(() => done(), (e) => done(String(e)));`);
+	const leftovers = () =>
+		d.executeAsyncScript<number>(`
+			const done = arguments[arguments.length - 1];
+			Promise.all([navigator.serviceWorker.getRegistrations(), caches.keys()]).then(
+				([regs, keys]) => done(regs.length + keys.filter((k) => k.startsWith('libe-')).length)
+			);`);
+	expect(await leftovers()).toBeGreaterThan(0);
+	await d.navigate().refresh();
+	await onLibe(d, '/plan');
+	await d.wait(async () => (await leftovers()) === 0, 20_000);
+});
+
+/** Revoke a device as the admin browser would (Settings → Devices). */
+async function revokeDevice(name: string) {
+	const [{ id }] = await sql`select id from devices where name = ${name} and revoked_at is null`;
 	const res = await fetch(`${BASE}/settings?/revoke`, {
 		method: 'POST',
 		headers: {
@@ -268,8 +327,26 @@ test('revoking the app in Settings brings it back to pairing, server kept', asyn
 		body: `id=${id}`
 	});
 	expect(res.ok).toBe(true);
+}
+
+test('revoking the app in Settings brings it back to pairing, server kept', async () => {
+	const d = wd!;
+	await revokeDevice('Tauri e2e');
 	await visible(d, 'view-pair');
 	expect(await (await visible(d, 'notice')).getText()).toContain('signed out');
+	expect(existsSync(CREDS)).toBe(false);
+	expect(await d.findElement(By.id('server')).getAttribute('value')).toBe(BASE);
+});
+
+test('a device revoked while the app was closed starts on the pairing page', async () => {
+	let d = wd!;
+	await pair(d, 'Tauri closed');
+	await d.quit();
+	wd = null;
+	await revokeDevice('Tauri closed');
+	d = await launch();
+	// `/` → the server's redirect to `/pair` → the token check says revoked → pairing.
+	await waitForText(d, 'notice', 'signed out');
 	expect(existsSync(CREDS)).toBe(false);
 	expect(await d.findElement(By.id('server')).getAttribute('value')).toBe(BASE);
 });
@@ -300,8 +377,12 @@ test('with the server down the app says so, and Retry works once it is back', as
 	await d.quit();
 	wd = null;
 	await server.stop();
+	const started = Date.now();
 	d = await launch();
-	expect(await (await visible(d, 'view-offline')).getText()).toContain('Can’t reach');
+	// The app opens the server's page at once; the token check alongside notices the server
+	// is gone and brings the local page back with the offline view.
+	await waitForText(d, 'view-offline', 'Can’t reach');
+	expect(Date.now() - started).toBeLessThan(10_000); // no hanging on network timeouts
 	await server.start();
 	await d.findElement(By.id('retry')).click();
 	await onLibe(d);

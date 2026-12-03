@@ -51,10 +51,16 @@ pub fn normalize_code(input: &str) -> Result<String, Problem> {
     }
 }
 
+/// Connecting gives up after 5 s (a sleeping laptop's dead route, a server that is off): the
+/// app then says "Can't reach your server" instead of hanging on the network's own timeout.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// The start-up check (`check`) is a tiny request; a server that takes longer is as good as down.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(8);
+
 pub fn client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent(concat!("libe-desktop/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(8))
+        .connect_timeout(CONNECT_TIMEOUT)
         .timeout(Duration::from_secs(15))
         .build()
         .expect("HTTP client")
@@ -130,6 +136,7 @@ pub async fn check(http: &reqwest::Client, server: &str, token: &str) -> Session
     match http
         .get(format!("{server}/api/pair/session"))
         .bearer_auth(token)
+        .timeout(CHECK_TIMEOUT)
         .send()
         .await
     {
