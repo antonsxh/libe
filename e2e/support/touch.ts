@@ -44,3 +44,35 @@ export async function touchDrag(page: Page, from: Locator, dx: number, dy: numbe
 	await finger.drag(dx, dy);
 	await finger.end();
 }
+
+/**
+ * Safari's focus model for taps (call before the first `goto`): a tapped button never takes the
+ * focus — the focused field loses it to nothing — and iOS delivers the blur and the click only
+ * after the finger has lifted, in a later task. Chromium focuses the button at once, which hides
+ * bugs that only Safari users see (e.g. the add row folding away under its own quest picker).
+ */
+export async function safariTapFocus(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		document.addEventListener(
+			'mousedown',
+			(e) => {
+				if (e.isTrusted && (e.target as Element).closest?.('button')) e.preventDefault();
+			},
+			true
+		);
+		document.addEventListener(
+			'click',
+			(e) => {
+				const button = (e.target as Element).closest?.('button');
+				if (!button || !e.isTrusted) return;
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				setTimeout(() => {
+					(document.activeElement as HTMLElement | null)?.blur();
+					setTimeout(() => button.click());
+				}, 30);
+			},
+			true
+		);
+	});
+}

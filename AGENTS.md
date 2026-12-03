@@ -266,8 +266,14 @@ timer.serverNow)` so today moves live with the timer.
   still render the whole week; CSS hides the other days on phones (`PlanColumn selected`,
   `WeekGrid selected`), so desktop/iPad are unchanged and SSR needs no viewport guess.
 - `Menu` popovers are `position: fixed` (placed from the trigger rect) so they escape
-  scrolling/clipping containers such as the plan board. Inside an open `<dialog>` they move
+  scrolling/clipping containers such as the plan board. Placement is the pure `placeMenu`
+  (`#lib/menu-place.ts`): below the trigger, else above, else shifted over it, else capped and
+  scrolling — always inside the visual viewport minus the `--safe-*` insets (iOS keyboard,
+  status bar, home indicator). Inside an open `<dialog>` they move
   into it and open as a `popover` (top layer) — menus/`QuestPicker` work in sheets.
+  Safari never focuses a tapped button (the focused field blurs to nothing, after the finger
+  lifts): code that reacts to focus leaving (e.g. `TaskAddForm row` folding) must also look at
+  where the pointer went down; e2e emulates this with `safariTapFocus` (`e2e/support/touch.ts`).
 - **Routes/layouts**: pages with the top nav live in the route group `src/routes/(app)/`
   (its `+layout.svelte` renders `AppNav` + `<main>`). `/focus` sits outside the group
   (full-screen, no nav). The root layout only loads global CSS, the timer snapshot and the
@@ -504,9 +510,9 @@ timer.serverNow)` so today moves live with the timer.
 Playwright (`@playwright/test`, pinned) in `e2e/`: config `e2e/playwright.config.ts`, specs per
 feature in `e2e/specs/` (quests, home, plan, focus, calendar, review, auth, pwa, pages, mobile,
 i18n, palette, profile, streak, mobile-polish, day-view, push, overdue, onboarding, settings,
-recurring, calendar-feeds, webhooks),
+recurring, calendar-feeds, webhooks, menus),
 helpers in `e2e/support/` (`settings.ts`: `openSettings` — the sheet on phones, the pane
-on wider screens — `choose`, `closeSheet`; `touch.ts`: real touch drags over CDP, `settle`), the Tauri spec in `e2e/tauri/`. Artefacts (traces/screenshots only on
+on wider screens — `choose`, `closeSheet`; `touch.ts`: real touch drags over CDP, `settle`, `safariTapFocus`), the Tauri spec in `e2e/tauri/`. Artefacts (traces/screenshots only on
 failure, HTML report, auth state) go to the ignored `e2e/.output/`.
 
 - **Isolation**: the suite never touches the dev DB `libe`. Playwright's `webServer` runs
