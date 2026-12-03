@@ -113,7 +113,10 @@ then `CONNECTION_CLOSED`). That is a PGlite artefact, not an app bug.
   `src/lib/server/task-actions.ts`. **Deleting a task with logged time** (sessions cascade) needs
   `confirm=1` (`deleteTaskGuarded`, 409 `confirmDelete` + `loggedMin` otherwise); every delete
   button is `DeleteTaskItem`, which asks after that answer. Add rows have one **Add** button: Enter/Add append at the
-  bottom, Shift+Enter adds at the top (no visible Top/Bottom). No add row may need a quest that
+  bottom, Shift+Enter adds at the top (no visible Top/Bottom). The add row (`TaskAddForm row`) reads like
+  a task row: folded "+ placeholder" (the whole row, "+" included, focuses the title); in use, the
+  quest picker's circle (`QuestPicker circle`, the quest colour) replaces the "+" and repeat ·
+  duration · Add sit on a line under the title. No add row may need a quest that
   can't exist: every picker offers "Other" (`otherOption`; without open quests it is the only
   choice), and Home without open quests also shows `FirstQuestCard` (creates one in a dialog
   via the shared `createQuestAction`, `server/quest-actions.ts`).

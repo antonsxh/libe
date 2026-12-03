@@ -47,7 +47,7 @@ async function addTask(
 	const form = addForm(page);
 	const input = form.getByPlaceholder('Add a task…');
 	await input.fill(title);
-	await form.getByRole('button', { name: 'Choose quest' }).click();
+	await form.getByRole('button', { name: /^Quest: / }).click();
 	await page.getByRole('menuitemradio', { name: quest, exact: true }).click();
 	const done = actionDone(page, 'add');
 	if (how === 'Add') await form.getByRole('button', { name: 'Add', exact: true }).click();
@@ -341,7 +341,7 @@ test('the Backlog sheet adds a dayless task for the picked quest; its row shows 
 	const sheet = await openBacklog(page);
 	const form = sheet.locator('form.add[data-intent=addBacklog]');
 	await form.getByPlaceholder('Add to backlog…').fill(`Someday ${id}`);
-	await form.getByRole('button', { name: 'Choose quest' }).click();
+	await form.getByRole('button', { name: /^Quest: / }).click();
 	await page.getByRole('menuitemradio', { name: picked.name }).click();
 	const done = actionDone(page, 'addBacklog');
 	await form.getByRole('button', { name: 'Add', exact: true }).click();
@@ -625,7 +625,9 @@ test.describe('without any open quest', () => {
 		// The add row's picker offers only Other — no "Pick a quest." with no quest to pick.
 		const form = addForm(page);
 		await form.getByPlaceholder('Add a task…').fill(`Today other ${id}`);
-		await expect(form.getByRole('button', { name: 'Choose quest' })).toContainText('Other');
+		await expect(form.getByRole('button', { name: /^Quest: / })).toHaveAccessibleName(
+			'Quest: Other (change)'
+		);
 		let done = actionDone(page, 'add');
 		await form.getByPlaceholder('Add a task…').press('Enter');
 		await done;
@@ -668,7 +670,9 @@ test.describe('without any open quest', () => {
 
 		const work = addForm(page).getByPlaceholder('Add a task…');
 		await work.fill(`Quest work ${id}`);
-		await expect(addForm(page).getByRole('button', { name: 'Choose quest' })).toContainText(name);
+		await expect(addForm(page).getByRole('button', { name: /^Quest: / })).toHaveAccessibleName(
+			`Quest: ${name} (change)`
+		);
 		done = actionDone(page, 'add');
 		await work.press('Enter');
 		await done;

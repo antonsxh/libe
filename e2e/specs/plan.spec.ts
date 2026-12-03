@@ -168,7 +168,7 @@ test('"Other" from the picker creates an other task in the day\'s Other zone; it
 	// The day's one add row (last in its list): the picker unfolds once it holds a title.
 	const add = col.locator('form.add').first();
 	await add.getByPlaceholder('Add a task…').fill(`Errand ${id}`);
-	await add.getByRole('button', { name: 'Choose quest' }).click();
+	await add.getByRole('button', { name: /^Quest: / }).click();
 	await page.getByRole('menuitemradio', { name: 'Other', exact: true }).click();
 	const done = actionDone(page, 'add');
 	await add.getByPlaceholder('Add a task…').press('Enter');
@@ -192,6 +192,40 @@ test('"Other" from the picker creates an other task in the day\'s Other zone; it
 	await col.getByRole('button', { name: /^Other\s*\d+$/ }).click();
 	await expect(page).not.toHaveURL(/other=/);
 	await expect(card(col, `Errand ${id}`)).toBeHidden();
+});
+
+test('a day\'s add row opens from its "+"; the quest circle then takes its place', async ({
+	page,
+	sql
+}) => {
+	const id = uid();
+	const monday = await nextMonday(sql);
+	const quest = await createQuest(sql, { name: `Circle ${id}` });
+	await createTask(sql, { title: `Not empty ${id}`, day: monday });
+	await gotoLive(page, `/plan?week=${monday}`);
+	const add = column(page, addDays(monday, 1)).locator('form.add').first();
+	const title = add.getByPlaceholder('Add a task…');
+	const picker = add.getByRole('button', { name: /^Quest: / });
+	await expect(picker).toBeHidden();
+
+	// The round "+" (not only the text) opens the row; the quest circle replaces it.
+	await add.locator('.plus').click();
+	await expect(title).toBeFocused();
+	await expect(add.locator('.plus')).toBeHidden();
+	await expect(picker).toBeVisible();
+
+	await title.fill(`Circled ${id}`);
+	await picker.click();
+	await page.getByRole('menuitemradio', { name: quest.name, exact: true }).click();
+	await expect(picker).toHaveAccessibleName(`Quest: ${quest.name} (change)`);
+	const done = actionDone(page, 'add');
+	await add.getByRole('button', { name: 'Add', exact: true }).click();
+	await done;
+	expect(await sql`select kind, quest_id, day from tasks where title = ${`Circled ${id}`}`).toEqual(
+		[{ kind: 'quest', quest_id: quest.id, day: addDays(monday, 1) }]
+	);
+	await reloadLive(page);
+	await expect(card(column(page, addDays(monday, 1)), `Circled ${id}`)).toBeVisible();
 });
 
 test('drag & drop moves cards across days and within a day, before the card under the pointer', async ({
