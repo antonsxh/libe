@@ -27,9 +27,7 @@ describe('ciScope', () => {
 
 	test('unit tests and docs need none of the slow jobs', () => {
 		expect(scope('src/lib/dates.test.ts', 'scripts/release.test.ts')).toEqual(only());
-		expect(scope('README.md', 'docs/ROADMAP.md', 'CLAUDE.md', 'src-tauri/README.md')).toEqual(
-			only()
-		);
+		expect(scope('README.md', 'docs/TAURI.md', 'CLAUDE.md', 'src-tauri/README.md')).toEqual(only());
 		expect(
 			scope('compose.caddy.yaml', 'Caddyfile', 'assets/icon.svg', '.github/ISSUE_TEMPLATE/x.yml')
 		).toEqual(only());

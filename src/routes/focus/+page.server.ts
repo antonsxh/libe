@@ -1,10 +1,8 @@
 import { fail } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
 import { todayISO } from '#lib/dates.ts';
 import { isUuid } from '#lib/ids.ts';
-import { db } from '#lib/server/db/index.ts';
-import { quests, tasks } from '#lib/server/db/schema.ts';
 import {
+	getTaskWithQuest,
 	listDayTasks,
 	listOpenBacklog,
 	listOtherBacklog,
@@ -57,17 +55,9 @@ export const load = (async ({ url, locals }) => {
 		const known = groups.some((g) => g.tasks.some((t) => t.id === raw));
 		if (known) selectedId = raw;
 		else {
-			const [row] = await db
-				.select({ task: tasks, questName: quests.name, questColor: quests.color })
-				.from(tasks)
-				.leftJoin(quests, eq(quests.id, tasks.questId))
-				.where(eq(tasks.id, raw));
-			if (row && row.task.doneAt === null) {
-				groups.unshift({
-					key: 'selected',
-					label: g.selected,
-					tasks: [pick({ ...row.task, questName: row.questName, questColor: row.questColor })]
-				});
+			const task = await getTaskWithQuest(raw);
+			if (task && task.doneAt === null) {
+				groups.unshift({ key: 'selected', label: g.selected, tasks: [pick(task)] });
 				selectedId = raw;
 			}
 		}

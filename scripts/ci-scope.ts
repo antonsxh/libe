@@ -81,6 +81,9 @@ export const RULES: readonly Rule[] = [
 			under('docs', 'assets', '.github', '.vscode')(p) ||
 			exact(
 				'scripts/release.ts',
+				'scripts/conventions.ts',
+				'scripts/db-generate.ts',
+				'scripts/migration-checksums.ts',
 				'scripts/contrast.ts',
 				'scripts/icons.ts',
 				'scripts/dev-db.sh',

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
 	import { RotateCcw, Trash2 } from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
@@ -52,7 +53,7 @@
 							>
 								{t.common.cancel}
 							</button>
-							<form method="POST" action="?/delete" use:enhance={() => close()}>
+							<form method="POST" action={formAction('delete')} use:enhance={() => close()}>
 								<input type="hidden" name="questId" value={quest.id} />
 								<button type="submit" class="item danger" role="menuitem">
 									<Trash2 size={14} />
@@ -73,13 +74,13 @@
 							{t.common.edit}
 						</button>
 						{#if !closed}
-							<form method="POST" action="?/moveUp" use:enhance={() => close()}>
+							<form method="POST" action={formAction('moveUp')} use:enhance={() => close()}>
 								<input type="hidden" name="questId" value={quest.id} />
 								<button type="submit" class="item" role="menuitem" disabled={first}>
 									{t.common.moveUp}
 								</button>
 							</form>
-							<form method="POST" action="?/moveDown" use:enhance={() => close()}>
+							<form method="POST" action={formAction('moveDown')} use:enhance={() => close()}>
 								<input type="hidden" name="questId" value={quest.id} />
 								<button type="submit" class="item" role="menuitem" disabled={last}>
 									{t.common.moveDown}

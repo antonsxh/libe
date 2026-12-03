@@ -1,4 +1,4 @@
-# actionlint config (see CLAUDE.md, "CI and releases").
+# actionlint config (run `actionlint` before pushing workflow edits).
 paths:
   .github/workflows/release.yml:
     ignore:
