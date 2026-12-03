@@ -521,6 +521,10 @@ timer.serverNow)` so today moves live with the timer.
   ancestor (WebKit carries a fixed element along with a sticky one — the capsule drifted while
   the page bounced): on phones the top bar holding it is therefore fixed too (`.nav-space`
   keeps its place), not sticky. `mobile.spec.ts` checks the ancestors and the bottom edge.
+  iOS 26's home-screen app sizes the viewport one top inset short while the page is shorter
+  than the screen (WebKit bug 301108; the capsule then sat ~59pt higher on empty pages):
+  `global.css` gives `html` in `display-mode: standalone` a
+  `min-height: min(100lvh, 100% + --safe-top)` — keep it; Chromium can't reproduce this.
 - **Mobile UX principles** (phones ≤ 720px, the iPhone home-screen PWA):
   - _Hierarchy_: at most **one** filled accent button per screen and per dialog, on every
     width (Settings has none; Quests creates only from its header); everything else
