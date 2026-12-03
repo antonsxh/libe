@@ -29,9 +29,12 @@ import { doneLast } from '#lib/ordering.ts';
 import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { i18n } from '#lib/i18n/index.ts';
 import { sharedBlockActions } from '#lib/server/block-actions.ts';
+import { dataSeq, stampedAll } from '#lib/server/data-seq.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, locals }) => {
+	// Before the first query: mutations up to here are in this data (`server/data-seq.ts`).
+	const seq = dataSeq();
 	const t = i18n(locals.locale);
 	// `?week=YYYY-MM-DD` — any day of the desired week (normalised to its Monday);
 	// invalid or missing → the current week.
@@ -40,14 +43,15 @@ export const load = (async ({ url, locals }) => {
 	const weekMonday = isISODay(weekParam) ? startOfWeek(weekParam) : startOfWeek(today);
 	const days = weekDays(weekMonday);
 	// This week's occurrences of repeating tasks from today on (past days are never back-filled).
-	await ensureOccurrences(weekMonday, addDays(weekMonday, 6), today);
+	// The task lists wait for them; the quests and the backlogs don't.
+	const ensured = ensureOccurrences(weekMonday, addDays(weekMonday, 6), today);
 
 	const [quests_, weekTasks, questBacklog, otherBacklog, overdue] = await Promise.all([
 		listOpenQuests(),
-		listWeekTasks(weekMonday),
+		ensured.then(() => listWeekTasks(weekMonday)),
 		listOpenBacklog(),
 		listOtherBacklog(),
-		listOverdue(today)
+		ensured.then(() => listOverdue(today))
 	]);
 
 	// `?q=` — same semantics as Home: a proper subset of open quest ids filters the
@@ -100,7 +104,9 @@ export const load = (async ({ url, locals }) => {
 	});
 
 	// Backlog grouped per open quest (quest order, then list order) plus the "Other" backlog;
-	// `?q=` drops quest groups, `?hideDone=1` hides finished rows.
+	// `?q=` drops quest groups, `?hideDone=1` hides finished rows. Empty groups stay in the data
+	// (a task may be moved into one optimistically); the page shows only the filled ones
+	// (`overlayPlan`, `#lib/optimistic-views.ts`), which also counts the open ones.
 	const group = (key: string, name: string, color: string | null, list: typeof otherBacklog) => {
 		const split = doneLast(list);
 		return { key, name, color, open: split.open, done: hideDone ? [] : split.done };
@@ -117,9 +123,11 @@ export const load = (async ({ url, locals }) => {
 				)
 			),
 		group('other', t.common.other, null, otherBacklog)
-	].filter((g) => g.open.length + g.done.length > 0);
+	];
 
 	return {
+		/** Data sequence at load start — the optimistic overlay drops what this data contains. */
+		seq,
 		weekMonday,
 		today,
 		/** Phones, under the title: "November 2026". */
@@ -134,8 +142,7 @@ export const load = (async ({ url, locals }) => {
 		quests: quests_,
 		visibleQuests,
 		questFilter: questFilter ? [...questFilter] : null,
-		hideDone,
-		backlogCount: backlogGroups.reduce((n, g) => n + g.open.length, 0)
+		hideDone
 	};
 }) satisfies PageServerLoad;
 
@@ -145,7 +152,8 @@ async function menuTaskId(request: Request): Promise<string | null> {
 	return isUuid(id) ? id : null;
 }
 
-export const actions: Actions = {
+/** Every action answers `{ seq }` on success (`stampedAll`) — the optimistic overlay's receipt. */
+export const actions: Actions = stampedAll({
 	...sharedTaskActions,
 	...sharedBlockActions,
 
@@ -193,4 +201,4 @@ export const actions: Actions = {
 		const task = id ? await getTask(id) : undefined;
 		if (task?.day) await moveTaskToDay(task.id, addDays(task.day, 1));
 	}
-};
+});

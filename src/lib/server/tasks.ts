@@ -61,6 +61,11 @@ export interface TaskWithQuest extends Task {
 	questName: string | null;
 	questColor: string | null;
 	repeat: { rule: string; startDay: string } | null;
+	/**
+	 * Any session row (logged time, or a running timer): deleting it needs `confirm=1`
+	 * (`deleteTaskGuarded`), so the client removes only rows without one at once.
+	 */
+	hasTime: boolean;
 }
 
 const taskWithQuestSelect = {
@@ -70,7 +75,8 @@ const taskWithQuestSelect = {
 	repeatRule: sql<
 		string | null
 	>`case when ${taskSeries.endDay} is null then ${taskSeries.recurrenceRule} end`,
-	repeatStart: taskSeries.startDay
+	repeatStart: taskSeries.startDay,
+	hasTime: sql<boolean>`exists (select 1 from ${sessions} where ${sessions.taskId} = ${tasks.id})`
 };
 
 function flattenTask(row: {
@@ -79,11 +85,13 @@ function flattenTask(row: {
 	questColor: string | null;
 	repeatRule: string | null;
 	repeatStart: string | null;
+	hasTime: boolean;
 }): TaskWithQuest {
 	return {
 		...row.task,
 		questName: row.questName,
 		questColor: row.questColor,
+		hasTime: row.hasTime,
 		repeat:
 			row.repeatRule && row.repeatStart ? { rule: row.repeatRule, startDay: row.repeatStart } : null
 	};
@@ -348,9 +356,7 @@ export async function moveTaskTo(
 	const next = dropIntoList(siblings, task, beforeId);
 	await db.transaction(async (tx) => {
 		await tx.update(tasks).set({ day }).where(eq(tasks.id, id));
-		for (const [k, sibling] of next.entries()) {
-			await tx.update(tasks).set({ order: k }).where(eq(tasks.id, sibling.id));
-		}
+		await renumber(tx, next);
 	});
 }
 
@@ -409,8 +415,27 @@ export async function updateTask(
 export async function setTaskDone(id: string, done: boolean): Promise<void> {
 	await db
 		.update(tasks)
-		.set({ doneAt: done ? new Date() : null })
+		// Checking a done task again keeps its first `done_at` (an explicit `done=1` may repeat).
+		.set({ doneAt: done ? sql`coalesce(${tasks.doneAt}, now())` : null })
 		.where(eq(tasks.id, id));
+}
+
+/**
+ * Write `list`'s array indexes as the new `sort_order` values (0..n−1) in **one** statement,
+ * touching only the rows whose value changes (was one UPDATE per row).
+ */
+async function renumber(
+	tx: Pick<typeof db, 'execute'>,
+	list: readonly { id: string }[]
+): Promise<void> {
+	if (list.length === 0) return;
+	const values = sql.join(
+		list.map((t, k) => sql`(${t.id}::uuid, ${k}::int)`),
+		sql`, `
+	);
+	await tx.execute(sql`update ${tasks} set sort_order = v.ord
+		from (values ${values}) as v(id, ord)
+		where ${tasks.id} = v.id and ${tasks.order} <> v.ord`);
 }
 
 /**
@@ -492,9 +517,5 @@ export async function moveTask(id: string, dir: MoveDirection): Promise<void> {
 	if (!next) return;
 	// Re-number the whole list 0..n-1: swapping bare order values would no-op or
 	// create ties when the bucket's values have gaps or start below zero.
-	await db.transaction(async (tx) => {
-		for (const [k, sibling] of next.entries()) {
-			await tx.update(tasks).set({ order: k }).where(eq(tasks.id, sibling.id));
-		}
-	});
+	await renumber(db, next);
 }

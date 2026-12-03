@@ -8,7 +8,13 @@
 		OTHER_VALUE,
 		type QuestOption
 	} from '#lib/components/tasks/QuestPicker.svelte';
-	import { TASK_NOTES_MAX, type TaskEditData, type TaskEditField } from '#lib/task-edit.ts';
+	import {
+		TASK_NOTES_MAX,
+		validateTaskEdit,
+		type TaskEditData,
+		type TaskEditField
+	} from '#lib/task-edit.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
 	import { TASK_DURATION_MAX_MIN, TASK_TITLE_MAX } from '#lib/task-form.ts';
 	import { useTimer, type TaskRef } from '#lib/timer-store.svelte.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
@@ -19,12 +25,18 @@
 	 * and saves through `PATCH /api/tasks/[id]`; the server's field errors show inline. Notes are
 	 * always visible: a multi-line row under title, quest and duration that grows with its text
 	 * (like Reminders' "Notes").
+	 *
+	 * Saving is optimistic (`#lib/pending.svelte.ts`): input the shared rules accept
+	 * (`validateTaskEdit`) closes the dialog and changes the row at once while the `PATCH` runs;
+	 * a refusal (e.g. the quest was closed meanwhile) undoes it with a notice. Input the rules
+	 * refuse shows its errors inline without a request, like before.
 	 */
 	type Props = { task: TaskRef };
 	let { task }: Props = $props();
 
 	const timer = useTimer();
 	const t = useI18n();
+	const pending = usePending();
 	const e = $derived(t.tasks.edit);
 	const id = $props.id();
 	let open = $state(true);
@@ -62,34 +74,54 @@
 
 	async function submit(ev: SubmitEvent) {
 		ev.preventDefault();
-		saving = true;
-		try {
-			const res = await fetch(`/api/tasks/${task.id}`, {
-				method: 'PATCH',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					title,
-					quest,
-					duration: duration === null ? '' : String(duration),
-					description: notes
-				})
-			});
-			const body = (await res.json().catch(() => null)) as {
-				ok: boolean;
-				errors?: typeof errors;
-			} | null;
-			if (!body?.ok) {
-				errors = body?.errors ?? { form: t.common.couldNotSave(res.status) };
-				return;
-			}
-			errors = {};
-			await refreshAll();
-			open = false;
-		} catch {
-			errors = { form: t.common.networkError };
-		} finally {
-			saving = false;
+		const body = {
+			title,
+			quest,
+			duration: duration === null ? '' : String(duration),
+			description: notes
+		};
+		const checked = validateTaskEdit(body);
+		if (!checked.ok) {
+			const text: typeof errors = {};
+			for (const [field, code] of Object.entries(checked.errors))
+				if (code) text[field as TaskEditField] = t.errors[code];
+			errors = text;
+			return;
 		}
+		errors = {};
+		const { questId } = checked.value;
+		const picked = questId ? quests.find((q) => q.id === questId) : null;
+		const patch = {
+			title: checked.value.title,
+			description: checked.value.description,
+			durationMin: checked.value.durationMin,
+			kind: questId ? ('quest' as const) : ('other' as const),
+			questId,
+			questName: picked?.name ?? null,
+			questColor: picked?.color ?? null
+		};
+		open = false;
+		saving = true;
+		await pending.run(
+			[{ type: 'patch', id: task.id, patch }],
+			async () => {
+				const res = await fetch(`/api/tasks/${task.id}`, {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(body)
+				});
+				const answer = (await res.json().catch(() => null)) as {
+					ok: boolean;
+					seq?: number;
+					errors?: Record<string, string>;
+				} | null;
+				if (answer?.ok) return { ok: true, seq: Number(answer.seq ?? 0) };
+				const first = Object.values(answer?.errors ?? {}).find(Boolean);
+				return { ok: false, message: first ?? t.common.couldNotSave(res.status) };
+			},
+			() => refreshAll()
+		);
+		saving = false;
 	}
 
 	/** Grows the notes field with its text where CSS `field-sizing` is missing (older Safari). */

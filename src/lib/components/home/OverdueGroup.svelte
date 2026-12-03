@@ -6,6 +6,7 @@
 	import { previewOverdue } from '#lib/overdue.ts';
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
 
 	/**
 	 * Home's overdue tasks as tasks (O3a, every width): an inset grouped list above "Today" with
@@ -20,6 +21,12 @@
 	let { tasks, today }: Props = $props();
 	const t = useI18n();
 
+	const pending = usePending();
+	/** "All to today", optimistic: every overdue row moves to Today on the tap. */
+	const allToToday = pending.enhance(() =>
+		tasks.map((task) => ({ type: 'move' as const, id: task.id, day: today }))
+	);
+
 	let expanded = $state(false);
 	const preview = $derived(previewOverdue(tasks, expanded));
 </script>
@@ -30,7 +37,7 @@
 			<h2 id="overdue-head">
 				<span class="dot" aria-hidden="true"></span>{t.overdue.heading(tasks.length)}
 			</h2>
-			<form method="POST" action={formAction('overdueTo')} use:enhance>
+			<form method="POST" action={formAction('overdueTo')} use:enhance={allToToday}>
 				<input type="hidden" name="all" value="1" />
 				<input type="hidden" name="to" value="today" />
 				<button type="submit" class="all">{t.overdue.allToToday}</button>

@@ -56,6 +56,7 @@ export const de: Messages = {
 		hideDone: 'Erledigte Aufgaben ausblenden',
 		networkError: 'Netzwerkfehler – bitte versuche es erneut.',
 		couldNotSave: (status) => `Speichern fehlgeschlagen (${status}).`,
+		changeUndone: 'Die Änderung konnte nicht gespeichert werden und wurde zurückgenommen.',
 		requestFailed: (status) => `Anfrage fehlgeschlagen (${status}).`,
 		pctOfTarget: (pct) => `${pct}${nb}% des Ziels`,
 		closedQuest: 'Abgeschlossene Quest',

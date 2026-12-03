@@ -10,6 +10,8 @@
 	import LogTimeDialog from '#lib/components/focus/LogTimeDialog.svelte';
 	import EditTaskDialog from '#lib/components/tasks/EditTaskDialog.svelte';
 	import { syncAppBadge } from '#lib/push-client.ts';
+	import { PendingStore, setPendingStore } from '#lib/pending.svelte.ts';
+	import PendingNotice from '#lib/components/PendingNotice.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -32,6 +34,9 @@
 	// One store per app instance (context, not a module singleton → SSR-safe).
 	// svelte-ignore state_referenced_locally — seeded once; later snapshots arrive via `apply`.
 	const timer = setTimerStore(new TimerStore(data.timer, t));
+
+	// Pending task mutations: the pages' optimistic overlay (`#lib/pending.svelte.ts`).
+	setPendingStore(new PendingStore(t));
 
 	// Fresh layout data (refreshAll after mutations) → newer snapshot.
 	$effect(() => timer.apply(data.timer));
@@ -116,6 +121,9 @@
 	{#key timer.logTarget.id ?? 'pick'}
 		<LogTimeDialog target={timer.logTarget} />
 	{/key}
+{/if}
+{#if paired}
+	<PendingNotice />
 {/if}
 {#if timer.editTarget}
 	{#key timer.editTarget.id}

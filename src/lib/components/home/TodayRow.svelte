@@ -1,7 +1,7 @@
 <script lang="ts">
 	import DeleteTaskItem from '#lib/components/tasks/DeleteTaskItem.svelte';
 	import { formAction } from '#lib/form-action.ts';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import {
 		ArrowDown,
@@ -26,6 +26,9 @@
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 	import { rowIn } from '#lib/motion.ts';
 	import { rulePreset } from '#lib/recurrence.ts';
+	import { addDays } from '#lib/dates.ts';
+	import { isTempId } from '#lib/optimistic.ts';
+	import { toggleMutation, usePending } from '#lib/pending.svelte.ts';
 
 	/**
 	 * One row of Home's "Today" list (quest work and Other alike): a round check in the quest
@@ -57,18 +60,31 @@
 	/** Live timer view when this task owns the active timer. */
 	const live = $derived(timer.view?.taskId === task.id ? timer.view : null);
 
-	/** The check pops on the tap; the tick draws and the title is struck once the server agrees. */
+	/**
+	 * Optimistic (`#lib/pending.svelte.ts`): every tap changes the list at once, the request
+	 * follows; a refused one is undone again. The check pops, the tick draws and the title is
+	 * struck on the tap. A just-added row (temporary id) is inert until the server named it.
+	 */
+	const pending = usePending();
+	const temp = $derived(isTempId(task.id));
 	let popping = $state(false);
 	let celebrate = $state(false);
-	const onToggle: SubmitFunction = () => {
-		const wasDone = done;
-		popping = true;
-		celebrate = false;
-		return async ({ update }) => {
-			await update();
-			celebrate = !wasDone && done;
-		};
-	};
+	const onToggle = pending.enhance(toggleMutation, {
+		ontap: () => {
+			celebrate = !done;
+			popping = true;
+		}
+	});
+	const move = (day: string | null, close: () => void) =>
+		pending.enhance(() => [{ type: 'move', id: task.id, day }], { ontap: close });
+	/** `n` days later/earlier (rows of a day only). */
+	const shift = (n: number, close: () => void) =>
+		pending.enhance(
+			() => (task.day ? [{ type: 'move', id: task.id, day: addDays(task.day, n) }] : null),
+			{ ontap: close }
+		);
+	const reorder = (dir: 'up' | 'down', close: () => void) =>
+		pending.enhance(() => [{ type: 'reorder', id: task.id, dir }], { ontap: close });
 
 	/** ▶: start a focus timer for this task (or ask to stop the current one), then open Focus. */
 	async function play(e: MouseEvent) {
@@ -89,11 +105,14 @@
 	class:struck={done}
 	class:celebrate
 	class:running={live !== null}
+	class:pending={temp}
+	inert={temp}
 	data-task={task.id}
 	style:--q={questColorVar(task.questColor)}
 >
 	<form class="inline" method="POST" action={formAction('toggle')} use:enhance={onToggle}>
 		<input type="hidden" name="taskId" value={task.id} />
+		<input type="hidden" name="done" value={done ? '0' : '1'} />
 		<button
 			type="submit"
 			class="check"
@@ -195,14 +214,14 @@
 					{t.common.logTimeMenu}
 				</button>
 				<span class="sep" aria-hidden="true"></span>
-				<form method="POST" action={formAction('moveUp')} use:enhance={() => close()}>
+				<form method="POST" action={formAction('moveUp')} use:enhance={reorder('up', close)}>
 					<input type="hidden" name="taskId" value={task.id} />
 					<button type="submit" class="item" role="menuitem" disabled={first}>
 						<ArrowUp size={14} />
 						{t.common.moveUp}
 					</button>
 				</form>
-				<form method="POST" action={formAction('moveDown')} use:enhance={() => close()}>
+				<form method="POST" action={formAction('moveDown')} use:enhance={reorder('down', close)}>
 					<input type="hidden" name="taskId" value={task.id} />
 					<button type="submit" class="item" role="menuitem" disabled={last}>
 						<ArrowDown size={14} />
@@ -210,14 +229,14 @@
 					</button>
 				</form>
 				<span class="sep" aria-hidden="true"></span>
-				<form method="POST" action={formAction('toBacklog')} use:enhance={() => close()}>
+				<form method="POST" action={formAction('toBacklog')} use:enhance={move(null, close)}>
 					<input type="hidden" name="taskId" value={task.id} />
 					<button type="submit" class="item" role="menuitem">
 						<Inbox size={14} />
 						{t.tasks.moveToBacklog}
 					</button>
 				</form>
-				<form method="POST" action={formAction('toTomorrow')} use:enhance={() => close()}>
+				<form method="POST" action={formAction('toTomorrow')} use:enhance={shift(1, close)}>
 					<input type="hidden" name="taskId" value={task.id} />
 					<button type="submit" class="item" role="menuitem">
 						<CalendarClock size={14} />
@@ -233,7 +252,7 @@
 						</button>
 					</form>
 				{/if}
-				<DeleteTaskItem taskId={task.id} title={task.title} {close} />
+				<DeleteTaskItem taskId={task.id} title={task.title} hasTime={task.hasTime} {close} />
 			{/snippet}
 		</Menu>
 	</span>
@@ -290,6 +309,9 @@
 		.check:hover {
 			background: color-mix(in srgb, var(--q) 18%, transparent);
 		}
+	}
+	.pending {
+		opacity: 0.7; /* just added, waiting for its id */
 	}
 	.done .check {
 		background: var(--q);

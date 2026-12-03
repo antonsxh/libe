@@ -17,6 +17,7 @@
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
 	import type { TaskFormResult } from '#lib/task-form.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { moveToMutation, toggleMutation, usePending } from '#lib/pending.svelte.ts';
 
 	/** One backlog list: a quest's tasks without a day (`key` = quest id), or `'other'`. */
 	export interface BacklogGroup {
@@ -60,6 +61,7 @@
 		day
 	}: Props = $props();
 	const t = useI18n();
+	const pending = usePending();
 
 	/** Where "Move to …" sends a row: the sheet's day, else today. */
 	const moveDay = $derived(sheet && day ? day : today);
@@ -134,6 +136,7 @@
 			row
 			{quests}
 			otherOption
+			listDay={null}
 			{form}
 		/>
 	</div>
@@ -179,7 +182,7 @@
 					<span class="count tabular">{group.open.length}</span>
 				</h3>
 				<ul class="rows">
-					{#each [...group.open, ...group.done] as task (task.id)}
+					{#each [...group.open, ...group.done] as task (pending.keyOf(task.id))}
 						<li
 							class="row"
 							class:done={task.doneAt !== null}
@@ -192,8 +195,14 @@
 							ondragend={sheet ? undefined : rowDragend}
 							out:rowOut
 						>
-							<form class="inline" method="POST" action={formAction('toggle')} use:enhance>
+							<form
+								class="inline"
+								method="POST"
+								action={formAction('toggle')}
+								use:enhance={pending.enhance(toggleMutation)}
+							>
 								<input type="hidden" name="taskId" value={task.id} />
+								<input type="hidden" name="done" value={task.doneAt === null ? '1' : '0'} />
 								<button
 									type="submit"
 									class="check"
@@ -208,7 +217,12 @@
 							{/if}
 							{#if sheet && task.doneAt === null}
 								<!-- The sheet's job: pull a task into the day behind it, in one tap. -->
-								<form class="inline" method="POST" action={formAction('moveTo')} use:enhance>
+								<form
+									class="inline"
+									method="POST"
+									action={formAction('moveTo')}
+									use:enhance={pending.enhance(moveToMutation)}
+								>
 									<input type="hidden" name="taskId" value={task.id} />
 									<input type="hidden" name="day" value={moveDay} />
 									<input type="hidden" name="beforeId" value="" />
@@ -221,7 +235,11 @@
 							<Menu label={t.common.actionsFor(task.title)}>
 								{#snippet children(close)}
 									<EditTaskItem {task} {close} />
-									<form method="POST" action={formAction('moveTo')} use:enhance={() => close()}>
+									<form
+										method="POST"
+										action={formAction('moveTo')}
+										use:enhance={pending.enhance(moveToMutation, { ontap: close })}
+									>
 										<input type="hidden" name="taskId" value={task.id} />
 										<input type="hidden" name="day" value={moveDay} />
 										<input type="hidden" name="beforeId" value="" />
@@ -230,7 +248,12 @@
 											{targetLabel}
 										</button>
 									</form>
-									<DeleteTaskItem taskId={task.id} title={task.title} {close} />
+									<DeleteTaskItem
+										taskId={task.id}
+										title={task.title}
+										hasTime={task.hasTime}
+										{close}
+									/>
 								{/snippet}
 							</Menu>
 						</li>
@@ -282,7 +305,13 @@
 
 		{@render groupList()}
 
-		<form method="POST" action={formAction('moveTo')} use:enhance bind:this={moveForm} hidden>
+		<form
+			method="POST"
+			action={formAction('moveTo')}
+			use:enhance={pending.enhance(moveToMutation)}
+			bind:this={moveForm}
+			hidden
+		>
 			<input type="hidden" name="taskId" value="" />
 			<input type="hidden" name="day" value="" />
 			<input type="hidden" name="beforeId" value="" />

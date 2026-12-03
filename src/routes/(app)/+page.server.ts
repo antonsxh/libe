@@ -24,12 +24,18 @@ import { doneLast } from '#lib/ordering.ts';
 import { addDays, todayISO, formatDayLabel, minuteOfDay } from '#lib/dates.ts';
 import { i18n, intlLocale } from '#lib/i18n/index.ts';
 import { greetingPart } from '#lib/profile.ts';
+import { dataSeq, stampedAll } from '#lib/server/data-seq.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, locals }) => {
+	// Before the first query: mutations up to here are in this data (`server/data-seq.ts`).
+	const seq = dataSeq();
 	const day = todayISO();
 	const intl = intlLocale(locals.locale);
-	await ensureOccurrencesOnce(locals, day, day, day);
+	// Today's occurrences of repeating tasks must exist before the task lists are read; the
+	// other queries don't wait for them.
+	const ensured = ensureOccurrencesOnce(locals, day, day, day);
+	const afterEnsure = <T>(read: () => Promise<T>) => ensured.then(read);
 
 	const [
 		quests_,
@@ -43,13 +49,13 @@ export const load = (async ({ url, locals }) => {
 		feedEvents
 	] = await Promise.all([
 		listOpenQuests(),
-		listDayTasks(day, 'quest'),
-		listDayTasks(day, 'other'),
+		afterEnsure(() => listDayTasks(day, 'quest')),
+		afterEnsure(() => listDayTasks(day, 'other')),
 		listOpenBacklog(),
 		listOtherBacklog(),
 		listDayBlocks(day),
 		weekHours(),
-		listOverdue(day),
+		afterEnsure(() => listOverdue(day)),
 		// Subscribed calendars (#46): shown read-only in the daily plan.
 		listFeedEvents(day, day, serverTimeZone())
 	]);
@@ -83,6 +89,8 @@ export const load = (async ({ url, locals }) => {
 	const weekBudgetMin = quests_.reduce((sum, quest) => sum + (quest.weeklyBudgetH ?? 0) * 60, 0);
 
 	return {
+		/** Data sequence at load start — the optimistic overlay drops what this data contains. */
+		seq,
 		title: formatDayLabel(day, { weekday: 'long', month: 'long', day: 'numeric' }, intl),
 		dayLabel: formatDayLabel(day, { month: 'short', day: 'numeric' }, intl),
 		day,
@@ -118,7 +126,8 @@ export const load = (async ({ url, locals }) => {
 	};
 }) satisfies PageServerLoad;
 
-export const actions = {
+/** Every action answers `{ seq }` on success (`stampedAll`) — the optimistic overlay's receipt. */
+export const actions = stampedAll({
 	...sharedTaskActions,
 
 	/** "Create your first quest" (Home without open quests) — the same action as on Quests. */
@@ -155,4 +164,4 @@ export const actions = {
 		if (isUuid(raw)) await moveTaskToDay(raw, addDays(todayISO(), 1));
 	},
 	...sharedBlockActions
-} satisfies Actions;
+}) satisfies Actions;

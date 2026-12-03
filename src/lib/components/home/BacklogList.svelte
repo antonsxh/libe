@@ -11,6 +11,7 @@
 	import type { Quest } from '#lib/server/db/schema.ts';
 	import type { TaskFormResult } from '#lib/task-form.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { moveTaskMutation, usePending } from '#lib/pending.svelte.ts';
 
 	/**
 	 * Home's backlog (inside the Backlog sheet): every open quest's tasks without a day, then
@@ -21,6 +22,7 @@
 		tasks,
 		otherTasks = [],
 		quests,
+		today,
 		form
 	}: {
 		/** Open-quest backlog tasks (day = null), grouped by quest order then list order. */
@@ -28,10 +30,13 @@
 		/** "Other" tasks without a day (no quest) — after the quest groups. */
 		otherTasks?: TaskWithQuest[];
 		quests: Quest[];
+		/** The server's today ("→ Today" moves the row there at once). */
+		today: string;
 		form?: TaskFormResult | undefined;
 	} = $props();
 
 	const t = useI18n();
+	const pending = usePending();
 	const timer = useTimer();
 	const count = $derived(tasks.length + otherTasks.length);
 </script>
@@ -64,22 +69,27 @@
 		>
 			<Pencil size={14} />
 		</button>
-		<form class="inline" method="POST" action={formAction('today')} use:enhance>
+		<form
+			class="inline"
+			method="POST"
+			action={formAction('today')}
+			use:enhance={pending.enhance(moveTaskMutation(today))}
+		>
 			<input type="hidden" name="taskId" value={task.id} />
 			<button type="submit" class="op primary-op" aria-label={t.home.scheduleToday}>
 				<ArrowRight size={14} />
 				{t.common.today}
 			</button>
 		</form>
-		<DeleteTaskItem taskId={task.id} title={task.title} variant="icon" />
+		<DeleteTaskItem taskId={task.id} title={task.title} variant="icon" hasTime={task.hasTime} />
 	</li>
 {/snippet}
 
 <section class="section" aria-label={t.common.backlog} data-testid="backlog">
 	<ul class="group">
-		{#each tasks as task (task.id)}{@render row(task)}{/each}
+		{#each tasks as task (pending.keyOf(task.id))}{@render row(task)}{/each}
 		<!-- "Other" tasks without a day, after the quest groups (like Plan's backlog rail). -->
-		{#each otherTasks as task (task.id)}{@render row(task)}{/each}
+		{#each otherTasks as task (pending.keyOf(task.id))}{@render row(task)}{/each}
 		<li class="add-slot">
 			<TaskAddForm
 				action="addBacklog"
@@ -87,6 +97,7 @@
 				{quests}
 				otherOption
 				row
+				listDay={null}
 				{form}
 			/>
 		</li>

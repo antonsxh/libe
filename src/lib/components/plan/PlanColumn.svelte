@@ -10,6 +10,7 @@
 	import type { TaskFormResult } from '#lib/task-form.ts';
 	import { formatDayLabel } from '#lib/dates.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { moveToMutation, usePending } from '#lib/pending.svelte.ts';
 
 	export interface Column {
 		day: string;
@@ -59,6 +60,7 @@
 		oncollapse
 	}: Props = $props();
 	const t = useI18n();
+	const pending = usePending();
 
 	const otherCount = $derived(col.otherTasks.length + col.otherDone.length);
 	const empty = $derived(otherCount + col.questTasks.length + col.questDone.length === 0);
@@ -199,10 +201,10 @@
 	<div class="body">
 		<div class="group">
 			<ul class="cards" bind:this={questUl}>
-				{#each col.questTasks as task, i (task.id)}
+				{#each col.questTasks as task, i (pending.keyOf(task.id))}
 					{@render row(task, i, col.questTasks)}
 				{/each}
-				{#each col.questDone as task, i (task.id)}
+				{#each col.questDone as task, i (pending.keyOf(task.id))}
 					{@render row(task, i, col.questDone)}
 				{/each}
 				{#if over?.kind === 'quest' && over.beforeId === null}
@@ -227,10 +229,10 @@
 					</button>
 					{#if col.otherOpen}
 						<ul class="cards" bind:this={otherUl}>
-							{#each col.otherTasks as task, i (task.id)}
+							{#each col.otherTasks as task, i (pending.keyOf(task.id))}
 								{@render row(task, i, col.otherTasks)}
 							{/each}
-							{#each col.otherDone as task, i (task.id)}
+							{#each col.otherDone as task, i (pending.keyOf(task.id))}
 								{@render row(task, i, col.otherDone)}
 							{/each}
 							{#if over?.kind === 'other' && over.beforeId === null}
@@ -251,6 +253,7 @@
 					repeat
 					row
 					day={col.day}
+					listDay={col.day}
 					{form}
 				/>
 			</div>
@@ -260,7 +263,13 @@
 		{/if}
 	</div>
 
-	<form method="POST" action={formAction('moveTo')} use:enhance bind:this={moveForm} hidden>
+	<form
+		method="POST"
+		action={formAction('moveTo')}
+		use:enhance={pending.enhance(moveToMutation)}
+		bind:this={moveForm}
+		hidden
+	>
 		<input type="hidden" name="taskId" value="" />
 		<input type="hidden" name="day" value={col.day} />
 		<input type="hidden" name="beforeId" value="" />

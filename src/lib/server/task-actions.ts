@@ -109,14 +109,27 @@ export function addTaskAction(
 		const position = form.get('pos') === 'top' ? 'top' : 'bottom';
 		const rule = res.day ? presetRule(repeat, res.day) : null;
 		const input = { title: title.title, durationMin: duration.minutes };
-		if (rule && res.day) await createRepeatingTask(res.target, input, res.day, rule, position);
-		else await createTask(res.target, { ...input, day: res.day }, position);
+		const task =
+			rule && res.day
+				? await createRepeatingTask(res.target, input, res.day, rule, position)
+				: await createTask(res.target, { ...input, day: res.day }, position);
+		// The new id: an optimistic add swaps its temporary row for the real task.
+		return { id: task.id };
 	};
 }
 
+/**
+ * Check / uncheck a task. `done` (1|0) is the state the tap asked for — the row renders it as
+ * the opposite of what it shows — so two quick taps (or a retried request) never flip twice;
+ * without it (an old form) the task's current state flips.
+ */
 export async function toggleTaskAction({ request }: { request: Request }) {
-	const id = await taskIdFrom(request);
-	const task = id ? await getTask(id) : undefined;
+	const form = await request.formData();
+	const raw = formStr(form, 'taskId');
+	const wanted = formStr(form, 'done');
+	if (!isUuid(raw)) return;
+	if (wanted === '1' || wanted === '0') return void (await setTaskDone(raw, wanted === '1'));
+	const task = await getTask(raw);
 	if (task) await setTaskDone(task.id, task.doneAt === null);
 }
 
