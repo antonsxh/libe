@@ -76,6 +76,10 @@
 
 	function close() {
 		if (!open) return;
+		// An item that removes its own row (optimistic move/delete) pauses this component in
+		// the row's outro: `open = false` would only take effect once the fade ends, and the
+		// portalled popover would linger over the list (and catch the next tap) meanwhile.
+		pop?.remove();
 		open = false;
 		pos = null;
 		onclose?.();

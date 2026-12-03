@@ -190,6 +190,8 @@ test('"All to today" appends every overdue task in display order; Tomorrow and B
 	};
 	let done = actionDone(page, 'overdueTo');
 	await menu(later.title, 'Move to tomorrow');
+	// Closed on the tap, not after the row's fade-out (it caught the next ⋯ tap meanwhile).
+	expect(await page.getByRole('menu').count()).toBe(0);
 	await done;
 	done = actionDone(page, 'toBacklog');
 	await menu(parked.title, 'Move to backlog');
