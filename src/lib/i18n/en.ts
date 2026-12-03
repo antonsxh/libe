@@ -253,6 +253,9 @@ export const en = {
 		openBacklog: 'Open backlog tasks',
 		collapseBacklog: 'Collapse backlog',
 		expandBacklog: 'Expand backlog',
+		/** The current week's past days fold into narrow strips: "Show Monday, Nov 30 · 2 open". */
+		expandDay: (day: string, open: number) => `Show ${day} · ${open} open`,
+		collapseDay: (day: string) => `Collapse ${day}`,
 		/** Phones: under an empty day's list. */
 		emptyDayHint: 'Add a task, or pull one from the backlog.',
 		hasOpenTasks: 'open tasks',

@@ -240,6 +240,9 @@ test("Plan: the rail's Overdue group drags onto a day; past-day cards carry the 
 	// Yesterday's week: the open card is marked, the done one is not.
 	await gotoLive(page, `/plan?week=${mondayOf(yesterday)}`);
 	const col = page.locator(`.col[data-day="${yesterday}"]`);
+	// In the current week past days are folded into strips: unfold yesterday first.
+	if (mondayOf(yesterday) === mondayOf(day))
+		await col.getByRole('button', { name: /^Show / }).click();
 	await expect(col.locator('li.task', { hasText: late.title })).toContainText('Overdue');
 	await expect(col.locator('li.task', { hasText: finished.title })).not.toContainText('Overdue');
 

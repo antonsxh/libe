@@ -241,6 +241,8 @@ export const de: Messages = {
 		openBacklog: 'Offene Aufgaben im Backlog',
 		collapseBacklog: 'Backlog einklappen',
 		expandBacklog: 'Backlog ausklappen',
+		expandDay: (day, open) => `${day} zeigen · ${open} offen`,
+		collapseDay: (day) => `${day} einklappen`,
 		emptyDayHint: 'Füge eine Aufgabe hinzu oder hol dir eine aus dem Backlog.',
 		hasOpenTasks: 'offene Aufgaben',
 		emptyWeek: {

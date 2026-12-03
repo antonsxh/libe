@@ -266,8 +266,11 @@
 	--segmented-thumb: color-mix(in srgb, var(--text) 16%, var(--surface)); /* selected segment */
 	--segmented-shadow: 0 1px 3px rgb(var(--shadow-color) / 0.45);
 	--segmented-h: 32px;
-	--plan-col-w: 252px; /* Plan board: a day column … */
-	--plan-rail-w: 240px; /* … and the backlog rail */
+	--plan-col-w: 252px; /* Plan board: a day column's preferred width (shrinks to fit) … */
+	--plan-col-min: 160px; /* … never narrower (the board scrolls instead) … */
+	--plan-col-max: 340px; /* … nor wider, */
+	--plan-strip-w: 48px; /* a folded past day of the current week, */
+	--plan-rail-w: 240px; /* and the backlog rail */
 	/* Round icon buttons of a page toolbar (Plan, Calendar: ‹ › filter, backlog). */
 	--toolbar-btn: 34px;
 	--toolbar-btn-bg: var(--surface-2);
