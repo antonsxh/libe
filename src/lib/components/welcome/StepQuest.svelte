@@ -28,7 +28,8 @@
 	const q = $derived(t.onboarding.quest);
 	const id = $props.id();
 
-	// svelte-ignore state_referenced_locally — seeded once (echo after a failed submit, or the created pair).
+	// svelte-ignore state_referenced_locally — seeded once (echo after a failed submit, or the
+	// created pair).
 	let name = $state(echo?.name ?? task?.questName ?? '');
 	// svelte-ignore state_referenced_locally
 	let color = $state(echo?.color ?? task?.questColor ?? 'teal');

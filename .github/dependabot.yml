@@ -1,5 +1,5 @@
 # Weekly dependency updates, grouped so each ecosystem opens at most two PRs per week (all
-# minor + patch bumps together, all majors together). See CLAUDE.md "CI and releases".
+# minor + patch bumps together, all majors together).
 #
 # Not covered (Dependabot cannot): Nix flake inputs (`flake.lock`, updated by hand),
 # `packageManager` (Bun), and the `oven/bun` image tag in the Dockerfile, which has to stay on

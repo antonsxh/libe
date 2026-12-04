@@ -124,3 +124,21 @@ test('German texts use real umlauts, not ae/oe/ue transliterations', () => {
 	);
 	expect(suspicious).toEqual([]);
 });
+
+describe('German copy', () => {
+	const source = Bun.file(new URL('./de.ts', import.meta.url)).text();
+
+	test('addresses the reader as „du“, never formally', async () => {
+		expect((await source).match(/\b\p{L}+(?:en|n) Sie\b|\bIhnen\b/gu)).toBeNull();
+	});
+
+	test('uses real umlauts', async () => {
+		expect(
+			(await source).match(/\b(fuer|ueber|zurueck|loesch|aender|waehl|oeffn)\p{L}*/giu)
+		).toBeNull();
+	});
+
+	test('tasks without a quest are „Sonstiges“, one word everywhere', async () => {
+		expect((await source).match(/['„`](Andere|Anderes|Sonstige)['“`]/g)).toBeNull();
+	});
+});

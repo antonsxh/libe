@@ -1,5 +1,5 @@
 /**
- * libe end-to-end suite — see AGENTS.md "End-to-end tests".
+ * libe end-to-end suite.
  *
  *   bun run test:e2e           desktop project (everything except @mobile-only)
  *   bun run test:e2e:mobile    iPhone + iPad emulation (tests tagged @mobile / @mobile-only)

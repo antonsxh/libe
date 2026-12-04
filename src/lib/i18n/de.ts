@@ -1,7 +1,8 @@
 /**
  * Deutsche UI-Texte — gleiche Schlüssel wie `en.ts` (Typ `Messages`; fehlende oder
  * zusätzliche Schlüssel brechen `bun run check`). Informelles „du“, typografische
- * Anführungszeichen „…“, Gedankenstrich –, Auslassungspunkte nach geschütztem Leerzeichen (U+00A0, „Speichern …“ – bricht nicht um),
+ * Anführungszeichen „…“, Gedankenstrich –, Auslassungspunkte nach geschütztem Leerzeichen (U+00A0,
+ * „Speichern …“ – bricht nicht um),
  * schmales geschütztes Leerzeichen vor Einheiten (` `).
  */
 import { DEVICE_NAME_MAX } from '#lib/auth.ts';

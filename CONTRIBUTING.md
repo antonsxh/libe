@@ -45,22 +45,11 @@ dependencies — see [`docs/TAURI.md`](docs/TAURI.md). You only need it when you
 
 ## How the code is organised
 
-**Read [`AGENTS.md`](AGENTS.md) before changing code.** It is the project's single source of
-conventions (for humans and coding agents alike): stack, folder layout, data flow, styling,
-i18n, testing rules. [`docs/ROADMAP.md`](docs/ROADMAP.md) has the data model and the decisions
-behind it. The short version:
-
-- **Svelte 5 runes only**, **SvelteKit 3** (config in `vite.config.ts`, `#lib/...` imports with
-  file extensions — not `$lib`), Bun, Drizzle ORM + Postgres.
-- **The server is the source of truth.** Read in `load`, write through form actions or
-  `src/routes/api/**`, validate on the server. No client-only data.
-- **No Tailwind / UI kit.** Use the CSS tokens in `src/lib/styles/tokens.css` and scoped
-  `<style>`; icons from `@lucide/svelte`. Check `/styleguide` in the running app first.
-- **Every user-visible string** goes into both `src/lib/i18n/en.ts` and `de.ts`.
-- **Database changes**: edit `src/lib/server/db/schema.ts`, then
-  `bun run db:generate --name <short_name>` and commit the new migration. Never edit a migration
-  that is already on `main`.
-- Layouts must work down to ~375 px wide and on touch screens.
+Conventions are checks, not a style guide: `bun run check` and `bun run test`
+(`scripts/conventions.ts`, `scripts/repo.test.ts`) tell you what to change and why.
+[`AGENTS.md`](AGENTS.md) holds the few judgement calls no check can make — for humans and coding
+agents alike. After editing `src/lib/server/db/schema.ts`, run
+`bun run db:generate --name <short_name>` and commit the new migration.
 
 ## Before you open a pull request
 
@@ -83,8 +72,7 @@ Tests:
 - Add **unit tests** (`*.test.ts` next to the code) for non-trivial pure logic — date math,
   timers, ordering, aggregations.
 - New behaviour gets an **e2e test** in `e2e/specs/`. The suite is meant to stay small and
-  trustworthy; please follow the rules in [`AGENTS.md`](AGENTS.md) → "End-to-end tests" (assert
-  behaviour after a server round-trip, create your own data with `uid()`, no fixed sleeps).
+  trustworthy: assert behaviour after a server round-trip and create your own data with `uid()`.
 - A bug fix should come with a test that fails without the fix.
 
 ## Pull requests

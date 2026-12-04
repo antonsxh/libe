@@ -13,8 +13,7 @@
 <p align="center">
   <a href="#quick-start">Install</a> ·
   <a href="https://github.com/antonsxh/libe/releases">Desktop app</a> ·
-  <a href="docs/SELF_HOSTING.md">Self-hosting guide</a> ·
-  <a href="docs/ROADMAP.md">Roadmap</a>
+  <a href="docs/SELF_HOSTING.md">Self-hosting guide</a>
 </p>
 
 <p align="center">
@@ -102,4 +101,4 @@ SvelteKit · Svelte 5 · Bun · Postgres with Drizzle · Tauri 2 · Nix
 ## Contributing
 
 Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the development
-setup, [AGENTS.md](AGENTS.md) the conventions and [docs/ROADMAP.md](docs/ROADMAP.md) the plan.
+setup.

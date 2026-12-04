@@ -70,56 +70,10 @@ and the session exchange is a same-origin `fetch` in the webview.
 
 ## Speed
 
-Measured on the Linux dev box (debug build, WebKitGTK 2.52 under Xvfb, NVIDIA GTX 1050 Ti
-without a usable GL — so WebKit's GPU path ran on Mesa's software rasteriser), the production
-server on the same machine behind a TCP proxy that adds latency (RTT = 0 / 100 / 200 ms; a real
-HTTPS server adds one more round trip for TLS). Times from launching the app (including the
-WebDriver session, ~1.4–1.7 s of it) to Home's first contentful paint; tab switch = click in the
-nav until the new page is painted (first visit of Plan / median of later switches).
-
-| RTT    | Warm start, first paint: before → after | Home live (timer stream) | First visit of Plan | Later tab switch (Plan) |
-| ------ | --------------------------------------- | ------------------------ | ------------------- | ----------------------- |
-| 0 ms   | 2474 → 1623 ms                          | 3055 → 2291 ms           | 2498 → 388 ms       | 254 → 240 ms            |
-| 100 ms | 3024 → 1769 ms                          | 3601 → 2430 ms           | 2734 → 788 ms       | 353 → 345 ms            |
-| 200 ms | 3753 → 1958 ms                          | 4519 → 2828 ms           | 2906 → 1187 ms      | 457 → 451 ms            |
-
-What made the difference:
-
-- **One navigation per start.** Before, every start waited for Rust's token check, then loaded
-  `/pair/session` (hydrated the whole app just to `POST /api/pair/session`) and only then `/`:
-  four round trips and a second page load before anything of libe showed. Now the webview
-  opens `{server}/` at once; the token check runs alongside and only matters when the server
-  is unreachable. The bootstrap is left for pairing and for a lost cookie (the server's
-  redirect to `/pair` → navigation guard → `recover`).
-- **The first paint no longer waits for the font.** WebKit holds the first paint of a page
-  until its web font is there, and Geist was only requested once the first layout needed it
-  (~0.75 s on a cold start). Every page now preloads the Latin Geist subset
-  (`src/lib/preload.ts`, `preload` in `hooks.server.ts`) — this also helps Safari/iOS.
-- **WebKit's DMA-BUF renderer on machines where it is slow** (`src/rendering.rs`, Linux
-  only): with NVIDIA's proprietary driver (`/proc/driver/nvidia/version`) or without a GPU
-  render node (`/dev/dri/renderD*`), the app sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` before
-  WebKit starts. On the dev box that cut the first paint of a new page from 2.5 s to 0.4 s
-  (software GL compiles shaders on the CPU) and every start by ~0.2 s. Intel/AMD/nouveau
-  machines keep WebKit's default. A value you set yourself wins
-  (`WEBKIT_DISABLE_DMABUF_RENDERER=0 libe` keeps the renderer, `=1` turns it off anywhere);
-  `WEBKIT_DISABLE_COMPOSITING_MODE` measured the same as the DMA-BUF switch here, so the app
-  leaves it alone.
-- **Caching.** The webview's data directory is persistent (cookies, HTTP cache, local
-  storage). The server sends the hashed build files (`/_app/immutable/**`) with
-  `Cache-Control: public, max-age=31536000, immutable` (adapter-node), so after the first
-  start every script, style and font comes from WebKit's disk cache — a warm start fetched
-  only the page itself and the timer stream (plus the token check from Rust). The desktop app registers **no service
-  worker** and removes one an earlier version left: it has no Web Push, its own offline page,
-  and the worker only routed every file through itself (~0.1 s per start) and re-downloaded
-  the whole build in the background after each server update.
-- **Not slow, not changed**: tab switches cost one round trip for the page data
-  (`__data.json`, 25–45 ms on the server) plus rendering; links already preload data and
-  code on hover (`data-sveltekit-preload-data="hover"`), which hides that round trip behind
-  the mouse moving to the click.
-
-The table is a debug build on software rendering; on a desktop with a GPU and the release
-build every figure is smaller, but the round trips saved per start (three, plus the second
-page load) are the same — the further away the server, the bigger the gain.
+A paired start is one navigation to `{server}/`; the token check runs alongside. On Linux with
+NVIDIA's proprietary driver, or without a GPU render node, the app turns WebKit's DMA-BUF renderer
+off (`src-tauri/src/rendering.rs`). A value you set yourself wins:
+`WEBKIT_DISABLE_DMABUF_RENDERER=0 libe` keeps the renderer, `=1` turns it off anywhere.
 
 ## Prerequisites
 
@@ -177,36 +131,10 @@ The release build is not code-signed. macOS Gatekeeper: right-click the app → 
 4. The device shows up in **Settings → Devices** as "Desktop app". Revoking it there signs the
    app out within seconds (open timer stream closes, next request goes to the pairing screen).
 
-## What was verified (on the Linux dev box) and what you still need to check
+## Manual checks
 
-Built and tested here (Linux x86-64, WebKitGTK 2.52, Rust 1.100, Tauri 2.12.7):
-
-- `cargo build` (debug) with 0 warnings, `cargo clippy --all-targets -- -D warnings` clean,
-  `cargo fmt --check` clean, `cargo test` (address/code normalisation) green, `Cargo.lock`
-  committed. `bun run tauri:build -- --bundles deb` produced `libe_0.1.0_amd64.deb` (2.6 MB, depends on
-  `libwebkit2gtk-4.1-0`, `libgtk-3-0`, ships a `.desktop` entry + icons); the release binary
-  starts under Xvfb and, without a Secret Service, shows "Could not read the keychain…" on the
-  pairing page (and would undo a pairing whose token it can't store) instead of crashing.
-- End-to-end with **tauri-driver + WebKitWebDriver under Xvfb** against a local server —
-  in the repo as `bun run test:tauri` (`e2e/tauri/tauri.spec.ts`; builds the debug app, starts
-  its own server on `libe_e2e_tauri`, runs under `xvfb-run`): first start shows the pairing page; a wrong code shows the server's message;
-  pairing lands on Home with a live timer stream and the device has kind `tauri`; in-app
-  navigation keeps the session; restarting the app goes straight to Home without the
-  session bootstrap (one navigation), a lost cookie is restored through the bootstrap on the
-  next start, a device revoked while the app was closed starts on the pairing page, and the
-  app runs without a service worker (an earlier one is removed); revoking the device in Settings brings the running app back to the pairing page
-  (credentials deleted, server pre-filled); the window has **no menu bar** (the webview fills
-  the window); Settings → Desktop app → **Change server / Unpair…** (inline confirmation)
-  returns to the pairing page with the server pre-filled and revokes the device on the server;
-  with the server down the app shows "Can't reach your server" (within seconds) and **Retry**
-  works once it is back; **Ctrl+R** reloads and **Ctrl+Q** quits, both on libe's pages and on the pairing page. (The in-repo spec found that the server-side revoke of **Unpair** had silently
-  failed: a bodyless `DELETE /api/pair/session` from Rust is rejected by SvelteKit's CSRF check
-  with 403 — the app now sends a JSON body.)
-- **Keychain not tested**: the headless box has no Secret Service daemon, so the debug build
-  was pointed at a file via `LIBE_TAURI_CREDENTIALS_FILE` (honoured **only in debug builds**;
-  release builds always use the keychain).
-
-Please check on your machine (macOS / Windows / a Linux desktop):
+`bun run test:tauri` covers pairing, restarts, revocation, unpairing, shortcuts and updates on
+Linux. It can't cover a real keychain or other platforms; check those on your machine:
 
 - [ ] `bun run tauri:build` succeeds and the installer/app starts (macOS: unsigned app → right-click → Open).
 - [ ] First start shows the pairing page (dark, no white flash); pairing with a fresh code opens libe.

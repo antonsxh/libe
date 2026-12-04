@@ -1,6 +1,6 @@
 name: Checks
 
-# The full quality gate (AGENTS.md "Definition of done"), shared by ci.yml (pull requests,
+# The full quality gate, shared by ci.yml (pull requests,
 # pushes to main) and release.yml (every release waits for it). Keep both callers in mind
 # when changing a job here.
 

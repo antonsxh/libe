@@ -8,8 +8,10 @@
 
 	/**
 	 * Phones only (≤ 720px): Mon–Sun of the shown week as weekday initial + date number. The
-	 * selected day sits on a pill that slides between days; today's number is in the accent colour; at most
-	 * one dot per day (`marked`; overdue days — `alerts` — in the overdue colour). Links (`hrefFor`) work without JS; with JS `onselect`
+	 * selected day sits on a pill that slides between days; today's number is in the accent colour;
+	 * at most
+	 * one dot per day (`marked`; overdue days — `alerts` — in the overdue colour). Links (`hrefFor`)
+	 * work without JS; with JS `onselect`
 	 * navigates in place (the page decides how). With `onweek`, swiping the strip sideways
 	 * steps a week (left → next, right → previous; the page keeps the weekday) and the new
 	 * week slides in from its side (`#lib/swipe.ts` rules, like the day swipe below it).

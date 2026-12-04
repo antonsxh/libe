@@ -18,7 +18,8 @@
 
 	/**
 	 * Overdue tasks as rows (Home's Overdue group, Plan's rail and phone sheet): done check,
-	 * title, quest pill (Home: "● quest" under the title), age ("yesterday" / "since Wed, Nov 18"), an inline "Today" and a ⋯ menu with
+	 * title, quest pill (Home: "● quest" under the title), age ("yesterday" / "since Wed, Nov 18"),
+	 * an inline "Today" and a ⋯ menu with
 	 * Tomorrow, Backlog and Delete. Every way out is an explicit server action (shared
 	 * `task-actions.ts`: `overdueTo`, `toggle`, `toBacklog`, `deleteTask`).
 	 */
