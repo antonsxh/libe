@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
+	import { formAction } from '#lib/form-action.ts';
 	import { RotateCcw, Trash2 } from '@lucide/svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import Sparkline from '#lib/components/Sparkline.svelte';
@@ -89,7 +89,7 @@
 						{/if}
 						<form
 							method="POST"
-							action={closed ? '?/reopen' : '?/close'}
+							action={formAction(closed ? 'reopen' : 'close')}
 							use:enhance={() => close()}
 						>
 							<input type="hidden" name="questId" value={quest.id} />

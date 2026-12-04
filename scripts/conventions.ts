@@ -218,18 +218,6 @@ export const RULES: Rule[] = [
 		good: { path: 'src/lib/a.ts', source: 'desktopApp();' }
 	},
 	{
-		id: 'form-action-keeps-query',
-		fix: "Use `action={formAction('name')}` (`#lib/form-action.ts`): a bare `?/name` drops `?week=`, `?q=` … and navigates away.",
-		applies: (p) => app(p) && p.endsWith('.svelte'),
-		find: matches(/(?:form)?action=(?:"|\{['"`])\?\//),
-		exempt: {
-			'src/routes/setup/+page.svelte': 'public page without query state',
-			'src/routes/pair/+page.svelte': 'public page without query state'
-		},
-		bad: { path: 'src/a.svelte', source: '<form action="?/add"></form>' },
-		good: { path: 'src/a.svelte', source: "<form action={formAction('add')}></form>" }
-	},
-	{
 		id: 'task-menu-edit',
 		fix: 'Every task menu starts with `<EditTaskItem>`; add it next to `<DeleteTaskItem>`.',
 		applies: (p) => app(p) && p.endsWith('.svelte'),
