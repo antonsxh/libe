@@ -105,7 +105,8 @@
 	onclosed={onclose}
 	title={isEdit ? t.home.block.titleEdit : t.home.block.titleNew}
 >
-	<!-- The delete form must stay outside the edit form (no nested <form>); buttons attach via `form=`. -->
+	<!-- The delete form must stay outside the edit form (no nested <form>); buttons attach via
+	     `form=`. -->
 	<form
 		id="block-form"
 		method="POST"

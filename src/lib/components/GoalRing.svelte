@@ -118,7 +118,8 @@
 		width: 60%;
 		height: 60%;
 	}
-	/* … or a small badge on the tab ring's lower right (45°, clear of the label), so the Home icon stays. */
+	/* … or a small badge on the tab ring's lower right (45°, clear of the label), so the Home icon
+	   stays. */
 	.tab .check {
 		position: absolute;
 		left: calc(50% + var(--goal-badge-offset) - var(--goal-badge) / 2);

@@ -20,7 +20,10 @@
 		variant?: 'default' | 'toolbar';
 		/** Params about days of the shown week, dropped by week links (Plan's `other`). */
 		weekScoped?: readonly string[];
-		/** Extra controls before (toolbar) / after (default) the week controls, in the caller's style scope. */
+		/**
+		 * Extra controls before (toolbar) / after (default) the week controls, in the caller's style
+		 * scope.
+		 */
 		children?: Snippet;
 	};
 	let {

@@ -74,6 +74,18 @@ describe('pipeline', () => {
 	});
 });
 
+describe('dependencies', () => {
+	test('no UI kit, CSS framework or chart library', async () => {
+		const pkg = JSON.parse(await read('package.json'));
+		const banned =
+			/tailwind|daisyui|flowbite|shadcn|bits-ui|melt-ui|skeletonlabs|chart\.js|echarts|^d3/;
+		expect(
+			Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((d) => banned.test(d)),
+			'Style with the tokens and scoped <style>; charts are plain divs/SVG.'
+		).toEqual([]);
+	});
+});
+
 describe('desktop updates', () => {
 	test('the updater public key never changes', async () => {
 		const conf = JSON.parse(await read('src-tauri/tauri.conf.json'));

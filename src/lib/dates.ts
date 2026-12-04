@@ -8,7 +8,10 @@ export type ISODay = string;
 
 const DAY_MS = 86_400_000;
 
-/** Today's date in the given IANA timezone (default: the runtime's timezone, i.e. `TZ` on the server). */
+/**
+ * Today's date in the given IANA timezone (default: the runtime's timezone, i.e. `TZ` on the
+ * server).
+ */
 export function todayISO(timeZone?: string, now: Date = new Date()): ISODay {
 	// en-CA formats as YYYY-MM-DD
 	return new Intl.DateTimeFormat('en-CA', {
@@ -122,7 +125,10 @@ export function daysBetween(a: ISODay, b: ISODay): number {
 	return Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / DAY_MS);
 }
 
-/** Format a day for display, e.g. `formatDayLabel('2026-10-15', { weekday: 'long', month: 'long', day: 'numeric' })`. */
+/**
+ * Format a day for display, e.g. `formatDayLabel('2026-10-15', { weekday: 'long', month: 'long',
+ * day: 'numeric' })`.
+ */
 export function formatDayLabel(
 	day: ISODay,
 	options: Intl.DateTimeFormatOptions,

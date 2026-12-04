@@ -260,7 +260,7 @@ export function addMutation(
 	form: FormData,
 	day: string | null,
 	quests: readonly QuestChoice[],
-	now = new Date()
+	{ now = new Date() }: { now?: Date } = {}
 ): Extract<TaskMutation<TaskWithQuest>, { type: 'add' }> | null {
 	const title = validateTaskTitle(String(form.get('title') ?? ''));
 	const duration = parseTaskDuration(String(form.get('duration') ?? ''));

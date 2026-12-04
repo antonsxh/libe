@@ -60,7 +60,10 @@ export async function requireQuestTarget(
 		: { ok: false, error: 'questNotFound' };
 }
 
-/** Like {@link requireQuestTarget}, but `'other'`/empty selects kind `other` (Home's add row, Plan, backlogs). */
+/**
+ * Like {@link requireQuestTarget}, but `'other'`/empty selects kind `other` (Home's add row, Plan,
+ * backlogs).
+ */
 export async function optionalQuestTarget(
 	questId: string
 ): Promise<{ ok: true; target: TaskTarget } | { ok: false; error: ErrorCode }> {

@@ -276,6 +276,20 @@ export const RULES: Rule[] = [
 		}
 	},
 	{
+		id: 'comment-width',
+		fix: 'Wrap comment lines at 105 columns (Prettier wraps code, not comments).',
+		applies: (p) => app(p),
+		find: (s) =>
+			s.split('\n').flatMap((l, i) => {
+				const comment = /^\s*(\*|\/\/|\/\*|<!--)/.test(l) && !/https?:\/\//.test(l);
+				return comment && l.replaceAll('\t', '  ').length > 105
+					? [{ line: i + 1, text: l.trim().slice(0, 60) }]
+					: [];
+			}),
+		bad: { path: 'src/lib/a.ts', source: `// ${'word '.repeat(30)}` },
+		good: { path: 'src/lib/a.ts', source: '// short' }
+	},
+	{
 		id: 'root-layout-no-url',
 		fix: 'The root layout load must not read `url`: it would re-run on every navigation.',
 		applies: (p) => p === 'src/routes/+layout.server.ts',

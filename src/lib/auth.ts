@@ -138,7 +138,10 @@ export function isApiPath(pathname: string): boolean {
 	return pathname === '/api' || pathname.startsWith('/api/');
 }
 
-/** A same-origin path: starts with one `/`, no backslashes (browsers read `/\\evil` as `//evil`) or control characters. */
+/**
+ * A same-origin path: starts with one `/`, no backslashes (browsers read `/\\evil` as `//evil`) or
+ * control characters.
+ */
 export function isLocalPath(raw: unknown): raw is string {
 	return (
 		typeof raw === 'string' &&

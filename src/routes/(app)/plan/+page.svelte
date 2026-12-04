@@ -135,7 +135,10 @@
 	function selectDay(day: string) {
 		return goto(dayLink(day), { reset: false, replace: true });
 	}
-	/** Swiping the day strip: the same weekday of the previous / next week (a new history entry, like ‹ ›). */
+	/**
+	 * Swiping the day strip: the same weekday of the previous / next week (a new history entry, like
+	 * ‹ ›).
+	 */
 	function stepWeek(delta: -1 | 1) {
 		return goto(dayLink(addDays(selected, 7 * delta)), { reset: false });
 	}
