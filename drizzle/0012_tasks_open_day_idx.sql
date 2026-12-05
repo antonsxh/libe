@@ -1,0 +1,1 @@
+CREATE INDEX "tasks_open_day_idx" ON "tasks" USING btree ("day") WHERE "tasks"."done_at" IS NULL;

@@ -4,7 +4,15 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, gotoLive, actionDone, reloadLive } from '../support/fixtures.ts';
-import { addDays, createQuest, createSession, createTask, today, uid } from '../support/db.ts';
+import {
+	addDays,
+	createQuest,
+	createSession,
+	createTask,
+	mondayOf,
+	today,
+	uid
+} from '../support/db.ts';
 
 const card = (page: Page, name: string) => page.locator('.quest-card', { hasText: name });
 /**
@@ -360,4 +368,41 @@ test('quest card shows logged hours of this week and this quarter', async ({ pag
 	const c = card(page, quest.name);
 	await expect(c.locator('.week-row')).toHaveText(/1\.5h\s*\/ 4h/);
 	await expect(c.locator('.quarter')).toHaveText(`${same ? '2.5h' : '1.5h'} this quarter`);
+});
+
+test('quest card hours are windowed: quarter start and oldest sparkline week count, 100 days ago does not', async ({
+	page,
+	sql
+}) => {
+	const quest = await createQuest(sql, { name: `Window quest ${uid()}` });
+	const task = await createTask(sql, { title: `Window task ${uid()}`, questId: quest.id });
+	const day = await today(sql);
+	const [y, m] = day.split('-').map(Number);
+	const quarterStart = `${y}-${String(Math.floor((m - 1) / 3) * 3 + 1).padStart(2, '0')}-01`;
+	const oldestMonday = addDays(mondayOf(day), -49);
+	await createSession(sql, { taskId: task.id, day: quarterStart, start: '09:00', minutes: 60 });
+	await createSession(sql, { taskId: task.id, day: oldestMonday, start: '09:00', minutes: 60 });
+	await createSession(sql, {
+		taskId: task.id,
+		day: addDays(day, -100),
+		start: '09:00',
+		minutes: 60
+	});
+
+	await gotoLive(page, '/quests');
+	const c = card(page, quest.name);
+	// The query stops at the earlier of quarter start and oldest sparkline Monday, so the
+	// quarter-start session always counts; the Monday session joins the quarter only when
+	// it falls inside it. 100 days ago is outside every window.
+	const quarterH = oldestMonday >= quarterStart ? '2h' : '1h';
+	await expect(c.locator('.quarter')).toHaveText(`${quarterH} this quarter`);
+	// The oldest sparkline week always holds the Monday session, so the line is not flat.
+	const points = (await c.locator('.sparkline polyline').getAttribute('points')) ?? '';
+	const ys = new Set(
+		points
+			.split(' ')
+			.map((p) => p.split(',')[1])
+			.filter(Boolean)
+	);
+	expect(ys.size).toBeGreaterThan(1);
 });

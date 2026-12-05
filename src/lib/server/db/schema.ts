@@ -11,6 +11,7 @@
  */
 import { relations, sql } from 'drizzle-orm';
 import {
+	bigint,
 	boolean,
 	check,
 	date,
@@ -120,6 +121,11 @@ export const tasks = pgTable(
 	},
 	(t) => [
 		index('tasks_day_idx').on(t.day),
+		// Partial index for the "not done" queries (taskCounts, listOverdue, listPickTasks):
+		// they all filter `done_at IS NULL`, so the index stays small and covers the open tasks.
+		index('tasks_open_day_idx')
+			.on(t.day)
+			.where(sql`${t.doneAt} IS NULL`),
 		index('tasks_quest_idx').on(t.questId),
 		uniqueIndex('tasks_series_occurrence_idx').on(t.seriesId, t.occurrenceDay),
 		check(
@@ -298,6 +304,21 @@ export const settings = pgTable(
 		)
 	]
 );
+
+// ─── Cache invalidation ──────────────────────────────────────────────────────
+
+/**
+ * Monotone counters for cached server aggregates (`#lib/server/streak.ts`): a row-level
+ * trigger on `sessions` (custom migration `sessions_version_trigger`) bumps `'sessions'`
+ * whenever a completed session is inserted, edited or deleted — cascade deletes included —
+ * so a primary-key read replaces an aggregate fingerprint as the cache key. Rows that are
+ * neither (now) completed never bump: pausing or resuming a running timer changes nothing
+ * the cache reads.
+ */
+export const dataVersions = pgTable('data_versions', {
+	name: text('name').primaryKey(),
+	version: bigint('version', { mode: 'number' }).notNull().default(0)
+});
 
 // ─── Devices & pairing (M7) ─────────────────────────────────────────────────
 

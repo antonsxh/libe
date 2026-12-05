@@ -192,9 +192,9 @@ export async function listOverdue(today: string): Promise<TaskWithQuest[]> {
 }
 
 /**
- * Root layout counts in one query on `tasks_day_idx`: `overdue` (the nav dot) and `badge` =
- * today's open tasks + overdue ones (the app icon badge, also sent in push payloads). Both
- * leave out closed quests' tasks, like the lists.
+ * Root layout counts in one query on `tasks_open_day_idx`: `overdue` (the nav dot) and
+ * `badge` = today's open tasks + overdue ones (the app icon badge, also sent in push
+ * payloads). Both leave out closed quests' tasks, like the lists.
  */
 export async function taskCounts(today: string): Promise<{ overdue: number; badge: number }> {
 	const [row] = await db
@@ -248,9 +248,17 @@ export async function rescheduleOverdue(
 			rows,
 			Object.fromEntries(bounds.map((b) => [b.kind, b.max === null ? null : Number(b.max)]))
 		);
-		for (const [id, order] of orders) {
-			await tx.update(tasks).set({ day, order }).where(eq(tasks.id, id));
-		}
+		// One set-based UPDATE (like `renumber`) instead of one per task; no unique
+		// constraint involves `day` or `sort_order`, so the whole batch can move at once.
+		const values = sql.join(
+			[...orders].map(([id, order]) => sql`(${id}::uuid, ${day}::date, ${order}::int)`),
+			sql`, `
+		);
+		await tx.execute(
+			sql`update ${tasks} set day = v.d, sort_order = v.ord
+				from (values ${values}) as v(id, d, ord)
+				where ${tasks.id} = v.id`
+		);
 		return rows.length;
 	});
 }

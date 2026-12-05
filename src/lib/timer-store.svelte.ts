@@ -41,6 +41,12 @@ export type ActResult = { ok: true } | { ok: false; code: string; error: string 
 const STREAM_URL = '/api/timer/stream';
 const API_URL = '/api/timer';
 const TICK_MS = 250;
+/**
+ * Idle keep-alive: with no active timer the clock only advances about every IDLE_TICK_MS —
+ * the live deriveds (goal ring, streak) do not need 4 Hz, only the day roll-over and the
+ * resumption matter (`apply()` resets `clientNow` when a snapshot arrives).
+ */
+const IDLE_TICK_MS = 15_000;
 const MAX_BACKOFF_MS = 30_000;
 /** Hidden longer than this → also refresh page data when coming back. */
 const LONG_HIDDEN_MS = 5 * 60_000;
@@ -194,7 +200,13 @@ export class TimerStore {
 		window.addEventListener('beforeunload', onUnload);
 
 		const tick = setInterval(() => {
-			this.clientNow = Date.now();
+			// Idle gating: with no timer the clock only advances every IDLE_TICK_MS (the
+			// deriveds that read `serverNow` then re-run ~once per 15 s instead of 4×/s).
+			// `apply()` resets `clientNow` when a snapshot arrives, so a starting timer is
+			// live again at once; the keep-alive tick still crosses midnight.
+			if (this.snapshot.timer || Date.now() - this.clientNow >= IDLE_TICK_MS) {
+				this.clientNow = Date.now();
+			}
 			this.#maybeNudge();
 		}, TICK_MS);
 

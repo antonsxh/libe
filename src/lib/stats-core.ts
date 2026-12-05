@@ -119,6 +119,18 @@ export interface AggregateResult {
 	quarterTotalH: number;
 }
 
+/**
+ * The earliest day whose sessions can still change {@link aggregateQuestStats}: the earlier of
+ * the quarter start and the first sparkline week. A session that started before it feeds no
+ * field (week, quarter, sparkline), so `server/stats.ts` bounds its query at it. Quests whose
+ * only sessions are older than the window then lose their (all-zero) stats entry.
+ */
+export function hoursWindowStart(today: ISODay, weeks = SPARKLINE_WEEKS): ISODay {
+	const quarterStart = startOfQuarter(today);
+	const oldestMonday = addDays(startOfWeek(today), -7 * (weeks - 1));
+	return quarterStart < oldestMonday ? quarterStart : oldestMonday;
+}
+
 /** Bucket completed sessions into per-quest week/quarter/sparkline hours. */
 export function aggregateQuestStats(
 	rows: SessionRow[],

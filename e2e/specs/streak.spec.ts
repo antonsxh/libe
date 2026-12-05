@@ -217,3 +217,79 @@ test('a running timer crossing the goal flips pending to active live, with the 7
 	await avatar(page).click();
 	await expect(page.getByTestId('menu-streak')).toHaveText('7 days in a row · Longest: 7 days');
 });
+
+test('the streak cache invalidates: past session inserts, edits and cascade deletes change it', async ({
+	page,
+	sql,
+	api
+}) => {
+	// One qualifying day yesterday: the current streak is 1.
+	const { task, day } = await qualifyingDays(sql, [-1]);
+	await gotoLive(page, '/');
+	await expect(chip(page)).toHaveText('1 day in a row');
+
+	// Logging an *older* session (an INSERT of a completed row) extends the streak: the
+	// cached base must not survive the change (the `sessions` version trigger bumps).
+	await createSession(sql, {
+		taskId: task.id,
+		day: addDays(day, -2),
+		start: '00:05',
+		minutes: GOAL
+	});
+	await reloadLive(page);
+	await expect(chip(page)).toHaveText('2 days in a row');
+
+	// Editing a past session (an UPDATE of a completed row) can take a day away: shrinking
+	// the older session to 30 minutes drops it below the goal, the streak falls back to 1.
+	const [older] = await sql`
+		select id from sessions s
+		where s.task_id = ${task.id}
+			and (s.started_at at time zone 'Europe/Berlin')::date = ${addDays(day, -2)}::date`;
+	const res = await api.patch(`/api/sessions/${older.id}`, {
+		data: {
+			taskId: task.id,
+			day: addDays(day, -2),
+			start: '09:00',
+			endDay: addDays(day, -2),
+			end: '09:30'
+		}
+	});
+	expect(res.ok()).toBeTruthy();
+	await reloadLive(page);
+	await expect(chip(page)).toHaveText('1 day in a row');
+
+	// Deleting the task cascades to its sessions (DELETEs of completed rows): the streak resets.
+	await sql`delete from tasks where id = ${task.id}`;
+	await reloadLive(page);
+	await expect(chip(page)).toHaveText('No streak yet');
+});
+
+test('pausing a running timer does not bump the sessions version; completing does', async ({
+	page,
+	sql,
+	api
+}) => {
+	const version = async (): Promise<number> => {
+		const [r] = await sql`
+			select coalesce((select version from data_versions where name = 'sessions'), 0)::int as v`;
+		return r.v;
+	};
+
+	// A qualifying day yesterday: the streak base is cached, and the version is ≥ 1.
+	const { task } = await qualifyingDays(sql, [-1]);
+	await gotoLive(page, '/');
+	await expect(chip(page)).toHaveText('1 day in a row');
+	const before = await version();
+	expect(before).toBeGreaterThan(0);
+
+	// Start, pause and resume only touch the *running* row — none of it is something the
+	// streak reads, so the version (and with it the cached base) must not change.
+	await timerCmd(api, { action: 'start', taskId: task.id, mode: 'focus', plannedMin: 30 });
+	await timerCmd(api, { action: 'pause' });
+	await timerCmd(api, { action: 'resume' });
+	expect(await version()).toBe(before);
+
+	// Completing writes a completed row: the version bumps and the cache key changes.
+	await timerCmd(api, { action: 'complete' });
+	await expect.poll(version).toBeGreaterThan(before);
+});

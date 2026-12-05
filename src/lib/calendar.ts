@@ -8,7 +8,7 @@
  * that falls on it (pauses are spread proportionally over the span). This differs from the
  * stats elsewhere (Home, Quests), which attribute a whole session to the day of `started_at`.
  */
-import { formatDayLabel, type ISODay } from '#lib/dates.ts';
+import { formatDayLabel, todayISO, type ISODay } from '#lib/dates.ts';
 import { dayBounds } from '#lib/manual-log.ts';
 import { layoutBlocks } from '#lib/timeline.ts';
 import { coversDay, type FeedEvent } from '#lib/calendar-feeds.ts';
@@ -263,15 +263,9 @@ export function sessionSpanLabel(
 	timeZone?: string,
 	locale = 'en-US'
 ): string {
-	const day = (ms: number) =>
-		new Intl.DateTimeFormat('en-CA', {
-			timeZone,
-			year: 'numeric',
-			month: '2-digit',
-			day: '2-digit'
-		}).format(new Date(ms));
-	const a = day(s.startedAt);
-	const b = day(s.endedAt - 1);
+	// en-CA, 2-digit year/month/day — the cached `todayISO` formatter (same output as before).
+	const a = todayISO(timeZone, new Date(s.startedAt));
+	const b = todayISO(timeZone, new Date(s.endedAt - 1));
 	if (a === b) return `${wallClock(s.startedAt, timeZone)} – ${wallClock(s.endedAt, timeZone)}`;
 	const wd = (d: string) => formatDayLabel(d, { weekday: 'short' }, locale);
 	return `${wd(a)} ${wallClock(s.startedAt, timeZone)} – ${wd(b)} ${wallClock(s.endedAt, timeZone)}`;
