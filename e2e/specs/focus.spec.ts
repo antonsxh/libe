@@ -139,6 +139,46 @@ test('checking a timed task off on its quest detail stops the timer too', async 
 	await expect(page.getByTestId('pending-notice')).toContainText('Timer stopped');
 });
 
+test('checking another task off leaves the running timer alone; in a pomodoro break it ends the run', async ({
+	page,
+	sql,
+	api
+}) => {
+	const id = uid();
+	const day = await today(sql);
+	const running = await createTask(sql, { title: `Running ${id}`, day, durationMin: 25 });
+	const other = await createTask(sql, { title: `Other ${id}`, day, durationMin: 25 });
+	await timerCmd(api, { action: 'start', taskId: running.id, mode: 'focus' });
+	await gotoLive(page, '/');
+
+	// Only the task the timer runs on stops it — checking any other task leaves it running.
+	let done = actionDone(page, 'toggle');
+	await homeCard(page, other.title).getByRole('button', { name: 'Mark as done' }).click();
+	await done;
+	expect(await active(sql)).toMatchObject([{ task_id: running.id, state: 'running' }]);
+	await expect(homeCard(page, running.title).locator('a.live')).toBeVisible();
+	await expect(page.getByTestId('pending-notice')).toHaveCount(0);
+
+	// A pomodoro on the other task (reopened), 26 min later: round 1 is logged, the break runs.
+	done = actionDone(page, 'toggle');
+	await homeCard(page, other.title).getByRole('button', { name: 'Mark as not done' }).click();
+	await done;
+	await timerCmd(api, { action: 'start', taskId: other.id, mode: 'pomodoro', replace: true });
+	await sql`update pomodoro_runs set phase_started_at = phase_started_at - interval '26 minutes' where ended_at is null`;
+	await sql`update sessions set started_at = started_at - interval '26 minutes' where state = 'running'`;
+	await gotoLive(page, '/');
+
+	// Checking it off in the break ends the run; nothing more was logged, so the notice says so.
+	done = actionDone(page, 'toggle');
+	await homeCard(page, other.title).getByRole('button', { name: 'Mark as done' }).click();
+	await done;
+	expect(
+		await sql`select id from pomodoro_runs where task_id = ${other.id} and ended_at is null`
+	).toHaveLength(0);
+	expect(await active(sql)).toHaveLength(0);
+	await expect(page.getByTestId('pending-notice')).toHaveText('Timer stopped');
+});
+
 test('focus setup: the picked task and duration decide the planned minutes @mobile', async ({
 	page,
 	sql,

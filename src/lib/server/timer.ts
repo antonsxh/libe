@@ -386,22 +386,25 @@ export async function completeTimer(): Promise<TimerSnapshot> {
 /**
  * Check a task off: mark it done and stop the timer running on **it** — an active session or
  * pomodoro run of this task ends with its time kept, exactly like {@link completeTimer}; a
- * timer of another task keeps running. An earlier `doneAt` is kept. Answers the minutes the
- * stopped session logged (`null` = no timer of this task was active), for the client's notice.
+ * timer of another task keeps running. An earlier `doneAt` is kept. Answers the whole minutes
+ * the stopped session logged (`0` in a pomodoro break or under half a minute; `null` = no timer
+ * of this task was active), for the client's notice. Subscribers only hear of it when the timer
+ * changed.
  */
 export async function completeTaskDone(id: string): Promise<number | null> {
 	let stoppedMin: number | null = null;
-	await mutate(async (tx, { rows, now }) => {
-		const activeId = rows.run?.taskId ?? rows.session?.taskId ?? null;
-		if (activeId === id) {
+	let changed = false;
+	let ended: PushEvent | null = null;
+	await db.transaction(async (tx) => {
+		const now = Date.now();
+		const rows = await materialize(tx, now, await getPomodoroSettings(tx));
+		({ changed, ended } = rows);
+		if ((rows.run?.taskId ?? rows.session?.taskId) === id) {
+			stoppedMin = 0; // a pomodoro break: the run ends, nothing was logged
 			if (rows.session) {
 				const fin = must(finishClock(clockOf(rows.session), now));
-				stoppedMin = Math.max(
-					0,
-					Math.round((fin.endedAt - rows.session.startedAt.getTime() - fin.pausedMs) / 60_000)
-				);
-			} else {
-				stoppedMin = 0; // a pomodoro break: the run ends, nothing was logged
+				const loggedMs = fin.endedAt - rows.session.startedAt.getTime() - fin.pausedMs;
+				stoppedMin = Math.max(0, Math.round(loggedMs / 60_000));
 			}
 			await endActive(tx, rows, now, 'keep');
 		}
@@ -410,6 +413,8 @@ export async function completeTaskDone(id: string): Promise<number | null> {
 			.set({ doneAt: new Date(now) })
 			.where(and(eq(tasks.id, id), isNull(tasks.doneAt)));
 	});
+	if (ended) publishPhaseEnd(ended);
+	if (changed || stoppedMin !== null) await broadcastTimer();
 	return stoppedMin;
 }
 

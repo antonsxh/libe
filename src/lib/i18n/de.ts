@@ -60,7 +60,7 @@ export const de: Messages = {
 		changeUndone: 'Die Änderung konnte nicht gespeichert werden und wurde zurückgenommen.',
 		/** Ein Abhaken hat den laufenden Timer der Aufgabe gestoppt (die erfasste Zeit bleibt). */
 		timerStopped: (min: number) =>
-			`Timer gestoppt · ${duration(Math.floor(min / 60), min % 60)} erfasst`,
+			min > 0 ? `Timer gestoppt · ${formatDurationMin(min, 'de-DE')} erfasst` : 'Timer gestoppt',
 		requestFailed: (status) => `Anfrage fehlgeschlagen (${status}).`,
 		pctOfTarget: (pct) => `${pct}${nb}% des Ziels`,
 		closedQuest: 'Abgeschlossene Quest',

@@ -57,7 +57,7 @@ export const en = {
 		changeUndone: "Couldn't save that change — it was undone.",
 		/** Checking a task off stopped the timer running on it (its logged time is kept). */
 		timerStopped: (min: number) =>
-			`Timer stopped · ${duration(Math.floor(min / 60), min % 60)} logged`,
+			min > 0 ? `Timer stopped · ${formatDurationMin(min, 'en-US')} logged` : 'Timer stopped',
 		requestFailed: (status: number) => `Request failed (${status}).`,
 		pctOfTarget: (pct: number) => `${pct}% of target`,
 		closedQuest: 'Closed quest',
