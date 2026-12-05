@@ -2,11 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import {
 	aggregateQuestStats,
 	dayWeekMinutes,
+	hoursWindowStart,
 	loggedMinutesByDay,
 	loggedMsByTask,
 	sessionMinutes,
 	type SessionRow
 } from './stats-core.ts';
+import { todayISO } from './dates.ts';
 
 const d = (iso: string) => new Date(iso);
 
@@ -125,6 +127,65 @@ describe('aggregateQuestStats', () => {
 		const { byQuest, quarterTotalH } = aggregateQuestStats([], { today: TODAY, timeZone: 'UTC' });
 		expect(byQuest.size).toBe(0);
 		expect(quarterTotalH).toBe(0);
+	});
+});
+
+describe('hoursWindowStart', () => {
+	test('the earlier of the quarter start and the first sparkline week', () => {
+		// Late in the quarter (Sat 2026-12-05, week 10): the quarter start (Oct 1) is
+		// earlier than the oldest sparkline Monday (Oct 12) — the gap weeks still feed
+		// the quarter sums, so the bound must not cut at the sparkline alone.
+		expect(hoursWindowStart('2026-12-05')).toBe('2026-10-01');
+		// Early in the quarter (Mon 2026-10-05, week 1): the oldest sparkline Monday
+		// (Aug 17) is earlier than the quarter start (Oct 1) — those weeks feed the
+		// sparkline, so the bound must not cut at the quarter alone.
+		expect(hoursWindowStart('2026-10-05')).toBe('2026-08-17');
+		// A custom week count moves the sparkline edge (Fri 2026-10-02).
+		expect(hoursWindowStart('2026-10-02', 1)).toBe('2026-09-28');
+		expect(hoursWindowStart('2026-10-02', 8)).toBe('2026-08-10');
+	});
+
+	test('bounding rows at the window does not change the aggregate (late quarter)', () => {
+		const today = '2026-12-05';
+		const since = hoursWindowStart(today);
+		const rows = [
+			// Exactly at the quarter start (Thu Oct 1, 00:00): counts for the quarter.
+			row({ startedAt: d('2026-10-01T00:00:00Z'), endedAt: d('2026-10-01T01:00:00Z') }),
+			// A gap week before the oldest sparkline Monday (Oct 12): quarter only.
+			row({ startedAt: d('2026-10-05T09:00:00Z'), endedAt: d('2026-10-05T10:00:00Z') }),
+			// The current week (Mon Nov 30).
+			row({ startedAt: d('2026-11-30T09:00:00Z'), endedAt: d('2026-11-30T10:30:00Z') }),
+			// Before everything (Aug 1): feeds no field.
+			row({ startedAt: d('2026-08-01T09:00:00Z'), endedAt: d('2026-08-01T10:00:00Z') })
+		];
+		const opts = { today, timeZone: 'UTC' };
+		const full = aggregateQuestStats(rows, opts);
+		const kept = rows.filter((r) => todayISO('UTC', r.startedAt) >= since);
+		expect(aggregateQuestStats(kept, opts)).toEqual(full);
+		const q = full.byQuest.get('q1')!;
+		expect(q.quarterH).toBeCloseTo(3.5); // 60 + 60 + 90 min
+		expect(q.weekH).toBeCloseTo(1.5);
+		expect(q.weeklyH).toEqual([0, 0, 0, 0, 0, 0, 0, 1.5]);
+		expect(full.quarterTotalH).toBeCloseTo(3.5);
+	});
+
+	test('bounding rows at the window does not change the aggregate (early quarter)', () => {
+		const today = '2026-10-05';
+		const since = hoursWindowStart(today);
+		const rows = [
+			// Exactly at the oldest sparkline Monday (Aug 17, 00:00): the first slot.
+			row({ startedAt: d('2026-08-17T00:00:00Z'), endedAt: d('2026-08-17T01:00:00Z') }),
+			// Starts before the bound (Sun Aug 16): feeds no field.
+			row({ startedAt: d('2026-08-16T23:59:00Z'), endedAt: d('2026-08-17T00:30:00Z') })
+		];
+		const opts = { today, timeZone: 'UTC' };
+		const full = aggregateQuestStats(rows, opts);
+		const kept = rows.filter((r) => todayISO('UTC', r.startedAt) >= since);
+		expect(aggregateQuestStats(kept, opts)).toEqual(full);
+		const q = full.byQuest.get('q1')!;
+		expect(q.weeklyH).toEqual([1, 0, 0, 0, 0, 0, 0, 0]);
+		expect(q.quarterH).toBe(0); // Q3 days, before Oct 1
+		expect(full.quarterTotalH).toBe(0);
 	});
 });
 

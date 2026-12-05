@@ -11,6 +11,7 @@ import type { TodayLog } from '#lib/daily-goal.ts';
 import {
 	aggregateQuestStats,
 	dayWeekMinutes,
+	hoursWindowStart,
 	loggedMsByTask,
 	SPARKLINE_WEEKS,
 	type QuestStats,
@@ -21,7 +22,7 @@ export type { QuestStats };
 export { SPARKLINE_WEEKS };
 
 export interface HoursSummary {
-	/** Per-quest stats keyed by quest id (quests without sessions are absent). */
+	/** Per-quest stats keyed by quest id (quests without sessions in the window are absent). */
 	byQuest: Record<string, QuestStats>;
 	/** Hours logged this quarter across all sessions, including "other" tasks. */
 	quarterTotalH: number;
@@ -29,9 +30,13 @@ export interface HoursSummary {
 
 /**
  * Weeks Mon–Sun and the calendar quarter containing the server's "today" (`TZ`),
- * plus sparkline hours for the last {@link SPARKLINE_WEEKS} weeks.
+ * plus sparkline hours for the last {@link SPARKLINE_WEEKS} weeks. Only sessions since
+ * {@link hoursWindowStart} — the earlier of the quarter start and the first sparkline week —
+ * can change any of those numbers, so the query is bounded at it (`sessions_started_idx`).
  */
 export async function questHours(): Promise<HoursSummary> {
+	const today = todayISO();
+	const since = dayBounds(hoursWindowStart(today)).start;
 	const rows = await db
 		.select({
 			questId: tasks.questId,
@@ -42,10 +47,10 @@ export async function questHours(): Promise<HoursSummary> {
 		})
 		.from(sessions)
 		.innerJoin(tasks, eq(tasks.id, sessions.taskId))
-		.where(eq(sessions.state, 'completed'));
+		.where(and(eq(sessions.state, 'completed'), gte(sessions.startedAt, since)));
 
 	const { byQuest, quarterTotalH } = aggregateQuestStats(rows satisfies SessionRow[], {
-		today: todayISO(),
+		today,
 		weeks: SPARKLINE_WEEKS
 	});
 	return { byQuest: Object.fromEntries(byQuest), quarterTotalH };
