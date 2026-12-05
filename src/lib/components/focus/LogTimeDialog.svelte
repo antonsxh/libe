@@ -12,6 +12,7 @@
 	import type { PickTask } from '#lib/calendar.ts';
 	import type { LoggedSession } from '#lib/server/sessions.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
 
 	/** A task, or `{ id: null }`: the dialog then starts with the Calendar's task picker. */
 	type Props = { target: LogTarget };
@@ -19,6 +20,7 @@
 
 	const timer = useTimer();
 	const t = useI18n();
+	const pending = usePending();
 	let open = $state(true);
 
 	const today = todayISO();
@@ -139,6 +141,7 @@
 			const body = (await res.json().catch(() => null)) as {
 				ok: boolean;
 				errors?: typeof errors;
+				stoppedMin?: number;
 			} | null;
 			if (!body?.ok) {
 				errors = body?.errors ?? { form: t.common.couldNotSave(res.status) };
@@ -146,6 +149,8 @@
 			}
 			errors = {};
 			saved = t.focus.log.logged(duration);
+			// "Mark task as done" stopped a running timer (its time is kept): say so.
+			if (typeof body.stoppedMin === 'number') pending.timerStopped(body.stoppedMin);
 			await loadSessions(id, day);
 			await refreshAll();
 		} catch {

@@ -71,6 +71,74 @@ test('▶ starts a focus timer; pause, resume and complete are decided by the se
 	await expect(homeCard(page, task.title)).toHaveClass(/done/);
 });
 
+test('checking a task off stops its running timer (the time is kept); unchecking does not restart it', async ({
+	page,
+	sql,
+	api
+}) => {
+	const id = uid();
+	const quest = await createQuest(sql, { name: `Check-off ${id}` });
+	const task = await createTask(sql, {
+		title: `Timed ${id}`,
+		questId: quest.id,
+		day: await today(sql),
+		durationMin: 25
+	});
+	await timerCmd(api, { action: 'start', taskId: task.id, mode: 'focus' });
+	await gotoLive(page, '/');
+	const card = homeCard(page, task.title);
+	await expect(card.locator('a.live')).toBeVisible();
+
+	// The check ends the session with its logged time and says so — without the fix the
+	// session keeps running and only the task is marked done.
+	const done = actionDone(page, 'toggle');
+	await card.getByRole('button', { name: 'Mark as done' }).click();
+	await done;
+	const [s] = await sql`select state, ended_at from sessions where task_id = ${task.id}`;
+	expect(s.state).toBe('completed');
+	expect(s.ended_at).not.toBeNull();
+	const [row] = await sql`select done_at from tasks where id = ${task.id}`;
+	expect(row.done_at).not.toBeNull();
+	await expect(card.locator('a.live')).toHaveCount(0);
+	await expect(page.getByTestId('pending-notice')).toContainText('Timer stopped');
+
+	// Unchecking keeps it stopped: no session starts again, the task is open once more.
+	const undone = actionDone(page, 'toggle');
+	await card.getByRole('button', { name: 'Mark as not done' }).click();
+	await undone;
+	expect(await active(sql)).toHaveLength(0);
+	const [reopened] = await sql`select done_at from tasks where id = ${task.id}`;
+	expect(reopened.done_at).toBeNull();
+});
+
+test('checking a timed task off on its quest detail stops the timer too', async ({
+	page,
+	sql,
+	api
+}) => {
+	const id = uid();
+	const quest = await createQuest(sql, { name: `Quest detail ${id}` });
+	const task = await createTask(sql, {
+		title: `QD ${id}`,
+		questId: quest.id,
+		day: await today(sql),
+		durationMin: 25
+	});
+	await timerCmd(api, { action: 'start', taskId: task.id, mode: 'focus' });
+	await gotoLive(page, `/quests/${quest.id}`);
+
+	const done = actionDone(page, 'toggle');
+	await page
+		.locator('li.task', { hasText: task.title })
+		.getByRole('button', { name: 'Mark as done' })
+		.click();
+	await done;
+	const [s] = await sql`select state, ended_at from sessions where task_id = ${task.id}`;
+	expect(s.state).toBe('completed');
+	expect(s.ended_at).not.toBeNull();
+	await expect(page.getByTestId('pending-notice')).toContainText('Timer stopped');
+});
+
 test('focus setup: the picked task and duration decide the planned minutes @mobile', async ({
 	page,
 	sql,

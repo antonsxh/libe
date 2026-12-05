@@ -79,7 +79,11 @@ export const actions = {
 	/** The quest dialog behind "Edit" (the same action as on Quests). */
 	update: updateQuestAction,
 
-	toggle: taskAction((task) => setTaskDone(task.id, task.doneAt === null)),
+	/** Checking off a task whose timer runs stops it; `stoppedMin` (if any) drives the notice. */
+	toggle: taskAction(async (task) => {
+		const stoppedMin = await setTaskDone(task.id, task.doneAt === null);
+		return stoppedMin === null ? undefined : { stoppedMin };
+	}),
 	/** Needs `confirm=1` when the task has logged time (409 `confirmDelete` otherwise). */
 	delete: taskAction(async (task, form) => {
 		const res = await deleteTaskGuarded(task.id, formStr(form, 'confirm') === '1');

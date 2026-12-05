@@ -124,16 +124,22 @@ export function addTaskAction(
 /**
  * Check / uncheck a task. `done` (1|0) is the state the tap asked for — the row renders it as
  * the opposite of what it shows — so two quick taps (or a retried request) never flip twice;
- * without it (an old form) the task's current state flips.
+ * without it (an old form) the task's current state flips. Checking a task whose timer runs
+ * stops it (`setTaskDone`); the success data then carries `stoppedMin` — the minutes the
+ * stopped session logged — so the client can say the timer was stopped.
  */
 export async function toggleTaskAction({ request }: { request: Request }) {
 	const form = await request.formData();
 	const raw = formStr(form, 'taskId');
 	const wanted = formStr(form, 'done');
 	if (!isUuid(raw)) return;
-	if (wanted === '1' || wanted === '0') return void (await setTaskDone(raw, wanted === '1'));
+	const answer = async (done: boolean) => {
+		const stoppedMin = await setTaskDone(raw, done);
+		return stoppedMin === null ? undefined : { stoppedMin };
+	};
+	if (wanted === '1' || wanted === '0') return answer(wanted === '1');
 	const task = await getTask(raw);
-	if (task) await setTaskDone(task.id, task.doneAt === null);
+	if (task) return answer(task.doneAt === null);
 }
 
 export async function moveUpTaskAction({ request }: { request: Request }) {

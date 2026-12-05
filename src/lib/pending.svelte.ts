@@ -32,7 +32,9 @@ const TURN_TIMEOUT_MS = 15_000;
 const NOTICE_MS = 5_000;
 
 /** The texts the store needs (the app's `t`, reactive to a language switch). */
-type PendingTexts = { common: { changeUndone: string } };
+type PendingTexts = {
+	common: { changeUndone: string; timerStopped: (min: number) => string };
+};
 
 export class PendingStore {
 	entries = $state<PendingEntry[]>([]);
@@ -64,6 +66,11 @@ export class PendingStore {
 	/** The default notice of a refused change. */
 	get undoneText(): string {
 		return this.#t.common.changeUndone;
+	}
+
+	/** The notice after checking a task off stopped its running timer (the time is kept). */
+	timerStopped(min: number): void {
+		this.say(this.#t.common.timerStopped(min));
 	}
 
 	/** The mutations to show over page data stamped `dataSeq`. */
@@ -225,6 +232,9 @@ export function enhanceOptimistic(
 						typeof id === 'string' ? id : undefined
 					);
 				}
+				// Checking a task off stopped its timer: say so (its time is kept).
+				const stopped = result.type === 'success' ? result.data?.stoppedMin : undefined;
+				if (typeof stopped === 'number') pending.timerStopped(stopped);
 				// A refresh only after the last queued change — the earlier ones are in it too.
 				await update({ reset: opts.reset ?? true, refreshAll: !pending.busy });
 				opts.onsuccess?.();

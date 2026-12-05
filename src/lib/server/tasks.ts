@@ -27,7 +27,7 @@ import { sessionMinutes } from '#lib/stats-core.ts';
 import { dropIntoList, moveWithinGroup, orderAtBottom, orderAtTop } from '#lib/ordering.ts';
 import { addDays } from '#lib/dates.ts';
 import { appendOrders } from '#lib/overdue.ts';
-import { broadcastTimer } from '#lib/server/timer.ts';
+import { broadcastTimer, completeTaskDone } from '#lib/server/timer.ts';
 
 export type MoveDirection = 'up' | 'down';
 export type ListPosition = 'top' | 'bottom';
@@ -412,12 +412,17 @@ export async function updateTask(
 	return found;
 }
 
-export async function setTaskDone(id: string, done: boolean): Promise<void> {
-	await db
-		.update(tasks)
-		// Checking a done task again keeps its first `done_at` (an explicit `done=1` may repeat).
-		.set({ doneAt: done ? sql`coalesce(${tasks.doneAt}, now())` : null })
-		.where(eq(tasks.id, id));
+/**
+ * Check / uncheck a task. Checking also stops a timer running on the task — its time is kept
+ * (`completeTaskDone`) — and answers the minutes that stopped session logged (`null`: no timer
+ * of this task was active). Unchecking never starts a timer and keeps a running one.
+ */
+export async function setTaskDone(id: string, done: boolean): Promise<number | null> {
+	if (!done) {
+		await db.update(tasks).set({ doneAt: null }).where(eq(tasks.id, id));
+		return null;
+	}
+	return completeTaskDone(id);
 }
 
 /**

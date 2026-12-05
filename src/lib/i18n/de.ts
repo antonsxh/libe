@@ -58,6 +58,9 @@ export const de: Messages = {
 		networkError: 'Netzwerkfehler – bitte versuche es erneut.',
 		couldNotSave: (status) => `Speichern fehlgeschlagen (${status}).`,
 		changeUndone: 'Die Änderung konnte nicht gespeichert werden und wurde zurückgenommen.',
+		/** Ein Abhaken hat den laufenden Timer der Aufgabe gestoppt (die erfasste Zeit bleibt). */
+		timerStopped: (min: number) =>
+			`Timer gestoppt · ${duration(Math.floor(min / 60), min % 60)} erfasst`,
 		requestFailed: (status) => `Anfrage fehlgeschlagen (${status}).`,
 		pctOfTarget: (pct) => `${pct}${nb}% des Ziels`,
 		closedQuest: 'Abgeschlossene Quest',

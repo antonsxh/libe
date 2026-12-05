@@ -72,6 +72,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ ok: false, errors: translateErrors(result.errors, t) }, { status: 400 });
 
 	const id = await createManualSession({ taskId: task.id, ...result });
-	if (body.markDone === true && task.doneAt === null) await setTaskDone(task.id, true);
-	return json({ ok: true, id });
+	// `markDone` also stops a timer running on the task (its time is kept); the answer then
+	// carries `stoppedMin` — the minutes the stopped session logged — for the client's notice.
+	let stoppedMin: number | null = null;
+	if (body.markDone === true && task.doneAt === null) stoppedMin = await setTaskDone(task.id, true);
+	return json(stoppedMin === null ? { ok: true, id } : { ok: true, id, stoppedMin });
 };

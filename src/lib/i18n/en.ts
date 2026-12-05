@@ -55,6 +55,9 @@ export const en = {
 		couldNotSave: (status: number) => `Could not save (${status}).`,
 		/** A tap the server refused (the optimistic change is undone again). */
 		changeUndone: "Couldn't save that change — it was undone.",
+		/** Checking a task off stopped the timer running on it (its logged time is kept). */
+		timerStopped: (min: number) =>
+			`Timer stopped · ${duration(Math.floor(min / 60), min % 60)} logged`,
 		requestFailed: (status: number) => `Request failed (${status}).`,
 		pctOfTarget: (pct: number) => `${pct}% of target`,
 		closedQuest: 'Closed quest',
