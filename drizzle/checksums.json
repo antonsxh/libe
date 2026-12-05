@@ -11,5 +11,7 @@
 	"0009_recurring_tasks.sql": "441d8b099b4f608c7b7eec56b71cac223b9e43d095f5616c75e1912078fcab1c",
 	"0010_calendar_feeds.sql": "10982248834335a7775e65da8395dddc1591e11855c6a45d94ddab413d16a761",
 	"0011_labs_webhooks.sql": "f0497db2a57488f047f0ca8ab2565c110e128683ec6d06fdf58dd88bc13bae23",
-	"0012_tasks_open_day_idx.sql": "7b4d8dae8a6c2564884db0ec01e54587f0f05afc50189c75b7f32b23e8096ce7"
+	"0012_tasks_open_day_idx.sql": "7b4d8dae8a6c2564884db0ec01e54587f0f05afc50189c75b7f32b23e8096ce7",
+	"0013_data_versions.sql": "0d47eb85736e3c5d13b530e2cb171c24609a3a8a2b723ab604a3f417bd6a9c90",
+	"0014_sessions_version_trigger.sql": "01d0e04b30eae927fa2ab0fcd183870b483f3472591c5e00726a37ffa307db1b"
 }

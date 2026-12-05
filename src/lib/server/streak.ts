@@ -10,14 +10,15 @@
  * `load`, which re-runs on every `refreshAll` — after each task mutation, too.
  *
  * Reading and bucketing the whole history was the layout's hot spot (≈ 20 ms of blocked event
- * loop per refresh with a few hundred sessions), so the result is cached: a cheap aggregate
- * over the same rows (count and sums of every column the rule reads — computed in Postgres,
- * nothing is shipped) is the cache key together with the day, goal and rest days. Any
- * insert, edit, delete or cascade of a completed past session changes it.
+ * loop per refresh with a few hundred sessions), so the result is cached. The cache key is the
+ * day, the goal, the rest days and a version counter (`data_versions`, bumped by the row-level
+ * `sessions` triggers of migration `sessions_version_trigger`) — a primary-key read replaces an
+ * aggregate fingerprint: any insert, edit, delete or cascade of a completed past session changes
+ * it, while pausing or resuming a running timer (which the streak never reads) does not.
  */
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, lt } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
-import { sessions } from '#lib/server/db/schema.ts';
+import { dataVersions, sessions } from '#lib/server/db/schema.ts';
 import { todayISO } from '#lib/dates.ts';
 import { dayBounds } from '#lib/manual-log.ts';
 import { loggedMinutesByDay } from '#lib/stats-core.ts';
@@ -29,19 +30,13 @@ export async function loadStreakBase(
 	restMask: number
 ): Promise<StreakBase> {
 	const today = todayISO();
-	const { start } = dayBounds(today);
-	const past = and(eq(sessions.state, 'completed'), lt(sessions.startedAt, start));
-	const [print] = await db
-		.select({
-			print: sql<string>`concat_ws(':', count(*),
-				sum(extract(epoch from ${sessions.startedAt})),
-				sum(extract(epoch from ${sessions.endedAt})),
-				sum(${sessions.pausedMs}), sum(${sessions.durationMin}))`
-		})
-		.from(sessions)
-		.where(past);
-	const key = `${today}|${dailyGoalMin}|${restMask}|${print?.print ?? ''}`;
+	const [row] = await db
+		.select({ version: dataVersions.version })
+		.from(dataVersions)
+		.where(eq(dataVersions.name, 'sessions'));
+	const key = `${today}|${dailyGoalMin}|${restMask}|${row?.version ?? 0}`;
 	if (cache?.key === key) return cache.base;
+	const { start } = dayBounds(today);
 	const base = await computeStreakBase(today, start, dailyGoalMin, restMask);
 	cache = { key, base };
 	return base;

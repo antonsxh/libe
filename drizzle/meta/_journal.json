@@ -92,6 +92,20 @@
       "when": 1796496571242,
       "tag": "0012_tasks_open_day_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796498057010,
+      "tag": "0013_data_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796498058853,
+      "tag": "0014_sessions_version_trigger",
+      "breakpoints": true
     }
   ]
 }
