@@ -9,17 +9,76 @@ export type ISODay = string;
 const DAY_MS = 86_400_000;
 
 /**
+ * Constructing an `Intl.DateTimeFormat` costs 100–260 µs, formatting 3–16 µs, and these helpers
+ * run once per session row in the stats bucketing (`#lib/stats-core.ts`), so formatters are
+ * cached per option set. Entries that resolved the *runtime* zone at construction (keyed `""`)
+ * are dropped when the tab becomes visible again, so a device that changed its timezone while
+ * away formats with the current one from the next call on.
+ */
+const isoDayFormatters = new Map<string, Intl.DateTimeFormat>();
+const minuteFormatters = new Map<string, Intl.DateTimeFormat>();
+const labelFormatters = new Map<string, Intl.DateTimeFormat>();
+const numberFormatters = new Map<string, Intl.NumberFormat>();
+
+if (typeof document !== 'undefined') {
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'visible') {
+			isoDayFormatters.delete('');
+			minuteFormatters.delete('');
+		}
+	});
+}
+
+/** en-CA, YYYY-MM-DD, in `timeZone` (default: the runtime's). */
+function isoDayFormatter(timeZone: string | undefined): Intl.DateTimeFormat {
+	const key = timeZone ?? '';
+	let f = isoDayFormatters.get(key);
+	if (!f) {
+		f = new Intl.DateTimeFormat('en-CA', {
+			timeZone,
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit'
+		});
+		isoDayFormatters.set(key, f);
+	}
+	return f;
+}
+
+/** `HH:MM` (hourCycle h23) in `timeZone` (default: the runtime's). */
+function minuteFormatter(timeZone: string | undefined): Intl.DateTimeFormat {
+	const key = timeZone ?? '';
+	let f = minuteFormatters.get(key);
+	if (!f) {
+		f = new Intl.DateTimeFormat('en-US', {
+			hourCycle: 'h23',
+			hour: '2-digit',
+			minute: '2-digit',
+			timeZone
+		});
+		minuteFormatters.set(key, f);
+	}
+	return f;
+}
+
+/** Any locale with fixed options (always an explicit `timeZone`, so never the runtime's). */
+function labelFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+	const key = `${locale}|${JSON.stringify(options)}`;
+	let f = labelFormatters.get(key);
+	if (!f) {
+		f = new Intl.DateTimeFormat(locale, options);
+		labelFormatters.set(key, f);
+	}
+	return f;
+}
+
+/**
  * Today's date in the given IANA timezone (default: the runtime's timezone, i.e. `TZ` on the
  * server).
  */
 export function todayISO(timeZone?: string, now: Date = new Date()): ISODay {
 	// en-CA formats as YYYY-MM-DD
-	return new Intl.DateTimeFormat('en-CA', {
-		timeZone,
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).format(now);
+	return isoDayFormatter(timeZone).format(now);
 }
 
 export function parseDay(day: ISODay): Date {
@@ -74,7 +133,7 @@ export function weekMonthLabel(monday: ISODay, locale = 'en-US'): string {
 		return formatDayLabel(monday, { month: 'long', year: 'numeric' }, locale);
 	}
 	const fmt = (d: Date, options: Intl.DateTimeFormatOptions) =>
-		new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(d);
+		labelFormatter(locale, { ...options, timeZone: 'UTC' }).format(d);
 	const sameYear = first.getUTCFullYear() === last.getUTCFullYear();
 	const left = sameYear
 		? fmt(first, { month: 'short' })
@@ -96,7 +155,7 @@ export function weekRangeLabel(monday: ISODay, locale = 'en-US'): string {
 export function dayRangeLabel(first: ISODay, last: ISODay, locale = 'en-US'): string {
 	const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' };
 	if (!locale.startsWith('en')) {
-		return new Intl.DateTimeFormat(locale, options).formatRange(parseDay(first), parseDay(last));
+		return labelFormatter(locale, options).formatRange(parseDay(first), parseDay(last));
 	}
 	const left = formatDayLabel(first, options, locale);
 	const sameMonth = first.slice(0, 7) === last.slice(0, 7);
@@ -134,7 +193,7 @@ export function formatDayLabel(
 	options: Intl.DateTimeFormatOptions,
 	locale = 'en-US'
 ): string {
-	return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(parseDay(day));
+	return labelFormatter(locale, { ...options, timeZone: 'UTC' }).format(parseDay(day));
 }
 
 /** Minutes since midnight → `HH:MM` (e.g. 570 → "09:30"). */
@@ -146,12 +205,7 @@ export function formatMinutes(min: number): string {
 
 /** Minute of the current day (0‥1439) in the given timezone (default: the runtime's). */
 export function minuteOfDay(now: Date = new Date(), timeZone?: string): number {
-	const s = new Intl.DateTimeFormat('en-US', {
-		hourCycle: 'h23',
-		hour: '2-digit',
-		minute: '2-digit',
-		timeZone
-	}).format(now);
+	const s = minuteFormatter(timeZone).format(now);
 	const m = /^(\d{2}):(\d{2})$/.exec(s);
 	return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
 }
@@ -187,7 +241,11 @@ export function hourUnit(locale = 'en-US'): string {
 
 /** A number as written in `locale` (English keeps the plain `String(n)` form: no grouping). */
 export function formatDecimal(n: number, locale = 'en-US'): string {
-	return locale.startsWith('en')
-		? String(n)
-		: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n);
+	if (locale.startsWith('en')) return String(n);
+	let f = numberFormatters.get(locale);
+	if (!f) {
+		f = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+		numberFormatters.set(locale, f);
+	}
+	return f.format(n);
 }
