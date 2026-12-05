@@ -120,6 +120,11 @@ export const tasks = pgTable(
 	},
 	(t) => [
 		index('tasks_day_idx').on(t.day),
+		// Partial index for the "not done" queries (taskCounts, listOverdue, listPickTasks):
+		// they all filter `done_at IS NULL`, so the index stays small and covers the open tasks.
+		index('tasks_open_day_idx')
+			.on(t.day)
+			.where(sql`${t.doneAt} IS NULL`),
 		index('tasks_quest_idx').on(t.questId),
 		uniqueIndex('tasks_series_occurrence_idx').on(t.seriesId, t.occurrenceDay),
 		check(

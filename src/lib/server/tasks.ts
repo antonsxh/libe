@@ -192,9 +192,9 @@ export async function listOverdue(today: string): Promise<TaskWithQuest[]> {
 }
 
 /**
- * Root layout counts in one query on `tasks_day_idx`: `overdue` (the nav dot) and `badge` =
- * today's open tasks + overdue ones (the app icon badge, also sent in push payloads). Both
- * leave out closed quests' tasks, like the lists.
+ * Root layout counts in one query on `tasks_open_day_idx`: `overdue` (the nav dot) and
+ * `badge` = today's open tasks + overdue ones (the app icon badge, also sent in push
+ * payloads). Both leave out closed quests' tasks, like the lists.
  */
 export async function taskCounts(today: string): Promise<{ overdue: number; badge: number }> {
 	const [row] = await db
