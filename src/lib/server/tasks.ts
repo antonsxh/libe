@@ -248,9 +248,17 @@ export async function rescheduleOverdue(
 			rows,
 			Object.fromEntries(bounds.map((b) => [b.kind, b.max === null ? null : Number(b.max)]))
 		);
-		for (const [id, order] of orders) {
-			await tx.update(tasks).set({ day, order }).where(eq(tasks.id, id));
-		}
+		// One set-based UPDATE (like `renumber`) instead of one per task; no unique
+		// constraint involves `day` or `sort_order`, so the whole batch can move at once.
+		const values = sql.join(
+			[...orders].map(([id, order]) => sql`(${id}::uuid, ${day}::date, ${order}::int)`),
+			sql`, `
+		);
+		await tx.execute(
+			sql`update ${tasks} set day = v.d, sort_order = v.ord
+				from (values ${values}) as v(id, d, ord)
+				where ${tasks.id} = v.id`
+		);
 		return rows.length;
 	});
 }
