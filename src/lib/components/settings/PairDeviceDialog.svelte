@@ -5,7 +5,6 @@
 	import Button from '#lib/components/Button.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import { PAIRING_CODE_TTL_MS } from '#lib/auth.ts';
-	import { qrShape } from '#lib/qr.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 
 	type Props = { onclose: () => void };
@@ -39,7 +38,10 @@
 		const s = Math.ceil(remaining / 1000);
 		return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 	});
-	const qr = $derived(issued ? qrShape(issued.url) : null);
+	// `qrcode-generator` only rides along when this dialog mounts: the module loads in
+	// parallel with the code request, so the QR appears as soon as both are ready.
+	let qrLib = $state.raw<typeof import('#lib/qr.ts') | null>(null);
+	const qr = $derived(issued && qrLib ? qrLib.qrShape(issued.url) : null);
 
 	async function generate() {
 		loading = true;
@@ -73,8 +75,11 @@
 		void generate();
 	}
 
-	// First code on open.
-	onMount(() => void generate());
+	// First code on open, alongside the QR library load.
+	onMount(() => {
+		void import('#lib/qr.ts').then((m) => (qrLib = m));
+		void generate();
+	});
 
 	// Countdown tick + auto-renew when a code runs out (while the dialog is open).
 	$effect(() => {
