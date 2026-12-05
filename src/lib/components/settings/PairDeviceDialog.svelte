@@ -77,7 +77,12 @@
 
 	// First code on open, alongside the QR library load.
 	onMount(() => {
-		void import('#lib/qr.ts').then((m) => (qrLib = m));
+		// A failed chunk load (e.g. a server update since this tab loaded) only costs the QR:
+		// the code still pairs, so no unhandled rejection.
+		void import('#lib/qr.ts').then(
+			(m) => (qrLib = m),
+			() => {}
+		);
 		void generate();
 	});
 
