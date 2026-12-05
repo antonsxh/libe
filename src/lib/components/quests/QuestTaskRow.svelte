@@ -6,6 +6,7 @@
 	import { rowIn } from '#lib/motion.ts';
 	import type { Task } from '#lib/server/db/schema.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { usePending } from '#lib/pending.svelte.ts';
 
 	/**
 	 * One row of the quest detail's grouped lists (Backlog, Scheduled): a round check in the
@@ -21,6 +22,7 @@
 	};
 	let { task, sub, trail, menu }: Props = $props();
 	const t = useI18n();
+	const pending = usePending();
 
 	const done = $derived(task.doneAt !== null);
 	/** The check pops on the tap; the tick draws once the server agrees. */
@@ -30,7 +32,10 @@
 		const wasDone = done;
 		popping = true;
 		celebrate = false;
-		return async ({ update }) => {
+		return async ({ result, update }) => {
+			// Checking off stopped a running timer (its time is kept): say so.
+			const stopped = result.type === 'success' ? result.data?.stoppedMin : undefined;
+			if (typeof stopped === 'number') pending.timerStopped(stopped);
 			await update();
 			celebrate = !wasDone && done;
 		};
