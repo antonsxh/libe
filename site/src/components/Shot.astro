@@ -1,0 +1,33 @@
+---
+// A screenshot from docs/media (the README's — one source), as responsive WebP.
+import { getImage } from 'astro:assets';
+
+interface Props {
+	name: string;
+	alt: string;
+	widths: number[];
+	sizes: string;
+	priority?: boolean;
+}
+const { name, alt, widths, sizes, priority = false } = Astro.props;
+
+const files = import.meta.glob<{ default: ImageMetadata }>('../../../docs/media/*.png', {
+	eager: true
+});
+const src = files[`../../../docs/media/${name}.png`]?.default;
+if (!src) throw new Error(`docs/media/${name}.png is missing`);
+const imgs = await Promise.all(widths.map((w) => getImage({ src, width: w, format: 'webp' })));
+const srcset = imgs.map((i, k) => `${i.src} ${widths[k]}w`).join(', ');
+---
+
+<img
+	src={imgs[imgs.length - 1]!.src}
+	srcset={srcset}
+	sizes={sizes}
+	width={src.width}
+	height={src.height}
+	alt={alt}
+	loading={priority ? 'eager' : 'lazy'}
+	fetchpriority={priority ? 'high' : 'auto'}
+	decoding="async"
+/>

@@ -51,6 +51,8 @@ export const RULES: readonly Rule[] = [
 	{ match: test(/\.test\.ts$/), jobs: [] },
 	// Documentation, wherever it lives; no build reads it.
 	{ match: test(/\.md$/), jobs: [] },
+	// The website (site/) is its own Astro project: no job runs it; `verify` runs its tests.
+	{ match: under('site'), jobs: [] },
 	{ match: under('src', 'static', 'drizzle'), jobs: WEB_APP },
 	{ match: exact('vite.config.ts', 'tsconfig.json'), jobs: WEB_APP },
 	// e2e/support/db-reset.ts seeds every e2e database; the image runs migrate.ts on start.
@@ -86,6 +88,7 @@ export const RULES: readonly Rule[] = [
 				'scripts/migration-checksums.ts',
 				'scripts/contrast.ts',
 				'scripts/icons.ts',
+				'scripts/screenshots.ts',
 				'scripts/dev-db.sh',
 				'compose.caddy.yaml',
 				'Caddyfile',

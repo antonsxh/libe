@@ -30,3 +30,7 @@ vite.config.ts.timestamp-*
 
 # compose.backup.yaml dumps
 /backups/
+
+# site/ (Astro)
+/site/dist
+/site/.astro
