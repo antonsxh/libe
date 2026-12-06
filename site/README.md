@@ -1,6 +1,6 @@
 # libe website
 
-A static [Astro](https://astro.build) site (landing page and download page, English and German) that builds to `site/dist`. No backend, no hosting config: serve `dist/` from anywhere.
+A static [Astro](https://astro.build) site (landing page and download page, English and German) that builds to `site/dist`. No backend: serve `dist/` from anywhere, or run the image `ghcr.io/antonsxh/libe-site` (see below).
 
 ```sh
 cd site
@@ -20,3 +20,12 @@ bun run check    # astro check
 ## Release data
 
 The download page ships a **build-time snapshot** of the desktop update feed (`update-feed/stable.json`, `nightly.json`; see [RELEASING.md](../docs/RELEASING.md)). A browser can't read those manifests (GitHub's download redirects send no CORS headers), so the page refreshes the snapshot through GitHub's releases API (`/releases/latest` for Stable, the newest `-nightly.` release for Nightly), which describes the same installers. If the feed can't be read at build time the channel starts empty and the page points at the releases page until the browser has looked it up. Rebuild the site to refresh the snapshot.
+
+## Image
+
+Every nightly and stable release also publishes `ghcr.io/antonsxh/libe-site` (linux/amd64 + linux/arm64) with the same tags as the server image (`0.2.1-nightly.20261119.42`, `nightly`, `0.2.1`, `stable`, …). It is built after the release, so its download page already names that release. Caddy serves `dist/` on plain HTTP port `8080`; put your TLS proxy in front of it.
+
+```sh
+docker run --rm -p 8080:8080 ghcr.io/antonsxh/libe-site:stable
+docker build -f site/Dockerfile -t libe-site .   # from the repository root
+```

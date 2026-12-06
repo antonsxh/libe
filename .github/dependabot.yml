@@ -111,3 +111,18 @@ updates:
     ignore:
       - dependency-name: postgres
         update-types: ['version-update:semver-major']
+
+  # The website image (site/Dockerfile): only the `caddy` tag; `oven/bun` comes from an ARG and
+  # follows the root Dockerfile's BUN_VERSION by hand (see the header).
+  - package-ecosystem: docker
+    directory: /site
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: 'Deps'
