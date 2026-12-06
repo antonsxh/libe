@@ -6,14 +6,14 @@ candidates, stable promotes a nightly that people already ran, previews test the
 
 ## Workflows
 
-| File                            | Trigger                                                 | What                                                                                                                                                  |
-| ------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/ci.yml`      | pull requests, pushes to `main`                         | `checks.yml` + `docker.yml` (build and smoke test, no push)                                                                                           |
-| `.github/workflows/release.yml` | green CI on `main`, schedule, manual dispatch, `v*` tag | plan → checks + desktop + docker in parallel → tag image → GitHub release → (stable) version bump on `main`; Nix build + Cachix → `channel/*`         |
-| `.github/workflows/checks.yml`  | called by both                                          | typecheck, lint, unit tests, build · e2e desktop + iPhone/iPad (one job) · Tauri clippy + e2e (Xvfb) + `cargo test` · Nix flake check + build         |
-| `.github/workflows/docker.yml`  | called by both                                          | native amd64 + arm64 image builds, smoke test against Postgres 17, optional push by digest                                                            |
-| `.github/workflows/desktop.yml` | called by `release.yml`                                 | Tauri installers: Linux x64/arm64 (`.deb`, `.AppImage`), macOS arm64/x64 (`.dmg`), Windows x64 (NSIS)                                                 |
-| `scripts/release.ts`            | used by the workflows                                   | `plan` (channel, commit, version, tags), `set-version <v>`, `updater-manifest <dir>`, `nix-commit`, `nix-publish`; tests in `scripts/release.test.ts` |
+| File                            | Trigger                                                 | What                                                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.github/workflows/ci.yml`      | pull requests, pushes to `main`                         | `checks.yml` + `docker.yml` (build and smoke test, no push)                                                                                                  |
+| `.github/workflows/release.yml` | green CI on `main`, schedule, manual dispatch, `v*` tag | plan → checks + desktop + docker in parallel → tag image → GitHub release → website image, (stable) version bump on `main`; Nix build + Cachix → `channel/*` |
+| `.github/workflows/checks.yml`  | called by both                                          | typecheck, lint, unit tests, build · e2e desktop + iPhone/iPad (one job) · Tauri clippy + e2e (Xvfb) + `cargo test` · Nix flake check + build                |
+| `.github/workflows/docker.yml`  | called by both                                          | native amd64 + arm64 image builds, smoke test against Postgres 17, optional push by digest                                                                   |
+| `.github/workflows/desktop.yml` | called by `release.yml`                                 | Tauri installers: Linux x64/arm64 (`.deb`, `.AppImage`), macOS arm64/x64 (`.dmg`), Windows x64 (NSIS)                                                        |
+| `scripts/release.ts`            | used by the workflows                                   | `plan` (channel, commit, version, tags), `set-version <v>`, `updater-manifest <dir>`, `nix-commit`, `nix-publish`; tests in `scripts/release.test.ts`        |
 
 Nothing is published unless **every** job passed: checks, all desktop targets and both image
 smoke tests. The image is first pushed untagged (by digest); the channel tags are only set
@@ -114,6 +114,15 @@ container must become healthy, apply every migration in `drizzle/`, render `/set
 
 The first push creates the package. If it shows as private, make it public once under
 Packages → libe → Package settings → Change visibility (then `docker pull` needs no login).
+
+## Website image
+
+`ghcr.io/antonsxh/libe-site` (linux/amd64 + linux/arm64): the static website (`site/`, see
+site/README.md) behind Caddy on port 8080, with the same tags as the server image. The `site` job
+builds it after the GitHub release and the update feed are out, so the download page's build-time
+snapshot names the release it ships with. Nightly and stable only (previews update no feed). It
+must answer every page before it is pushed; a failure leaves the release as it is (re-run the job).
+The same visibility note applies: the first push creates the package `libe-site`.
 
 ## Desktop installers
 

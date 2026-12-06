@@ -1,0 +1,8 @@
+# Build context of site/Dockerfile (used instead of the root .dockerignore for that build):
+# only the website and the screenshots it shows.
+*
+!site
+!docs/media
+site/node_modules
+site/dist
+site/.astro
