@@ -11,7 +11,7 @@ on:
         description: 'Commit to check (default: the triggering commit)'
         type: string
         default: ''
-      # ci.yml turns these off for pull requests that can't affect them (scripts/ci-scope.ts);
+      # ci.yml turns these off for changes that can't affect them (scripts/ci-scope.ts);
       # release.yml leaves them on. `verify` always runs.
       e2e:
         type: boolean
