@@ -18,8 +18,8 @@ const guide = `${REPO_URL}/blob/main/docs/SELF_HOSTING.md`;
 const stable = (await loadFeeds()).stable;
 const WIDE = [800, 1200, 1600, 2400];
 const showcases = [
-	{ id: 'plan', shot: 'plan', alt: t.shots.plan, ...t.showcase.plan },
-	{ id: 'review', shot: 'review', alt: t.shots.review, ...t.showcase.review }
+	{ id: 'plan', shot: 'plan' as const, alt: t.shots.plan, ...t.showcase.plan },
+	{ id: 'review', shot: 'review' as const, alt: t.shots.review, ...t.showcase.review }
 ];
 ---
 
@@ -45,7 +45,7 @@ const showcases = [
 		<div class="wrap">
 			<figure class="window hero-shot">
 				<Shot
-					name="home-dark"
+					name="homeDark"
 					alt={t.shots.home}
 					widths={WIDE}
 					sizes="(min-width: 1240px) 1200px, 100vw"
@@ -123,7 +123,7 @@ const showcases = [
 			<div class="phones">
 				<figure class="phone">
 					<Shot
-						name="phone-home"
+						name="phoneHome"
 						alt={t.shots.phoneHome}
 						widths={[320, 480, 640]}
 						sizes="(min-width: 900px) 270px, 42vw"
@@ -131,7 +131,7 @@ const showcases = [
 				</figure>
 				<figure class="phone">
 					<Shot
-						name="phone-review"
+						name="phoneReview"
 						alt={t.shots.phoneReview}
 						widths={[320, 480, 640]}
 						sizes="(min-width: 900px) 270px, 42vw"
@@ -294,9 +294,7 @@ const showcases = [
 		border: 1px solid var(--line-strong);
 		border-radius: var(--radius-xl);
 		background: var(--surface);
-		box-shadow:
-			0 1px 0 rgb(255 255 255 / 0.08) inset,
-			0 40px 120px -20px rgb(0 0 0 / 0.9);
+		box-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset;
 	}
 
 	.window :global(img) {
@@ -309,8 +307,16 @@ const showcases = [
 		border-bottom: 0;
 		border-bottom-left-radius: 0;
 		border-bottom-right-radius: 0;
-		-webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 98%);
-		mask-image: linear-gradient(to bottom, #000 55%, transparent 98%);
+	}
+
+	/* Fades the screenshot into the page (cheaper to paint than a mask on a large image). */
+	.hero-shot::before {
+		content: '';
+		position: absolute;
+		inset: 45% 0 -1px;
+		z-index: 1;
+		background: linear-gradient(to bottom, transparent, var(--bg) 92%);
+		pointer-events: none;
 	}
 
 	.hero-shot::after {
@@ -326,6 +332,8 @@ const showcases = [
 	.section {
 		padding-block: clamp(72px, 11vw, 144px);
 		border-top: 1px solid var(--line);
+		content-visibility: auto;
+		contain-intrinsic-size: auto 900px;
 	}
 
 	#how {
@@ -528,9 +536,7 @@ const showcases = [
 		border: 1px solid var(--line-strong);
 		border-radius: 34px;
 		background: var(--surface);
-		box-shadow:
-			0 1px 0 rgb(255 255 255 / 0.08) inset,
-			0 30px 80px -20px rgb(0 0 0 / 0.9);
+		box-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset;
 	}
 
 	.phone:nth-child(2) {

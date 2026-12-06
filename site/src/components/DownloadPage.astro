@@ -68,13 +68,15 @@ const image = 'ghcr.io/antonsxh/libe';
 				return (
 					<p class="release" data-show={c} data-release={c} data-state={r ? 'snapshot' : 'unknown'}>
 						<a class="known" data-notes href={r ? releaseUrl(r) : RELEASES_URL}>
-							v<span data-version>{r?.version}</span> ↗
+							v<span data-version>{r?.version}</span>
+							<Icon name="arrow-up-right" size={13} class="out" />
 						</a>
 						<time class="known" data-date datetime={r?.date}>
 							{r ? date.format(new Date(r.date)) : ''}
 						</time>
 						<a class="when-unknown" href={RELEASES_URL}>
-							{d.release.unknown} ↗
+							{d.release.unknown}
+							<Icon name="arrow-up-right" size={13} class="out" />
 						</a>
 						<span class="when-loading">{d.release.loading}</span>
 						<span class="when-failed">{d.release.failed}</span>
@@ -212,7 +214,8 @@ const image = 'ghcr.io/antonsxh/libe';
 				<p class="note">
 					{d.docker.text}{' '}
 					<a class="link" href={`${docs}/SELF_HOSTING.md`}>
-						{d.docker.guide} ↗
+						{d.docker.guide}
+						<Icon name="arrow-up-right" size={13} class="out" />
 					</a>
 				</p>
 			</section>
@@ -228,7 +231,8 @@ const image = 'ghcr.io/antonsxh/libe';
 				<p class="note">
 					{d.nixos.text.replace(/:$/, '.')}{' '}
 					<a class="link" href={`${docs}/NIXOS.md`}>
-						{d.nixos.docs} ↗
+						{d.nixos.docs}
+						<Icon name="arrow-up-right" size={13} class="out" />
 					</a>
 				</p>
 			</section>
@@ -237,7 +241,8 @@ const image = 'ghcr.io/antonsxh/libe';
 		<p class="all">
 			{d.all}{' '}
 			<a class="link" href={RELEASES_URL}>
-				{d.allLink} ↗
+				{d.allLink}
+				<Icon name="arrow-up-right" size={13} class="out" />
 			</a>
 		</p>
 		<noscript>

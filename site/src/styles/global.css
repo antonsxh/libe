@@ -23,7 +23,7 @@
 
 	--font-sans:
 		'Geist Variable', Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-	--font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+	--font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
 
 	--radius-sm: 6px;
 	--radius-md: 10px;
@@ -157,6 +157,13 @@ kbd {
 	height: 6px;
 	border-radius: 2px;
 	background: var(--accent);
+}
+
+/* The small arrow after a link that leaves the site. */
+svg.out {
+	display: inline-block;
+	margin-left: 2px;
+	vertical-align: -1px;
 }
 
 /* An inline text link with an arrow. */

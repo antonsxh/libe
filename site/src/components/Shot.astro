@@ -1,9 +1,14 @@
 ---
 // A screenshot from docs/media (the README's — one source), as responsive WebP.
 import { getImage } from 'astro:assets';
+import homeDark from '../../../docs/media/home-dark.png';
+import plan from '../../../docs/media/plan.png';
+import review from '../../../docs/media/review.png';
+import phoneHome from '../../../docs/media/phone-home.png';
+import phoneReview from '../../../docs/media/phone-review.png';
 
 interface Props {
-	name: string;
+	name: 'homeDark' | 'plan' | 'review' | 'phoneHome' | 'phoneReview';
 	alt: string;
 	widths: number[];
 	sizes: string;
@@ -11,11 +16,10 @@ interface Props {
 }
 const { name, alt, widths, sizes, priority = false } = Astro.props;
 
-const files = import.meta.glob<{ default: ImageMetadata }>('../../../docs/media/*.png', {
-	eager: true
-});
-const src = files[`../../../docs/media/${name}.png`]?.default;
-if (!src) throw new Error(`docs/media/${name}.png is missing`);
+// Imported one by one: a glob would also emit the screenshots no page uses.
+const files: Record<string, ImageMetadata> = { homeDark, plan, review, phoneHome, phoneReview };
+const src = files[name];
+if (!src) throw new Error(`Unknown screenshot ${name}`);
 const imgs = await Promise.all(widths.map((w) => getImage({ src, width: w, format: 'webp' })));
 const srcset = imgs.map((i, k) => `${i.src} ${widths[k]}w`).join(', ');
 ---

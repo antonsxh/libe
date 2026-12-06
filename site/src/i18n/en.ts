@@ -1,22 +1,23 @@
 /**
- * English copy of the site — the source of truth: `de.ts` is typed `Messages`, so a missing or
- * extra key fails `bun run check`. Words follow the app (Quests, Tasks, Focus, Review).
+ * English copy of the site, the source of truth: `de.ts` is typed `Messages`, so a missing or
+ * extra key fails `bun run check`. Words follow the app (quest, task, backlog, focus, review,
+ * pair). Written to the unslop rules: no dashes as punctuation, no arrows in prose, plain words.
  */
 export const en = {
 	locale: 'en',
 	intl: 'en-US',
-	language: { short: 'EN', switchLabel: 'Auf Deutsch lesen' },
+	language: { name: 'English', label: 'Language' },
 	meta: {
-		homeTitle: 'libe · Plan your week around what matters',
+		homeTitle: 'libe · A planner and focus timer for your own server',
 		homeDescription:
-			'libe is a self-hosted planner and focus timer: a few long-running quests, small steps on your week, one task at a time — and an honest look at where your hours went.',
+			'libe is a planner and focus timer that runs on your own server. Pick a few long-term goals, put small tasks on your week, time them and see where your hours went.',
 		downloadTitle: 'Download libe',
 		downloadDescription:
-			'Download libe for macOS, Windows and Linux, run the server with Docker, or add it to your phone’s Home Screen.'
+			'Download the libe desktop app for macOS, Windows and Linux, run the server with Docker or add libe to your phone.'
 	},
 	nav: {
 		skip: 'Skip to content',
-		home: 'libe — home',
+		home: 'libe home page',
 		main: 'Main',
 		how: 'How it works',
 		features: 'Features',
@@ -25,129 +26,129 @@ export const en = {
 		download: 'Download'
 	},
 	shots: {
-		home: 'libe’s Home: today’s date, a Next up card with Start focus, today’s tasks coloured by quest, and the day’s plan with the current time',
-		plan: 'The Plan page: a backlog grouped by quest and one column of tasks per day of the week',
+		home: "The Home page: the date, the next task with a Start focus button, today's tasks with their quests, and the evening's time blocks",
+		plan: 'The Plan page: a backlog per quest on the left and one column of tasks for each day of the week',
 		review:
-			'The weekly review: quest hours against the target, hours per day and hours per quest against each budget',
-		phoneHome: 'Home on an iPhone, with the Next up card and the tab bar',
-		phoneReview: 'The quarter review on an iPhone: three figures and quest hours per week'
+			"The weekly review: hours per quest against the target, hours per day, and each quest's hours against its budget",
+		phoneHome: 'Home on an iPhone, with the next task and the tab bar',
+		phoneReview: 'The quarterly review on an iPhone, with quest hours per week'
 	},
 	hero: {
-		badge: (version: string) => `libe ${version} is out`,
+		badge: (version: string) => `libe ${version} is available`,
 		badgeFallback: 'Desktop apps for macOS, Windows and Linux',
-		title: 'Plan your week around what matters.',
-		lead: 'libe is a calm, self-hosted planner and focus timer. Pick a few long-running goals, put small steps on your week, work on one at a time — and see exactly where your hours went.',
+		title: 'Plan your week around a few big goals.',
+		lead: 'libe is a planner and focus timer that runs on your own server. You pick a few long-term goals, put small tasks on the days of your week and time each one. The review shows how many hours went into each goal.',
 		download: 'Download',
-		selfHost: 'Self-host in 3 commands'
+		selfHost: 'Host it yourself'
 	},
 	statement: {
-		strong: 'A planner for one person’s goals, not a team’s backlog.',
-		rest: 'Few quests, small steps, real time — and nothing that wants your attention for its own sake.'
+		strong: "libe is for one person's goals.",
+		rest: 'There are no teams and no shared boards. You plan your own week, and the numbers count your own hours.'
 	},
 	how: {
 		label: 'How it works',
 		steps: [
 			{
 				title: 'Pick a few quests',
-				text: 'Long-running goals — “Run a half marathon”, “Launch my idea” — each with a colour, an emoji and an optional weekly time budget.'
+				text: 'A quest is a long-term goal such as "Run a half marathon". It has a colour, an emoji and an optional weekly time budget.'
 			},
 			{
 				title: 'Plan your days',
-				text: 'Give each quest small next steps and put them on the days of the week, or keep them in the backlog.'
+				text: "Give each quest small next steps. Put each task on a day of the week or keep it in the quest's backlog."
 			},
 			{
-				title: 'Focus',
-				text: 'Start a Pomodoro, a countdown or an open stopwatch on a task. Every minute is logged against its quest.'
+				title: 'Focus on one task',
+				text: "Start a Pomodoro, a countdown or a stopwatch on a task. libe logs every minute to the task's quest."
 			},
 			{
-				title: 'Review',
-				text: 'See where the week and the quarter went, per quest and against your budgets.'
+				title: 'Review the week',
+				text: 'The review shows the hours per quest next to each budget, for the week and for the quarter.'
 			}
 		]
 	},
 	showcase: {
 		plan: {
 			label: 'Plan',
-			title: 'Your week, as columns.',
-			text: 'Drag tasks onto days, keep the rest in a backlog per quest, and let repeating tasks come back on their own.'
+			title: 'Your week in seven columns.',
+			text: 'Drag tasks between days. Unscheduled tasks wait in a backlog per quest, and repeating tasks appear on their days by themselves.'
 		},
 		review: {
 			label: 'Review',
-			title: 'See where the time went.',
-			text: 'Week and quarter, per quest, against your budgets and compared with the time before. Numbers only where they help.'
+			title: 'See where your hours went.',
+			text: "The review compares each quest's hours with its budget and with the week or quarter before."
 		}
 	},
 	features: {
 		label: 'Features',
-		title: 'Everything for a focused week.',
+		title: 'What libe does.',
 		items: [
 			{
 				icon: 'house',
 				title: 'Home',
-				text: 'The next step, today’s tasks in one list and a small timeline of the day.'
+				text: "The next task, today's list and a timeline of the day."
 			},
 			{
 				icon: 'columns-3',
 				title: 'Plan',
-				text: 'The week as columns with drag & drop, a backlog per quest, repeating tasks.'
+				text: 'The week as columns with drag and drop, a backlog per quest and repeating tasks.'
 			},
 			{
 				icon: 'timer',
 				title: 'Focus timer',
-				text: 'Pomodoro, countdown or open-ended — synced live between your devices.'
+				text: 'Pomodoro, countdown or stopwatch. A timer you start on one device runs on all of them.'
 			},
 			{
 				icon: 'calendar',
 				title: 'Calendar',
-				text: 'Logged time, planned blocks and your subscribed calendars in one week.'
+				text: 'Logged time, planned time blocks and the calendars you subscribe to, in one week.'
 			},
 			{
 				icon: 'chart-column',
 				title: 'Review',
-				text: 'Week and quarter, per quest, compared with the time before.'
+				text: 'Hours per quest for the week and the quarter, compared with the period before.'
 			},
 			{
 				icon: 'flame',
-				title: 'Daily goal and streaks',
-				text: 'A ring that fills as you work, with rest days that keep the streak.'
+				title: 'Daily goal and streak',
+				text: 'A ring fills as you log time. Rest days keep your streak.'
 			},
 			{
 				icon: 'command',
 				title: 'Command palette',
-				text: '⌘K or Ctrl K jumps to any page, quest or task.'
+				text: 'Press Ctrl K or Command K to open any page, quest or task.'
 			},
 			{
 				icon: 'bell',
 				title: 'Notifications',
-				text: 'A nudge when a focus phase ends and a badge with today’s open tasks.'
+				text: "libe tells you when a focus phase ends and puts today's open tasks on the app icon."
 			}
 		]
 	},
 	phone: {
-		label: 'Everywhere',
-		title: 'Made for your phone as much as for your desk.',
-		text: 'Phones show less and keep details one tap away. Add libe to your Home Screen and it opens like any other app — with notifications and an offline page.',
+		label: 'Phone',
+		title: 'libe works on your phone.',
+		text: 'On a phone libe shows less and opens details when you tap. Add it to your Home Screen and it opens full screen, sends notifications and has an offline page.',
 		points: ['iPhone, iPad and Android', 'macOS, Windows and Linux', 'English and German']
 	},
 	selfHost: {
 		label: 'Self-hosting',
-		title: 'Yours, on your own server.',
-		text: 'libe is one small server with Postgres behind it. Every app is a window onto it, and your data lives in exactly one place: yours.',
+		title: 'libe runs on your server.',
+		text: 'libe is one server with a Postgres database. The browser, your phone and the desktop app all connect to it, and your data stays in that database.',
 		points: [
 			{
 				icon: 'user-round-x',
 				title: 'No accounts',
-				text: 'Your devices are the login — pair a new one with a 6-digit code.'
+				text: 'You pair a new device with a 6-digit code from a device you already use.'
 			},
 			{
 				icon: 'lock',
-				title: 'No tracking, no cloud',
-				text: 'Nothing leaves your server. There is no one in between.'
+				title: 'No analytics',
+				text: 'libe collects no usage data and has no cloud service behind it.'
 			},
 			{
 				icon: 'server',
-				title: 'One container',
-				text: 'An image for amd64 and arm64, Postgres 17 next to it.'
+				title: 'One Docker image',
+				text: 'Built for amd64 and arm64. Compose starts it together with Postgres 17.'
 			}
 		],
 		code: [
@@ -159,7 +160,7 @@ export const en = {
 	},
 	cta: {
 		title: 'Start with an empty week.',
-		text: 'Free, self-hosted and yours to keep.',
+		text: 'libe is free and runs on your own server.',
 		download: 'Download libe',
 		github: 'View on GitHub'
 	},
@@ -180,27 +181,24 @@ export const en = {
 			label: 'Release channel',
 			stable: 'Stable',
 			nightly: 'Nightly',
-			stableHint: 'A nightly that people already ran, promoted by hand.',
-			nightlyHint: 'The newest build of main, at most every 6 hours. Fresh, sometimes rough.'
+			nightlyHint: 'Nightly builds come from main, at most every 6 hours. They can have bugs.'
 		},
 		release: {
-			loading: 'Looking up the latest release …',
-			failed: 'Couldn’t reach GitHub — the buttons open the releases page.',
+			loading: 'Loading the latest release',
+			failed: "GitHub didn't answer. The buttons open the releases page.",
 			unknown: 'Latest release on GitHub'
 		},
-		needServer: 'Every app opens your own libe server.',
-		needServerLink: 'Start it with Docker',
 		mac: {
 			title: 'macOS',
 			arm64: 'Apple Silicon (arm64)',
 			intel: 'On an Intel Mac?',
 			intelLink: 'Download the x64 build',
-			note: 'Not notarised: open libe once via right-click → Open.'
+			note: "Apple hasn't notarized libe. Open it the first time with right-click and Open."
 		},
 		windows: {
 			title: 'Windows',
 			x64: 'Windows 10, 11',
-			note: 'Unsigned: in SmartScreen choose “More info” → “Run anyway”.'
+			note: "The installer isn't signed. If SmartScreen warns you, click More info and then Run anyway."
 		},
 		linux: {
 			title: 'Linux',
@@ -210,22 +208,22 @@ export const en = {
 			or: 'or'
 		},
 		phone: {
-			title: 'Phone & browser',
-			ios: 'iPhone & iPad',
-			iosDetail: 'Safari → Add to Home Screen',
-			android: 'Android & desktop browsers',
-			androidDetail: 'Browser menu → Install app',
-			note: 'No download: open your server’s address and add it. iPhone and iPad need HTTPS.'
+			title: 'Phone and browser',
+			ios: 'iPhone and iPad',
+			iosDetail: 'In Safari tap Share, then Add to Home Screen',
+			android: 'Android and desktop browsers',
+			androidDetail: 'Install from the browser menu',
+			note: "There is nothing to download. Open your server's address and add libe from there. iPhone and iPad need HTTPS."
 		},
 		docker: {
 			title: 'Server',
 			text: 'You need Docker with Compose. Then open http://localhost:3000 and enter the server password from .env.',
-			nightly: 'follow the nightly image',
+			nightly: 'use the nightly image',
 			guide: 'Self-hosting guide'
 		},
 		nixos: {
 			title: 'NixOS',
-			text: 'The desktop app as a flake, prebuilt in libe.cachix.org:',
+			text: 'The desktop app as a Nix flake. Release builds come prebuilt from libe.cachix.org.',
 			docs: 'NixOS guide'
 		},
 		all: 'All builds are on the',
