@@ -16,13 +16,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Which slow jobs this run needs: on pull requests only those the changed files can affect
-  # (rules in scripts/ci-scope.ts); everything on pushes to main and dispatches, whose runs
-  # gate the nightlies (release.ts reads only `push` runs).
+  # Which slow jobs this run needs: only those the changed files can affect (rules in
+  # scripts/ci-scope.ts). A push to main is scoped only on top of a parent whose own push run
+  # passed, so a passed run on main still means "every check passed" for the nightly gate
+  # (release.ts reads only `push` runs); otherwise, and for dispatches, everything runs.
   changes:
     name: Changed areas
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       e2e: ${{ steps.scope.outputs.e2e }}
       tauri: ${{ steps.scope.outputs.tauri }}
@@ -30,7 +34,8 @@ jobs:
       docker: ${{ steps.scope.outputs.docker }}
     steps:
       # A pull request checks out its merge commit: parent 1 is the base branch's tip, so
-      # HEAD^1..HEAD is exactly what merging would change.
+      # HEAD^1..HEAD is exactly what merging would change. On main it is what the pushed commit
+      # changed (a squash merge has one parent).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
@@ -44,11 +49,15 @@ jobs:
         run: |
           if [ "$EVENT" = pull_request ]; then
             git diff --name-only --no-renames HEAD^1 HEAD | bun scripts/ci-scope.ts >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = push ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD |
+              bun scripts/ci-scope.ts --parent "$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
           else
             bun scripts/ci-scope.ts --all >> "$GITHUB_OUTPUT"
           fi
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
 
   checks:
     name: Checks

@@ -1,18 +1,26 @@
 /**
- * Which of CI's slow jobs a pull request needs, from the files it changes (`ci.yml`, job
- * `changes`). Typecheck, lint, unit tests and the build (`verify`) always run; pushes to main,
- * dispatches and releases always run everything (`--all`): the release gate trusts main's CI.
+ * Which of CI's slow jobs a run needs, from the files it changes (`ci.yml`, job `changes`).
+ * Typecheck, lint, unit tests and the build (`verify`) always run.
  *
  * Every changed file is matched against RULES (first match wins) and adds the jobs it can
  * affect. A file no rule knows runs everything — a new kind of file costs CI time, never a
  * missed test. When a job starts reading a new path, add it here (and to the tests).
  *
- *   git diff --name-only --no-renames HEAD^1 HEAD | bun scripts/ci-scope.ts   # PR
- *   bun scripts/ci-scope.ts --all                                            # everything else
+ * Pushes to main are scoped too, but only on top of a parent whose own push run passed
+ * (`mainScope`). Releases trust a passed push run as "every check passed" (`checksDecision` in
+ * release.ts): a scoped run on a verified parent keeps that true, because whatever the commit
+ * didn't touch was already checked. Any other parent (failed, still running, none: e.g. one of
+ * several commits pushed at once) runs everything. Dispatches always run everything (`--all`).
  *
+ *   git diff --name-only --no-renames HEAD^1 HEAD | bun scripts/ci-scope.ts              # PR
+ *   git diff --name-only --no-renames HEAD^1 HEAD | bun scripts/ci-scope.ts --parent SHA # main
+ *   bun scripts/ci-scope.ts --all                                                       # else
+ *
+ * `--parent` asks GitHub (`gh`, GH_TOKEN, GITHUB_REPOSITORY) for the parent's `ci.yml` push runs.
  * Prints `e2e=true|false`, `tauri=…`, `nix=…`, `docker=…` lines for `$GITHUB_OUTPUT`; with
  * `$GITHUB_STEP_SUMMARY` set it also writes which file triggered which job.
  */
+import { ciState, type CiRun, type CiState } from './release.ts';
 
 export const JOBS = ['e2e', 'tauri', 'nix', 'docker'] as const;
 export type Job = (typeof JOBS)[number];
@@ -125,6 +133,18 @@ export function ciScope(paths: readonly string[]): {
 	return { scope, why };
 }
 
+/**
+ * The scope of a push to main: the changed files' jobs when the parent commit's push run
+ * passed, everything otherwise (see the header).
+ */
+export function mainScope(
+	parent: CiState,
+	paths: readonly string[]
+): { scope: Scope; why: Partial<Record<Job, string>> } {
+	if (parent !== 'passed' || !paths.length) return { scope: allScope(), why: {} };
+	return ciScope(paths);
+}
+
 export function allScope(): Scope {
 	return Object.fromEntries(JOBS.map((j) => [j, true])) as Scope;
 }
@@ -145,22 +165,55 @@ export function summary(paths: readonly string[], scope: Scope, why: Partial<Rec
 	].join('\n');
 }
 
+/** `ci.yml` push runs of one commit (the same query as release.ts' gate). */
+function pushRuns(sha: string): CiRun[] {
+	const repo = process.env.GITHUB_REPOSITORY;
+	if (!repo) throw new Error('GITHUB_REPOSITORY is not set');
+	const res = Bun.spawnSync([
+		'gh',
+		'api',
+		`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&per_page=20`,
+		'--jq',
+		'[.workflow_runs[] | {status, conclusion}]'
+	]);
+	if (res.exitCode !== 0) throw new Error(`gh api failed: ${res.stderr.toString()}`);
+	return JSON.parse(res.stdout.toString() || '[]');
+}
+
 if (import.meta.main) {
 	const { appendFileSync } = await import('node:fs');
 	const summaryFile = process.env.GITHUB_STEP_SUMMARY;
+	const report = (text: string) => {
+		if (summaryFile) appendFileSync(summaryFile, text);
+		console.error(text);
+	};
 	if (process.argv.includes('--all')) {
 		process.stdout.write(outputLines(allScope()));
-		if (summaryFile)
-			appendFileSync(summaryFile, '### CI scope\n\nNot a pull request: every job runs.\n');
+		report('### CI scope\n\nA dispatch: every job runs.\n');
 	} else {
 		const paths = (await Bun.stdin.text())
 			.split('\n')
 			.map((p) => p.trim())
 			.filter(Boolean);
-		// An empty diff means something went wrong (or a no-op PR): play it safe.
-		const { scope, why } = paths.length ? ciScope(paths) : { scope: allScope(), why: {} };
+		const parentAt = process.argv.indexOf('--parent');
+		const parentSha = parentAt > 0 ? process.argv[parentAt + 1] : undefined;
+		let parent: CiState = 'passed';
+		if (parentSha) {
+			try {
+				parent = ciState(pushRuns(parentSha));
+			} catch (err) {
+				console.error(err);
+				parent = 'none';
+			}
+		}
+		// An empty diff means something went wrong (or a no-op change): play it safe.
+		const { scope, why } = mainScope(parent, paths);
 		process.stdout.write(outputLines(scope));
-		if (summaryFile) appendFileSync(summaryFile, summary(paths, scope, why));
-		console.error(paths.length ? summary(paths, scope, why) : 'No changed files: every job runs.');
+		if (parent !== 'passed')
+			report(
+				`### CI scope\n\nThe parent commit ${parentSha} has no passed push run (${parent}): every job runs.\n`
+			);
+		else if (!paths.length) report('### CI scope\n\nNo changed files: every job runs.\n');
+		else report(summary(paths, scope, why));
 	}
 }

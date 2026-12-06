@@ -467,6 +467,33 @@ test('time blocks: server-side span check, create, edit and delete', async ({
 	expect(await blocks()).toHaveLength(0);
 });
 
+test('a 45-minute block keeps its title readable in the compact daily plan', async ({
+	page,
+	sql
+}) => {
+	const id = uid();
+	const day = await today(sql);
+	const task = await createTask(sql, { title: `Short block ${id}`, day });
+	// Ends at the day's last hour, so it is inside Home's window whatever the time.
+	await sql`insert into blocks (task_id, day, start_min, end_min) values (${task.id}, ${day}, 1380, 1425)`;
+	await gotoLive(page, '/');
+
+	const block = page.getByRole('button', {
+		name: new RegExp(`^Edit time block: Short block ${id}`)
+	});
+	await expect(block).toBeVisible();
+	// Nothing in the block is cut: the title gets its full line instead of being squeezed by the
+	// time below it (which only shows when both lines fit).
+	const fit = await block.evaluate((el) => {
+		const title = el.querySelector<HTMLElement>('.b-title')!;
+		return {
+			title: title.scrollHeight <= title.clientHeight,
+			block: el.scrollHeight <= el.clientHeight
+		};
+	});
+	expect(fit).toEqual({ title: true, block: true });
+});
+
 test('logged time shows on the card and in the header totals', async ({ page, sql }) => {
 	const id = uid();
 	const day = await today(sql);
