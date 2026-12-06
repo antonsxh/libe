@@ -15,3 +15,7 @@ yarn.lock
 
 # e2e artefacts
 /e2e/.output/
+
+# site/ build output
+/site/dist/
+/site/.astro/

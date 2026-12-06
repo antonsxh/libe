@@ -1,0 +1,487 @@
+---
+import Base from '../layouts/Base.astro';
+import Code from './Code.astro';
+import Icon from './Icon.astro';
+import Logo from './Logo.astro';
+import { loadFeeds } from '../lib/feed.ts';
+import { messages, type Locale } from '../i18n/index.ts';
+import {
+	CHANNELS,
+	RELEASES_URL,
+	REPO,
+	REPO_URL,
+	releaseUrl,
+	type Channel,
+	type InstallerId
+} from '../lib/releases.ts';
+
+interface Props {
+	locale: Locale;
+}
+const { locale } = Astro.props;
+const t = messages(locale);
+const d = t.dl;
+const feeds = await loadFeeds();
+const docs = `${REPO_URL}/blob/main/docs`;
+const date = new Intl.DateTimeFormat(t.intl, { dateStyle: 'medium', timeZone: 'UTC' });
+
+const href = (c: Channel, id: InstallerId) =>
+	feeds[c]?.installers[id] ?? (c === 'stable' ? `${RELEASES_URL}/latest` : RELEASES_URL);
+// A feed we could read says exactly which installers exist; without one every link stays
+// (pointing at the releases page) until the browser has looked the release up.
+const missing = (c: Channel, id: InstallerId) => feeds[c] !== null && !feeds[c]!.installers[id];
+/** Attributes of a link to one installer of one channel (src/scripts/download.ts updates them). */
+const installer = (c: Channel, id: InstallerId) => ({
+	href: href(c, id),
+	'data-installer': `${c}:${id}`,
+	hidden: missing(c, id)
+});
+
+const [codeClone, codeEnv, codeUp] = t.selfHost.code as [string, string, string];
+const [envCmd, envComment] = codeEnv.split(/\s+#\s+/) as [string, string];
+const image = 'ghcr.io/antonsxh/libe';
+---
+
+<Base locale={locale} page="download" title={d.title} description={t.meta.downloadDescription}>
+	<div id="dl" class="col" data-channel="stable" data-platform="other" data-intl={t.intl}>
+		<header class="head">
+			<h1>
+				<Logo size={52} /> {d.title}
+			</h1>
+
+			<div class="switch" role="radiogroup" aria-label={d.channel.label} data-switch hidden>
+				{CHANNELS.map((c, i) => (
+					<button
+						type="button"
+						role="radio"
+						aria-checked={i === 0 ? 'true' : 'false'}
+						tabindex={i === 0 ? 0 : -1}
+						data-value={c}
+					>
+						{d.channel[c]}
+					</button>
+				))}
+			</div>
+
+			{CHANNELS.map((c) => {
+				const r = feeds[c];
+				return (
+					<p class="release" data-show={c} data-release={c} data-state={r ? 'snapshot' : 'unknown'}>
+						<a class="known" data-notes href={r ? releaseUrl(r) : RELEASES_URL}>
+							v<span data-version>{r?.version}</span>
+							<Icon name="arrow-up-right" size={13} class="out" />
+						</a>
+						<time class="known" data-date datetime={r?.date}>
+							{r ? date.format(new Date(r.date)) : ''}
+						</time>
+						<a class="when-unknown" href={RELEASES_URL}>
+							{d.release.unknown}
+							<Icon name="arrow-up-right" size={13} class="out" />
+						</a>
+						<span class="when-loading">{d.release.loading}</span>
+						<span class="when-failed">{d.release.failed}</span>
+					</p>
+				);
+			})}
+			<p class="hint" data-show="nightly">
+				{d.channel.nightlyHint}
+			</p>
+		</header>
+
+		<div class="groups">
+			<section class="group" data-os="mac" id="desktop">
+				<h2>
+					<Icon brand="apple" size={18} /> {d.mac.title}
+				</h2>
+				{CHANNELS.map((c) => (
+					<div class="tiles" data-show={c}>
+						<a class="tile" {...installer(c, 'mac-arm64')}>
+							<Logo size={30} />
+							<span>
+								<strong>{d.mac.arm64}</strong>
+								<small>.dmg</small>
+							</span>
+						</a>
+					</div>
+				))}
+				<p class="note">
+					{d.mac.intel}{' '}
+					{CHANNELS.map((c) => (
+						<a class="link" data-show={c} {...installer(c, 'mac-x64')}>
+							{d.mac.intelLink}
+						</a>
+					))}
+					. {d.mac.note}
+				</p>
+			</section>
+
+			<section class="group" data-os="windows">
+				<h2>
+					<Icon brand="windows" size={16} /> {d.windows.title}
+				</h2>
+				{CHANNELS.map((c) => (
+					<div class="tiles" data-show={c}>
+						<a class="tile" {...installer(c, 'win-x64')}>
+							<Logo size={30} />
+							<span>
+								<strong>{d.windows.x64}</strong>
+								<small>.exe</small>
+							</span>
+						</a>
+					</div>
+				))}
+				<p class="note">{d.windows.note}</p>
+			</section>
+
+			<section class="group" data-os="linux">
+				<h2>
+					<Icon brand="linux" size={18} /> {d.linux.title}
+				</h2>
+				{CHANNELS.map((c) => (
+					<div class="tiles" data-show={c}>
+						<a class="tile" {...installer(c, 'linux-x64-deb')}>
+							<Logo size={30} />
+							<span>
+								<strong>{d.linux.deb}</strong>
+								<small>.deb</small>
+							</span>
+						</a>
+						<a class="tile" {...installer(c, 'linux-x64-appimage')}>
+							<Logo size={30} />
+							<span>
+								<strong>{d.linux.appimage}</strong>
+								<small>AppImage</small>
+							</span>
+						</a>
+					</div>
+				))}
+				{CHANNELS.map((c) => (
+					<p class="note" data-show={c}>
+						{d.linux.arm}{' '}
+						<a class="link" {...installer(c, 'linux-arm64-deb')}>
+							.deb
+						</a>{' '}
+						{d.linux.or}{' '}
+						<a class="link" {...installer(c, 'linux-arm64-appimage')}>
+							AppImage
+						</a>
+						.
+					</p>
+				))}
+			</section>
+
+			<section class="group" data-os="phone" id="pwa">
+				<h2>
+					<Icon name="smartphone" size={18} /> {d.phone.title}
+				</h2>
+				<div class="tiles">
+					<a class="tile" href={`${docs}/SELF_HOSTING.md#iphone--ipad-home-screen-app`}>
+						<Icon brand="apple" size={22} class="tile-icon" />
+						<span>
+							<strong>{d.phone.ios}</strong>
+							<small>{d.phone.iosDetail}</small>
+						</span>
+					</a>
+					<a class="tile" href={`${docs}/SELF_HOSTING.md`}>
+						<Icon brand="android" size={22} class="tile-icon" />
+						<span>
+							<strong>{d.phone.android}</strong>
+							<small>{d.phone.androidDetail}</small>
+						</span>
+					</a>
+				</div>
+				<p class="note">{d.phone.note}</p>
+			</section>
+
+			<section class="group" data-os="server" id="docker">
+				<h2>
+					<Icon brand="docker" size={18} /> {d.docker.title}
+				</h2>
+				<Code label={t.copy.label} copy={t.copy.copy} copied={t.copy.copied}>
+					{codeClone}
+					{'\n'}
+					{envCmd}
+					{'  '}
+					<span class="c"># {envComment}</span>
+					{'\n'}
+					<span data-show="nightly">
+						echo 'LIBE_IMAGE={image}:nightly' &gt;&gt; .env{'  '}
+						<span class="c"># {d.docker.nightly}</span>
+						{'\n'}
+					</span>
+					{codeUp}
+				</Code>
+				<p class="note">
+					{d.docker.text}{' '}
+					<a class="link" href={`${docs}/SELF_HOSTING.md`}>
+						{d.docker.guide}
+						<Icon name="arrow-up-right" size={13} class="out" />
+					</a>
+				</p>
+			</section>
+
+			<section class="group" data-os="nixos" id="nixos">
+				<h2>
+					<Icon brand="nixos" size={18} /> {d.nixos.title}
+				</h2>
+				<Code label={t.copy.label} copy={t.copy.copy} copied={t.copy.copied}>
+					nix run github:{REPO}/channel/<span data-show="stable">stable</span>
+					<span data-show="nightly">nightly</span>
+				</Code>
+				<p class="note">
+					{d.nixos.text.replace(/:$/, '.')}{' '}
+					<a class="link" href={`${docs}/NIXOS.md`}>
+						{d.nixos.docs}
+						<Icon name="arrow-up-right" size={13} class="out" />
+					</a>
+				</p>
+			</section>
+		</div>
+
+		<p class="all">
+			{d.all}{' '}
+			<a class="link" href={RELEASES_URL}>
+				{d.allLink}
+				<Icon name="arrow-up-right" size={13} class="out" />
+			</a>
+		</p>
+		<noscript>
+			<p class="all">{d.noscript}</p>
+		</noscript>
+	</div>
+
+	<script>
+		import '../scripts/download.ts';
+	</script>
+</Base>
+
+<style>
+	.col {
+		width: 100%;
+		max-width: calc(760px + 2 * var(--gutter));
+		margin-inline: auto;
+		padding: clamp(56px, 9vw, 96px) var(--gutter) 96px;
+	}
+
+	/* The channel decides what the elements marked data-show display. */
+	#dl[data-channel='stable'] [data-show='nightly'],
+	#dl[data-channel='nightly'] [data-show='stable'] {
+		display: none;
+	}
+
+	/* ── Head ── */
+	.head {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+	}
+
+	h1 {
+		display: flex;
+		align-items: center;
+		gap: 18px;
+		font-size: clamp(2.25rem, 6vw, 3.25rem);
+		font-weight: 560;
+		letter-spacing: -0.04em;
+	}
+
+	h1 :global(svg) {
+		flex: none;
+		border-radius: 12px;
+		box-shadow:
+			0 0 0 1px var(--line-strong),
+			0 8px 24px rgb(0 0 0 / 0.6);
+	}
+
+	.switch {
+		display: inline-flex;
+		margin-top: 32px;
+		padding: 4px;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-pill);
+		background: var(--surface);
+	}
+
+	.switch button {
+		min-width: 92px;
+		min-height: 34px;
+		padding: 0 18px;
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: transparent;
+		color: var(--muted);
+		font: 500 0.875rem/1 var(--font-sans);
+		cursor: pointer;
+		transition:
+			background var(--dur) var(--ease),
+			color var(--dur) var(--ease);
+	}
+
+	.switch button:hover {
+		color: var(--text);
+	}
+
+	.switch button[aria-checked='true'] {
+		background: var(--surface-3);
+		color: var(--text);
+		box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset;
+	}
+
+	.release {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 4px 10px;
+		margin-top: 18px;
+		color: var(--faint);
+		font: 450 0.8125rem/1.5 var(--font-mono);
+	}
+
+	.release a {
+		color: var(--muted);
+		transition: color var(--dur) var(--ease);
+	}
+
+	.release a:hover {
+		color: var(--text);
+	}
+
+	.release > * {
+		display: none;
+	}
+
+	.release[data-state='snapshot'] > .known,
+	.release[data-state='live'] > .known,
+	.release[data-state='unknown'] > .when-unknown,
+	.release[data-state='loading'] > .when-loading,
+	.release[data-state='failed'] > .when-failed {
+		display: inline;
+	}
+
+	.hint {
+		margin-top: 6px;
+		color: var(--faint);
+		font-size: 0.8125rem;
+	}
+
+	/* ── Groups ── */
+	.groups {
+		display: flex;
+		flex-direction: column;
+		gap: 44px;
+		margin-top: clamp(48px, 7vw, 72px);
+	}
+
+	/* The visitor's system first. */
+	#dl[data-platform='mac'] [data-os='mac'],
+	#dl[data-platform='windows'] [data-os='windows'],
+	#dl[data-platform='linux'] [data-os='linux'],
+	#dl[data-platform='ios'] [data-os='phone'],
+	#dl[data-platform='android'] [data-os='phone'] {
+		order: -1;
+	}
+
+	.group h2 {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding-bottom: 14px;
+		border-bottom: 1px solid var(--line);
+		font-size: 1.125rem;
+		font-weight: 550;
+		letter-spacing: -0.015em;
+	}
+
+	.group h2 :global(svg) {
+		color: var(--text-2);
+	}
+
+	.group > :global(.term) {
+		margin-top: 18px;
+	}
+
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+		margin-top: 18px;
+	}
+
+	@media (max-width: 560px) {
+		.tiles {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.tile {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		min-height: 72px;
+		padding: 14px 16px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--surface);
+		transition:
+			background var(--dur) var(--ease),
+			border-color var(--dur) var(--ease),
+			transform var(--dur) var(--ease);
+	}
+
+	.tile:hover {
+		background: var(--surface-2);
+		border-color: var(--line-strong);
+	}
+
+	.tile:active {
+		transform: scale(0.985);
+	}
+
+	.tile :global(svg) {
+		flex: none;
+	}
+
+	.tile > :global(svg:first-child) {
+		border-radius: 8px;
+		box-shadow: 0 0 0 1px var(--line-strong);
+	}
+
+	.tile :global(.tile-icon) {
+		box-shadow: none !important;
+		width: 30px;
+		color: var(--text-2);
+	}
+
+	.tile span {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.tile strong {
+		font-weight: 550;
+		font-size: 0.9375rem;
+		letter-spacing: -0.01em;
+	}
+
+	.tile small {
+		color: var(--muted);
+		font-size: 0.8125rem;
+	}
+
+	.note {
+		margin-top: 12px;
+		color: var(--muted);
+		font-size: 0.875rem;
+		line-height: 1.6;
+	}
+
+	.all {
+		margin-top: 64px;
+		color: var(--muted);
+		font-size: 0.875rem;
+		text-align: center;
+	}
+</style>

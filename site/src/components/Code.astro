@@ -1,0 +1,114 @@
+---
+// A terminal block with a copy button (the script in Base.astro copies the visible text of the
+// `pre`, so channel variants hidden with `data-show` stay out). `bar` adds window dots.
+interface Props {
+	label: string;
+	copy: string;
+	copied: string;
+	bar?: boolean;
+}
+const { label, copy, copied, bar = false } = Astro.props;
+// Slot markup is indented in the page files: trim it, `pre` keeps every space.
+const body = (await Astro.slots.render('default')).trim();
+---
+
+<div class="term">
+	{bar && (
+		<div class="dots" aria-hidden="true">
+			<span />
+			<span />
+			<span />
+		</div>
+	)}
+	<pre set:html={body} />
+	<button
+		class="copy"
+		type="button"
+		data-copy
+		data-label-copy={copy}
+		data-label-copied={copied}
+		aria-label={label}
+		title={label}
+	>
+		<svg
+			class="i-copy"
+			viewBox="0 0 24 24"
+			width="15"
+			height="15"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.75"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<rect x="8" y="8" width="13" height="13" rx="2.5"></rect>
+			<path d="M4 16c-1.1 0-2-.9-2-2V5c0-1.1.9-2 2-2h9c1.1 0 2 .9 2 2"></path>
+		</svg>
+		<svg
+			class="i-check"
+			viewBox="0 0 24 24"
+			width="15"
+			height="15"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M20 6 9 17l-5-5"></path>
+		</svg>
+		<span class="sr-only" data-copy-text>
+			{copy}
+		</span>
+	</button>
+</div>
+
+<style>
+	.dots {
+		display: flex;
+		gap: 7px;
+		padding: 13px 16px 0;
+	}
+
+	.dots span {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--surface-3);
+	}
+
+	.copy {
+		position: absolute;
+		top: 9px;
+		right: 9px;
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--faint);
+		cursor: pointer;
+		transition:
+			background var(--dur) var(--ease),
+			color var(--dur) var(--ease);
+	}
+
+	.copy:hover {
+		background: var(--surface-3);
+		color: var(--text);
+	}
+
+	.i-check,
+	.copy[data-done] .i-copy {
+		display: none;
+	}
+
+	.copy[data-done] .i-check {
+		display: block;
+		color: var(--success);
+	}
+</style>

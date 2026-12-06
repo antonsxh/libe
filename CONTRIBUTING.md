@@ -40,6 +40,12 @@ bun run dev                       # → open /setup and enter the secret
 
 Every page needs a paired device: open `/setup` and enter `LIBE_SETUP_SECRET` from your `.env`.
 
+The screenshots in `docs/media/` (README and website) come from `bun scripts/screenshots.ts`
+(after `bun run build`; it uses its own database next to the dev one).
+
+The website (`site/`, landing and download page) is a separate Astro project: see
+[`site/README.md`](site/README.md).
+
 The desktop app (Tauri 2) additionally needs a Rust toolchain and the Tauri system
 dependencies — see [`docs/TAURI.md`](docs/TAURI.md). You only need it when you touch `src-tauri/`.
 
