@@ -2234,7 +2234,7 @@ dependencies = [
 
 [[package]]
 name = "libe"
-version = "0.3.0"
+version = "0.3.1-nightly.20261206.131"
 dependencies = [
  "keyring",
  "reqwest",
