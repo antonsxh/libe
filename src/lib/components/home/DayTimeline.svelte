@@ -245,6 +245,8 @@
 		cursor: pointer;
 		z-index: 1;
 		transition: filter var(--dur) var(--ease);
+		/* Its own height decides whether the time fits under the title (see below). */
+		container-type: size;
 	}
 	.block:hover {
 		filter: brightness(1.18);
@@ -291,6 +293,16 @@
 		font-size: var(--fs-xs);
 		line-height: 1.3;
 		color: color-mix(in srgb, var(--q) var(--event-time-mix), var(--text));
+	}
+	/*
+	 * Title and time need two lines plus the padding (2 × 1.3 × --fs-xs + 2 × --space-1 ≈ 39 px).
+	 * A block lower than that (45 min in Home's compact view) shows the title alone: otherwise the
+	 * grid squeezes the title, which can shrink (overflow: hidden), down to a sliver.
+	 */
+	@container (height < 2.5rem) {
+		.b-time {
+			display: none;
+		}
 	}
 
 	/*
