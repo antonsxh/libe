@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { allScope, ciScope, outputLines, ruleFor, type Scope } from './ci-scope.ts';
+import { allScope, ciScope, mainScope, outputLines, ruleFor, type Scope } from './ci-scope.ts';
 
 const scope = (...paths: string[]) => ciScope(paths).scope;
 const only = (...jobs: (keyof Scope)[]): Scope => ({
@@ -91,6 +91,19 @@ describe('ciScope', () => {
 	test('every tracked file is known to a rule', () => {
 		const files = spawnSync('git', ['ls-files'], { encoding: 'utf8' }).stdout.split('\n');
 		expect(files.filter((f) => f && !ruleFor(f))).toEqual([]);
+	});
+});
+
+describe('mainScope', () => {
+	test('a push on top of a passed run checks only what it changed', () => {
+		expect(mainScope('passed', ['docs/x.md']).scope).toEqual(only());
+		expect(mainScope('passed', ['src/app.html']).scope).toEqual(only('e2e', 'tauri', 'docker'));
+	});
+
+	test('any other parent runs everything, so a passed run on main still means every check', () => {
+		for (const parent of ['failed', 'running', 'none'] as const)
+			expect(mainScope(parent, ['docs/x.md']).scope).toEqual(allScope());
+		expect(mainScope('passed', []).scope).toEqual(allScope());
 	});
 });
 

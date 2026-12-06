@@ -32,6 +32,13 @@ logic in `checksDecision`, `scripts/release.ts`):
 
 Desktop builds and the image builds + smoke tests always run.
 
+**A passed push run on `main` means every check passed**, even though `ci.yml` runs only the
+slow jobs (e2e, Tauri, Nix, Docker) that the changed files can affect (`scripts/ci-scope.ts`).
+A push is scoped only when its parent commit's own push run passed: what the commit didn't
+touch was checked there. Otherwise (parent red, still running, or without a run, e.g. one of
+several commits pushed at once) the push runs every job. A change to `site/` or the docs alone
+runs only typecheck, lint, unit tests and the build.
+
 ## Channels
 
 | Channel | How it starts                                                                                                                               | Version                     | GitHub release                       | Image tags                                                 |
