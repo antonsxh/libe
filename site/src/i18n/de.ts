@@ -22,9 +22,11 @@ export const de: Messages = {
 		skip: 'Zum Inhalt springen',
 		home: 'Startseite von libe',
 		main: 'Hauptnavigation',
+		menu: 'Menü',
 		how: 'So funktioniert es',
 		features: 'Funktionen',
 		selfHost: 'Selbst hosten',
+		faq: 'FAQ',
 		github: 'GitHub',
 		download: 'Herunterladen'
 	},
@@ -34,7 +36,8 @@ export const de: Messages = {
 		review:
 			'Der Wochenrückblick: Stunden pro Quest gegen das Ziel, Stunden pro Tag und die Stunden jeder Quest gegen ihr Budget',
 		phoneHome: 'Die Startseite auf einem iPhone, mit der nächsten Aufgabe und der Tab-Leiste',
-		phoneReview: 'Der Quartalsrückblick auf einem iPhone, mit den Quest-Stunden pro Woche'
+		phoneReview: 'Der Quartalsrückblick auf einem iPhone, mit den Quest-Stunden pro Woche',
+		og: 'libe: "Plane deine Woche um ein paar große Ziele." über der Startseite mit der nächsten Aufgabe und dem Button Fokus starten'
 	},
 	hero: {
 		badge: (version) => `libe ${version} ist erschienen`,
@@ -42,7 +45,17 @@ export const de: Messages = {
 		title: 'Plane deine Woche um ein paar große Ziele.',
 		lead: 'libe ist ein Planer mit Fokus-Timer, der auf deinem eigenen Server läuft. Du wählst ein paar langfristige Ziele, verteilst kleine Aufgaben auf die Tage deiner Woche und misst bei jeder die Zeit. Der Rückblick zeigt dir, wie viele Stunden in welches Ziel geflossen sind.',
 		download: 'Herunterladen',
-		selfHost: 'Selbst hosten'
+		downloadFor: {
+			mac: 'Für macOS herunterladen',
+			windows: 'Für Windows herunterladen',
+			linux: 'Für Linux herunterladen'
+		},
+		selfHost: 'Selbst hosten',
+		note: 'Die App verbindet sich mit deinem eigenen libe-Server.',
+		otherSystems: 'Andere Systeme',
+		share: 'Link an mich schicken',
+		copied: 'Link kopiert',
+		phoneNote: 'libe richtest du am Computer ein. Danach läuft es auf deinem Handy im Browser.'
 	},
 	statement: {
 		strong: 'libe ist für die Ziele eines einzelnen Menschen gemacht.',
@@ -68,6 +81,18 @@ export const de: Messages = {
 				text: 'Der Rückblick zeigt die Stunden pro Quest neben ihrem Budget, für die Woche und für das Quartal.'
 			}
 		]
+	},
+	focus: {
+		label: 'Fokus',
+		title: 'Ein Timer auf allen Geräten.',
+		text: 'Starte am Rechner einen Pomodoro und nimm das Handy mit in die Küche: Es zeigt dieselbe Zeit. Wenn die Phase endet, landen die Minuten bei der Quest der Aufgabe.',
+		quest: 'Einen Halbmarathon laufen',
+		questShort: 'Halbmarathon',
+		task: 'Locker 5 km. Kopfhörer zu Hause lassen.',
+		round: 'Runde 1 von 4',
+		pause: 'Pausieren',
+		complete: 'Abschließen',
+		logged: '+25 min · Einen Halbmarathon laufen'
 	},
 	showcase: {
 		plan: {
@@ -166,6 +191,61 @@ export const de: Messages = {
 		text: 'libe ist kostenlos und läuft auf deinem eigenen Server.',
 		download: 'libe herunterladen',
 		github: 'Auf GitHub ansehen'
+	},
+	faq: {
+		label: 'FAQ',
+		title: 'Bevor du anfängst.',
+		items: [
+			{
+				question: 'Gibt es eine gehostete Version?',
+				answer:
+					'Nein. libe läuft nur auf einem Server, den du selbst betreibst, und es gibt keinen Cloud-Dienst von libe. Es kostet nichts.'
+			},
+			{
+				question: 'Was brauche ich dafür?',
+				answer:
+					'Einen Rechner mit Docker und Compose, amd64 oder arm64. Er kann bei dir zu Hause stehen oder ein kleiner gemieteter Server sein. Compose startet libe zusammen mit Postgres 17, und die Anleitung zum Selbsthosten erklärt HTTPS, Updates und Backups.',
+				link: { to: 'guide', label: 'Anleitung zum Selbsthosten lesen' }
+			},
+			{
+				question: 'Warum gibt es keine Konten?',
+				answer:
+					'Deine Geräte sind die Anmeldung. Das erste meldet sich mit dem Server-Passwort aus der .env an, und jedes weitere koppelst du mit einem 6-stelligen Code oder einem QR-Code von einem Gerät, das du schon nutzt. In den Einstellungen kannst du Geräte umbenennen oder entfernen.'
+			},
+			{
+				question: 'Läuft es auf meinem Handy?',
+				answer:
+					'Ja, im Browser. Auf iPhone und iPad legst du libe in Safari auf den Home-Bildschirm: Dann öffnet es sich im Vollbild und schickt ab iOS 16.4 Benachrichtigungen. Dafür braucht dein Server HTTPS. Auf Android installierst du es über das Browsermenü.',
+				link: { to: 'iphone', label: 'Home-Bildschirm-App einrichten' }
+			},
+			{
+				question: 'Was passiert, wenn mein Server aus ist?',
+				answer:
+					'libe braucht seinen Server, denn dein Plan liegt in dessen Datenbank. Solange er nicht erreichbar ist, zeigen die Apps eine Offline-Seite.'
+			},
+			{
+				question: 'Wie mache ich Backups?',
+				answer:
+					'Alles liegt in Postgres. Eine optionale Compose-Datei sichert die Datenbank vor jedem Start und einmal am Tag und behält die letzten 14 Backups. Kopier sie auch auf eine zweite Platte oder einen anderen Rechner.',
+				link: { to: 'backups', label: 'Backups in der Anleitung' }
+			},
+			{
+				question: 'Können zwei Menschen einen Server teilen?',
+				answer:
+					'libe ist für einen Menschen gemacht. Jedes gekoppelte Gerät sieht denselben Plan, also betreibt eine zweite Person ihren eigenen Server.'
+			},
+			{
+				question: 'Brauche ich die Desktop-App?',
+				answer:
+					'Nein, der Browser reicht. Die Desktop-App ist ein Fenster um deinen Server, das dich über den Schlüsselbund des Systems angemeldet hält und sich selbst aktualisiert.'
+			}
+		]
+	},
+	notFound: {
+		title: 'Seite nicht gefunden · libe',
+		heading: 'Diese Seite gibt es nicht.',
+		text: 'Vielleicht ist der Link alt, oder in der Adresse steckt ein Tippfehler.',
+		home: 'Zur Startseite'
 	},
 	footer: {
 		note: 'libe ist ein privates Projekt.',
