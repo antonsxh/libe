@@ -13,5 +13,6 @@
 	"0011_labs_webhooks.sql": "f0497db2a57488f047f0ca8ab2565c110e128683ec6d06fdf58dd88bc13bae23",
 	"0012_tasks_open_day_idx.sql": "7b4d8dae8a6c2564884db0ec01e54587f0f05afc50189c75b7f32b23e8096ce7",
 	"0013_data_versions.sql": "0d47eb85736e3c5d13b530e2cb171c24609a3a8a2b723ab604a3f417bd6a9c90",
-	"0014_sessions_version_trigger.sql": "01d0e04b30eae927fa2ab0fcd183870b483f3472591c5e00726a37ffa307db1b"
+	"0014_sessions_version_trigger.sql": "01d0e04b30eae927fa2ab0fcd183870b483f3472591c5e00726a37ffa307db1b",
+	"0015_done_backlog_to_day.sql": "c55d323cfe1c3076749b937884f11716b50a10387bed189902605c0ae78b86c1"
 }

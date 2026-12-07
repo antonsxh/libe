@@ -31,8 +31,11 @@ export interface TaskLike {
 export type TaskPatch<T extends TaskLike> = Partial<Omit<T, 'id' | 'day' | 'order'>>;
 
 export type TaskMutation<T extends TaskLike = TaskLike> =
-	/** Check/uncheck (`doneAt`), or the edit dialog (title, minutes, quest/kind, notes). */
-	| { type: 'patch'; id: string; patch: TaskPatch<T> }
+	/**
+	 * Check/uncheck (`doneAt`), or the edit dialog (title, minutes, quest/kind, notes).
+	 * `doneDay`: a check of a backlog task plans it for this day, like the server does.
+	 */
+	| { type: 'patch'; id: string; patch: TaskPatch<T>; doneDay?: string }
 	/** Another day (`null` = backlog): before `beforeId` when it is in the list, else at the end. */
 	| { type: 'move'; id: string; day: string | null; beforeId?: string | null }
 	/** ↑/↓ inside its list and open/done group. */
@@ -153,8 +156,14 @@ export function applyMutation<T extends TaskLike>(
 			const task = findTask(lists, m.id);
 			if (!task) return lists.slice();
 			const next = { ...task, ...m.patch } as T;
-			// A task that changes its list (quest ↔ Other) lands at the bottom of the new one.
-			const moved = next.kind !== task.kind || (next.day === null && next.questId !== task.questId);
+			// Checking a backlog task off plans it for the day it was done.
+			const doneDay = m.doneDay ?? null;
+			const planned =
+				doneDay !== null && task.day === null && task.doneAt === null && next.doneAt !== null;
+			if (planned) next.day = doneDay;
+			// A task that changes its list (quest ↔ Other, backlog → day) lands at the bottom of it.
+			const moved =
+				planned || next.kind !== task.kind || (next.day === null && next.questId !== task.questId);
 			return place(lists, next, moved ? 'bottom' : 'order');
 		}
 		case 'move': {

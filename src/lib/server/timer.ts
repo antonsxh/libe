@@ -13,7 +13,7 @@
  * (`publishPhaseEnd`). Code that changes the timer behind these functions' back must call
  * `broadcastTimer()`.
  */
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import {
 	pomodoroRuns,
@@ -27,6 +27,8 @@ import { getPomodoroSettings, savePomodoroSettings } from '#lib/server/settings.
 import { publishPhaseEnd, publishTimer } from '#lib/server/timer-hub.ts';
 import { lastPhaseEnd, type PushEvent } from '#lib/push.ts';
 import type { ErrorCode } from '#lib/i18n/index.ts';
+import { todayISO } from '#lib/dates.ts';
+import { orderAtBottom } from '#lib/ordering.ts';
 import {
 	defaultPlannedMin,
 	finishClock,
@@ -370,23 +372,45 @@ export async function resumeTimer(): Promise<TimerSnapshot> {
 	});
 }
 
-/** End the session (logged) and mark the task done. */
+/** End the session (logged) and mark the task done (a backlog task moves to today). */
 export async function completeTimer(): Promise<TimerSnapshot> {
 	return mutate(async (tx, { rows, now }) => {
 		if (!rows.run && !rows.session) throw new TimerError('invalid', 'noActiveTimer');
 		const taskId = await endActive(tx, rows, now, 'keep');
-		if (taskId)
-			await tx
-				.update(tasks)
-				.set({ doneAt: new Date(now) })
-				.where(and(eq(tasks.id, taskId), isNull(tasks.doneAt)));
+		if (taskId) await markDone(tx, taskId, now);
 	});
+}
+
+/**
+ * Mark an open task done at `now` (a done one keeps its earlier `doneAt`). A backlog task (no
+ * day) is planned for the day it was done (server `TZ`), at the bottom of that day's list:
+ * the backlog holds what is still to plan, and the week shows it where the calendar does.
+ */
+async function markDone(tx: Tx, id: string, now: number): Promise<void> {
+	const [task] = await tx
+		.select({ day: tasks.day, kind: tasks.kind })
+		.from(tasks)
+		.where(and(eq(tasks.id, id), isNull(tasks.doneAt)))
+		.for('update');
+	if (!task) return;
+	const patch: Partial<typeof tasks.$inferInsert> = { doneAt: new Date(now) };
+	if (task.day === null) {
+		const day = todayISO(undefined, new Date(now));
+		const [max] = await tx
+			.select({ max: sql<number | null>`max(${tasks.order})` })
+			.from(tasks)
+			.where(and(eq(tasks.day, day), eq(tasks.kind, task.kind)));
+		patch.day = day;
+		patch.order = orderAtBottom(max?.max);
+	}
+	await tx.update(tasks).set(patch).where(eq(tasks.id, id));
 }
 
 /**
  * Check a task off: mark it done and stop the timer running on **it** — an active session or
  * pomodoro run of this task ends with its time kept, exactly like {@link completeTimer}; a
- * timer of another task keeps running. An earlier `doneAt` is kept. Answers the whole minutes
+ * timer of another task keeps running. An earlier `doneAt` is kept; a backlog task moves to
+ * today (`markDone`). Answers the whole minutes
  * the stopped session logged (`0` in a pomodoro break or under half a minute; `null` = no timer
  * of this task was active), for the client's notice. Subscribers only hear of it when the timer
  * changed.
@@ -408,10 +432,7 @@ export async function completeTaskDone(id: string): Promise<number | null> {
 			}
 			await endActive(tx, rows, now, 'keep');
 		}
-		await tx
-			.update(tasks)
-			.set({ doneAt: new Date(now) })
-			.where(and(eq(tasks.id, id), isNull(tasks.doneAt)));
+		await markDone(tx, id, now);
 	});
 	if (ended) publishPhaseEnd(ended);
 	if (changed || stoppedMin !== null) await broadcastTimer();

@@ -12,7 +12,10 @@ if (!url) {
 	process.exit(1);
 }
 
-const client = postgres(url, { max: 1, onnotice: () => {} });
+// The server's `TZ` as the session's TimeZone: a migration that derives a day from a
+// timestamp (0015) then reads the same day the app does (`todayISO()`).
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const client = postgres(url, { max: 1, onnotice: () => {}, connection: { TimeZone: timeZone } });
 try {
 	await migrate(drizzle(client), {
 		migrationsFolder: new URL('../drizzle', import.meta.url).pathname

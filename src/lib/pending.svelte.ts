@@ -17,6 +17,7 @@
 import { getContext, setContext } from 'svelte';
 import { applyAction, type SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
+import { todayISO } from '#lib/dates.ts';
 import {
 	activeMutations,
 	swapId,
@@ -272,12 +273,18 @@ export function moveToMutation(form: FormData): TaskMutation<TaskLike>[] | null 
 /**
  * The mutation of a `toggle` form: `taskId` and `done` (1|0, the state the tap asks for —
  * rendered as the opposite of the row's), so it always reads the row as it is on screen.
+ * A checked backlog task moves to `today` (pass the server's; default: the browser's).
  */
-export function toggleMutation(form: FormData): TaskMutation<TaskLike>[] | null {
+export function toggleMutation(
+	form: FormData,
+	today = todayISO()
+): TaskMutation<TaskLike>[] | null {
 	const id = String(form.get('taskId') ?? '');
 	const done = String(form.get('done') ?? '');
 	if (!id || (done !== '1' && done !== '0')) return null;
-	return [{ type: 'patch', id, patch: { doneAt: done === '1' ? new Date() : null } }];
+	return [
+		{ type: 'patch', id, patch: { doneAt: done === '1' ? new Date() : null }, doneDay: today }
+	];
 }
 
 /** The mutation of a form whose `taskId` moves to `day` (`null` = the backlog). */

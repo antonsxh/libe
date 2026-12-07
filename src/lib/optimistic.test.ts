@@ -147,6 +147,41 @@ describe('applyMutation', () => {
 		expect(ids(b)).toEqual(['b']);
 	});
 
+	test('checking a backlog task off plans it for the done day, at the bottom', () => {
+		const lists = (): ScopedList<T>[] => [
+			{ scope: { day: null, kind: 'quest', done: false }, tasks: [task('k', { day: null })] },
+			{ scope: { day: null, kind: 'quest', done: true }, tasks: [] },
+			{
+				scope: { day: DAY, kind: 'quest', done: true },
+				tasks: [task('x', { order: 9, doneAt: DONE })]
+			},
+			{ scope: { day: DAY, kind: 'quest', done: false }, tasks: [] }
+		];
+		const check = { type: 'patch', id: 'k', patch: { doneAt: DONE }, doneDay: DAY } as const;
+		const [bo, bd, d] = applyMutation(lists(), check);
+		expect(ids(bo)).toEqual([]);
+		expect(ids(bd)).toEqual([]);
+		expect(ids(d)).toEqual(['x', 'k']);
+		expect(d.tasks[1].day).toBe(DAY);
+		// Unchecking keeps it on that day; a planned task's check never moves it.
+		const [b2, , d2, o2] = applyMutations(lists(), [
+			check,
+			{ type: 'patch', id: 'k', patch: { doneAt: null }, doneDay: NEXT }
+		]);
+		expect([ids(b2), ids(d2), ids(o2)]).toEqual([[], ['x'], ['k']]);
+		const [day] = applyMutation([{ scope: { day: DAY }, tasks: open().tasks }], {
+			type: 'patch',
+			id: 'a',
+			patch: { doneAt: DONE },
+			doneDay: NEXT
+		});
+		expect(day.tasks.map((t) => [t.id, t.day])).toEqual([
+			['a', DAY],
+			['b', DAY],
+			['c', DAY]
+		]);
+	});
+
 	test('↑/↓ swap inside the open/done group only', () => {
 		const mixed: ScopedList<T> = {
 			scope: { day: DAY },
