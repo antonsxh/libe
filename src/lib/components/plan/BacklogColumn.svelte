@@ -199,7 +199,7 @@
 								class="inline"
 								method="POST"
 								action={formAction('toggle')}
-								use:enhance={pending.enhance(toggleMutation)}
+								use:enhance={pending.enhance((form) => toggleMutation(form, today))}
 							>
 								<input type="hidden" name="taskId" value={task.id} />
 								<input type="hidden" name="done" value={task.doneAt === null ? '1' : '0'} />

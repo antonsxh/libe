@@ -4,7 +4,15 @@
  * board scroll position.
  */
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, gotoLive, actionDone, reloadLive } from '../support/fixtures.ts';
+import {
+	test,
+	expect,
+	gotoLive,
+	actionDone,
+	reloadLive,
+	discardTimer,
+	timerCmd
+} from '../support/fixtures.ts';
 import { addDays, createQuest, createTask, mondayOf, today, uid, type Sql } from '../support/db.ts';
 
 const column = (page: Page, day: string) => page.locator(`.col[data-day="${day}"]`);
@@ -356,6 +364,54 @@ test('backlog rail ⋯ Move to today and Delete', async ({ page, sql }) => {
 	await done;
 	await expect(row(del.title)).toHaveCount(0);
 	expect(await sql`select 1 from tasks where id = ${del.id}`).toHaveLength(0);
+});
+
+test('a backlog task checked off (or its timer completed) moves to today, and stays there', async ({
+	page,
+	sql,
+	api
+}) => {
+	const id = uid();
+	const day = await today(sql);
+	const quest = await createQuest(sql, { name: `Done here ${id}` });
+	const checked = await createTask(sql, { title: `Checked ${id}`, questId: quest.id });
+	const timed = await createTask(sql, { title: `Timed ${id}` }); // Other, in the backlog
+	await discardTimer(api);
+	await gotoLive(page, '/plan');
+
+	// The rail's check: the row leaves the backlog and is done in today's column.
+	const done = actionDone(page, 'toggle');
+	await rail(page)
+		.locator('li.row', { hasText: checked.title })
+		.getByRole('button', { name: 'Mark as done' })
+		.click();
+	await expect(rail(page)).not.toContainText(checked.title);
+	await expect(card(column(page, day), checked.title)).toHaveClass(/done/);
+	await done;
+	expect(await task(sql, checked.id)).toMatchObject({ day, quest_id: quest.id });
+
+	// Completing a timer does the same.
+	await timerCmd(api, { action: 'start', taskId: timed.id, mode: 'focus' });
+	expect((await timerCmd(api, { action: 'complete' })).status).toBe(200);
+	expect(await task(sql, timed.id)).toMatchObject({ day, kind: 'other' });
+
+	await reloadLive(page);
+	await expect(rail(page)).not.toContainText(checked.title);
+	await expect(rail(page)).not.toContainText(timed.title);
+
+	// Unchecking keeps it on today, open.
+	const undone = actionDone(page, 'toggle');
+	await card(column(page, day), checked.title)
+		.getByRole('button', { name: 'Mark as not done' })
+		.click();
+	await undone;
+	await reloadLive(page);
+	await expect(card(column(page, day), checked.title)).not.toHaveClass(/done/);
+	await expect(rail(page)).not.toContainText(checked.title);
+	expect((await sql`select day, done_at from tasks where id = ${checked.id}`)[0]).toEqual({
+		day,
+		done_at: null
+	});
 });
 
 test.describe('narrow board', () => {
