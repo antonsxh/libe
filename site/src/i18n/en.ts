@@ -8,12 +8,12 @@ export const en = {
 	intl: 'en-US',
 	language: { name: 'English', label: 'Language' },
 	meta: {
-		homeTitle: 'libe · A planner and focus timer for your own server',
+		homeTitle: 'libe · Self-hosted planner and focus timer',
 		homeDescription:
-			'libe is a planner and focus timer that runs on your own server. Pick a few long-term goals, put small tasks on your week, time them and see where your hours went.',
+			'Run libe on your own server. Choose a few long-term quests, schedule small tasks across your week, track focus time, and see where your hours go.',
 		downloadTitle: 'Download libe',
 		downloadDescription:
-			'Download the libe desktop app for macOS, Windows and Linux, run the server with Docker or add libe to your phone.'
+			'Get the libe desktop app for macOS, Windows, and Linux, run the server with Docker, or add libe to your phone.'
 	},
 	nav: {
 		skip: 'Skip to content',
@@ -28,61 +28,61 @@ export const en = {
 		download: 'Download'
 	},
 	shots: {
-		home: "The Home page: the date, the next task with a Start focus button, today's tasks with their quests, and the evening's time blocks",
-		plan: 'The Plan page: a backlog per quest on the left and one column of tasks for each day of the week',
+		home: "Home screen showing today's date, the next task with a Start focus button, today's tasks with quest tags, and evening time blocks",
+		plan: 'Plan screen showing a backlog per quest on the left and a task column for each day of the week',
 		review:
-			"The weekly review: hours per quest against the target, hours per day, and each quest's hours against its budget",
-		phoneHome: 'Home on an iPhone, with the next task and the tab bar',
-		phoneReview: 'The quarterly review on an iPhone, with quest hours per week',
-		og: 'libe: "Plan your week around a few big goals." above the Home page with the next task and its Start focus button'
+			'Weekly review showing quest hours against weekly targets, daily totals, and hours per quest against its budget',
+		phoneHome: 'Home screen on iPhone with the next task and bottom tab bar',
+		phoneReview: 'Quarterly review on iPhone showing weekly hours per quest',
+		og: 'libe headline "Build your week around a few real goals." above the Home screen with the next task and Start focus button'
 	},
 	hero: {
-		badge: (version: string) => `libe ${version} is available`,
-		badgeFallback: 'Desktop apps for macOS, Windows and Linux',
-		title: 'Plan your week around a few big goals.',
-		lead: 'libe is a planner and focus timer that runs on your own server. You pick a few long-term goals, put small tasks on the days of your week and time each one. The review shows how many hours went into each goal.',
+		badge: (version: string) => `libe ${version} is out`,
+		badgeFallback: 'Desktop apps for macOS, Windows, and Linux',
+		title: 'Build your week around a few real goals.',
+		lead: 'libe is a planner and focus timer you host yourself. Pick a handful of long-term quests, drop small tasks onto your week, and time the work. Your review shows how many hours actually went into each goal.',
 		download: 'Download',
 		downloadFor: {
 			mac: 'Download for macOS',
 			windows: 'Download for Windows',
 			linux: 'Download for Linux'
 		},
-		selfHost: 'Host it yourself',
-		note: 'The app connects to your own libe server.',
-		otherSystems: 'Other systems',
+		selfHost: 'Self-host it',
+		note: 'Connects to your own libe server.',
+		otherSystems: 'Other platforms',
 		share: 'Send me the link',
 		copied: 'Link copied',
-		phoneNote: 'You set libe up on a computer. Then it runs on your phone in the browser.'
+		phoneNote: 'Set up libe on a computer first, then open it in your phone browser.'
 	},
 	statement: {
-		strong: "libe is for one person's goals.",
-		rest: 'There are no teams and no shared boards. You plan your own week, and the numbers count your own hours.'
+		strong: 'libe is built for one person.',
+		rest: 'No team workspaces, no shared boards, no status updates. Just your week and your hours.'
 	},
 	how: {
 		label: 'How it works',
 		steps: [
 			{
 				title: 'Pick a few quests',
-				text: 'A quest is a long-term goal such as "Run a half marathon". It has a colour, an emoji and an optional weekly time budget.'
+				text: 'A quest is a long-term goal like "Run a half marathon". Give it a colour, an emoji, and a weekly hour budget if you want one.'
 			},
 			{
-				title: 'Plan your days',
-				text: "Give each quest small next steps. Put each task on a day of the week or keep it in the quest's backlog."
+				title: 'Break down the next steps',
+				text: 'Add small tasks to each quest. Put them on a specific day this week or leave them in the quest backlog for later.'
 			},
 			{
-				title: 'Focus on one task',
-				text: "Start a Pomodoro, a countdown or a stopwatch on a task. libe logs every minute to the task's quest."
+				title: 'Time one task at a time',
+				text: 'Run a Pomodoro, countdown, or stopwatch on a task. When you finish, the logged minutes count toward that task and its quest.'
 			},
 			{
-				title: 'Review the week',
-				text: 'The review shows the hours per quest next to each budget, for the week and for the quarter.'
+				title: 'Check the review',
+				text: 'See hours per quest side by side with your budget across the current week and quarter.'
 			}
 		]
 	},
 	focus: {
 		label: 'Focus',
-		title: 'One timer on all your devices.',
-		text: "Start a Pomodoro on your computer and take your phone to the kitchen: it shows the same time. When the phase ends, the minutes go to the task's quest.",
+		title: 'Start on one screen, keep up on another.',
+		text: 'Start a Pomodoro at your desk and grab your phone on the way to the kitchen. Both show the live timer, and the minutes land on the task quest when the session wraps.',
 		quest: 'Run a half marathon',
 		questShort: 'Half marathon',
 		task: 'Easy 5 km. Leave the headphones at home.',
@@ -94,86 +94,86 @@ export const en = {
 	showcase: {
 		plan: {
 			label: 'Plan',
-			title: 'Your week in seven columns.',
-			text: 'Drag tasks between days. Unscheduled tasks wait in a backlog per quest, and repeating tasks appear on their days by themselves.'
+			title: 'Seven days side by side.',
+			text: 'Move tasks between days with drag and drop, pull items from each quest backlog, and let recurring tasks show up on their scheduled days.'
 		},
 		review: {
 			label: 'Review',
-			title: 'See where your hours went.',
-			text: "The review compares each quest's hours with its budget and with the week or quarter before."
+			title: 'Track where your time goes.',
+			text: 'Compare hours per quest against your set budget, and check how this week or quarter stacks up against the previous one.'
 		}
 	},
 	features: {
 		label: 'Features',
-		title: 'What libe does.',
+		title: 'What is inside.',
 		items: [
 			{
 				icon: 'house',
 				title: 'Home',
-				text: "The next task, today's list and a timeline of the day."
+				text: 'Your next task, what is left for today, and a timeline for the day.'
 			},
 			{
 				icon: 'columns-3',
 				title: 'Plan',
-				text: 'The week as columns with drag and drop, a backlog per quest and repeating tasks.'
+				text: 'Seven day columns with drag and drop, per-quest backlogs, and recurring tasks.'
 			},
 			{
 				icon: 'timer',
 				title: 'Focus timer',
-				text: 'Pomodoro, countdown or stopwatch. A timer you start on one device runs on all of them.'
+				text: 'Pomodoro, countdown, and stopwatch modes synced across your connected devices.'
 			},
 			{
 				icon: 'calendar',
 				title: 'Calendar',
-				text: 'Logged time, planned time blocks and the calendars you subscribe to, in one week.'
+				text: 'View logged sessions, planned time blocks, and subscribed calendars in a weekly view.'
 			},
 			{
 				icon: 'chart-column',
 				title: 'Review',
-				text: 'Hours per quest for the week and the quarter, compared with the period before.'
+				text: 'Weekly and quarterly quest hours compared with the prior period.'
 			},
 			{
 				icon: 'flame',
 				title: 'Daily goal and streak',
-				text: 'A ring fills as you log time. Rest days keep your streak.'
+				text: 'A progress ring fills as you log focus time, while rest days keep your streak intact.'
 			},
 			{
 				icon: 'command',
 				title: 'Command palette',
-				text: 'Press Ctrl K or Command K to open any page, quest or task.'
+				text: 'Hit Ctrl K or Command K to jump straight to a page, quest, or task.'
 			},
 			{
 				icon: 'bell',
 				title: 'Notifications',
-				text: "libe tells you when a focus phase ends and puts today's open tasks on the app icon."
+				text: "Alerts when a focus session ends and shows today's remaining tasks on the app badge."
 			}
 		]
 	},
 	phone: {
 		label: 'Phone',
-		title: 'libe works on your phone.',
-		text: 'On a phone libe shows less and opens details when you tap. Add it to your Home Screen and it opens full screen, sends notifications and has an offline page.',
-		points: ['iPhone, iPad and Android', 'macOS, Windows and Linux', 'English and German']
+		title: 'Fits in your pocket too.',
+		text: 'The mobile layout keeps things compact and opens details when you tap. Pin it to your Home Screen for full-screen mode, notifications, and an offline fallback screen.',
+		points: ['iPhone, iPad, and Android', 'macOS, Windows, and Linux', 'English and German']
 	},
 	selfHost: {
 		label: 'Self-hosting',
-		title: 'libe runs on your server.',
-		text: 'libe is one server with a Postgres database. The browser, your phone and the desktop app all connect to it, and your data stays in that database.',
+		title: 'Your server, your database.',
+		text: 'libe runs as a server paired with Postgres. Your browser, phone, and desktop app talk to that server, and your data stays in your database.',
 		points: [
 			{
 				icon: 'user-round-x',
 				title: 'No accounts',
-				text: 'You pair a new device with a 6-digit code from a device you already use.'
+				text: 'Pair a new device using a 6-digit code generated on an already paired device.'
 			},
 			{
 				icon: 'lock',
-				title: 'No analytics',
-				text: 'libe collects no usage data and has no cloud service behind it.'
+				title: 'No tracking',
+				text: 'No analytics scripts, no telemetry, and no external cloud service.'
 			},
 			{
 				icon: 'server',
-				title: 'One Docker image',
-				text: 'Built for amd64 and arm64. Compose starts it together with Postgres 17.'
+				title: 'Single Docker image',
+				text: 'Available for amd64 and arm64, running alongside Postgres 17 via Compose.'
 			}
 		],
 		code: [
@@ -184,64 +184,63 @@ export const en = {
 		guide: 'Read the self-hosting guide'
 	},
 	cta: {
-		title: 'Start with an empty week.',
-		text: 'libe is free and runs on your own server.',
+		title: 'Start with a clean week.',
+		text: 'Free to use and runs on hardware or a server you own.',
 		download: 'Download libe',
 		github: 'View on GitHub'
 	},
 	faq: {
 		label: 'FAQ',
-		title: 'Before you start.',
+		title: 'Common questions.',
 		items: [
 			{
 				question: 'Is there a hosted version?',
-				answer:
-					'No. libe runs only on a server you control, and there is no libe cloud service. It is free.'
+				answer: 'No. There is no hosted libe cloud and no paid plan. You run the server yourself.'
 			},
 			{
 				question: 'What do I need to run it?',
 				answer:
-					'A computer that runs Docker with Compose, on amd64 or arm64. It can sit at home or be a small rented server. Compose starts libe together with Postgres 17, and the self-hosting guide covers HTTPS, updates and backups.',
+					'Any amd64 or arm64 machine that runs Docker and Compose, whether at home or on a small VPS. Compose starts libe with Postgres 17. Check the self-hosting guide for HTTPS, upgrades, and backups.',
 				link: { to: 'guide', label: 'Read the self-hosting guide' }
 			},
 			{
 				question: 'Why are there no accounts?',
 				answer:
-					'Your devices are the sign-in. The first one signs in with the server password from .env, and you pair every other device with a 6-digit code or a QR code from one you already use. In Settings you can rename or remove devices.'
+					'Paired devices handle access. The first device signs in with the server secret from .env, and extra devices pair via a 6-digit code or QR code from a trusted device. You can rename or revoke devices in Settings.'
 			},
 			{
 				question: 'Does it work on my phone?',
 				answer:
-					'Yes, in the browser. On iPhone and iPad add libe to the Home Screen from Safari: it then opens full screen and, from iOS 16.4, sends notifications. That needs your server on HTTPS. On Android install it from the browser menu.',
+					'Yes, through the browser. On iPhone or iPad, open your server URL in Safari and tap Add to Home Screen for full-screen mode and notifications on iOS 16.4 or later. HTTPS is required for that. On Android, install it from the browser menu.',
 				link: { to: 'iphone', label: 'Set up the Home Screen app' }
 			},
 			{
-				question: 'What happens when my server is off?',
+				question: 'What happens if the server is offline?',
 				answer:
-					"libe needs its server, because your plan lives in its database. While it can't be reached, the apps show an offline page."
+					'Because your schedule and logs live in the server database, libe cannot sync while unreachable and shows an offline page instead.'
 			},
 			{
-				question: 'How do I make backups?',
+				question: 'How do backups work?',
 				answer:
-					'Everything is in Postgres. An optional Compose file backs up the database before every start and once a day and keeps the last 14 backups. Copy them to a second disk or another machine too.',
+					'All data sits in Postgres. An optional Compose setup takes backups before startup and once a day, keeping the last 14 snapshots. Make sure you also copy backups off the machine or onto another drive.',
 				link: { to: 'backups', label: 'Backups in the guide' }
 			},
 			{
-				question: 'Can two people share one server?',
+				question: 'Can multiple people use one server?',
 				answer:
-					'libe is for one person. Every paired device sees the same plan, so a second person runs their own server.'
+					'No, libe is single-user. Every paired device shares the same workspace, so another person should run their own instance.'
 			},
 			{
 				question: 'Do I need the desktop app?',
 				answer:
-					'No, the browser is enough. The desktop app is a window around your server that keeps you signed in through the system keychain and updates itself.'
+					'No, a browser works fine. The desktop app wraps your server in a native window, stores sign-in state in the OS keychain, and handles updates automatically.'
 			}
 		]
 	},
 	notFound: {
 		title: 'Page not found · libe',
-		heading: 'This page does not exist.',
-		text: 'The link may be old, or the address has a typo.',
+		heading: 'Nothing here.',
+		text: 'Check the URL for typos or head back to the start page.',
 		home: 'Go to the home page'
 	},
 	footer: {
@@ -261,54 +260,54 @@ export const en = {
 			label: 'Release channel',
 			stable: 'Stable',
 			nightly: 'Nightly',
-			nightlyHint: 'Nightly builds come from main, at most every 6 hours. They can have bugs.'
+			nightlyHint: 'Built from main up to every 6 hours. Expect rough edges.'
 		},
 		release: {
-			loading: 'Loading the latest release',
-			failed: "GitHub didn't answer. The buttons open the releases page.",
+			loading: 'Fetching latest release',
+			failed: 'Could not reach GitHub. Use the buttons to open the releases page.',
 			unknown: 'Latest release on GitHub'
 		},
 		mac: {
 			title: 'macOS',
 			arm64: 'Apple Silicon (arm64)',
-			intel: 'On an Intel Mac?',
+			intel: 'Using an Intel Mac?',
 			intelLink: 'Download the x64 build',
-			note: "Apple hasn't notarized libe. Open it the first time with right-click and Open."
+			note: 'libe is not notarized by Apple. Right-click the app and choose Open on first launch.'
 		},
 		windows: {
 			title: 'Windows',
 			x64: 'Windows 10, 11',
-			note: "The installer isn't signed. If SmartScreen warns you, click More info and then Run anyway."
+			note: 'The installer is unsigned. If SmartScreen appears, select More info and then Run anyway.'
 		},
 		linux: {
 			title: 'Linux',
 			deb: 'Debian, Ubuntu',
 			appimage: 'x86_64',
-			arm: 'On ARM? Download the arm64',
+			arm: 'Need ARM? Download the arm64',
 			or: 'or'
 		},
 		phone: {
 			title: 'Phone and browser',
 			ios: 'iPhone and iPad',
-			iosDetail: 'In Safari tap Share, then Add to Home Screen',
+			iosDetail: 'In Safari, tap Share and choose Add to Home Screen',
 			android: 'Android and desktop browsers',
 			androidDetail: 'Install from the browser menu',
-			note: "There is nothing to download. Open your server's address and add libe from there. iPhone and iPad need HTTPS."
+			note: 'No installer needed. Open your server address in the browser and add it from there. iPhone and iPad require HTTPS.'
 		},
 		docker: {
 			title: 'Server',
-			text: 'You need Docker with Compose. Then open http://localhost:3000 and enter the server password from .env.',
+			text: 'Requires Docker with Compose. Once running, open http://localhost:3000 and sign in with the secret from .env.',
 			nightly: 'use the nightly image',
 			guide: 'Self-hosting guide'
 		},
 		nixos: {
 			title: 'NixOS',
-			text: 'The desktop app as a Nix flake. Release builds come prebuilt from libe.cachix.org.',
+			text: 'Available as a Nix flake for the desktop app, with prebuilt release binaries on libe.cachix.org.',
 			docs: 'NixOS guide'
 		},
-		all: 'All builds are on the',
+		all: 'Find every build on the',
 		allLink: 'GitHub releases page',
-		noscript: 'Without JavaScript this page shows the release it was built with.'
+		noscript: 'Without JavaScript, this page lists the release from build time.'
 	}
 };
 

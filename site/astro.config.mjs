@@ -14,5 +14,7 @@ export default defineConfig({
 		inlineStylesheets: 'always'
 	},
 	// The other page loads while the pointer rests on its link.
-	prefetch: { prefetchAll: true, defaultStrategy: 'hover' }
+	prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
+	// `astro preview` behind a Cloudflare quick tunnel.
+	vite: { preview: { allowedHosts: ['.trycloudflare.com'] } }
 });
