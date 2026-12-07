@@ -51,13 +51,19 @@ jobs:
       - run: bun run test
       - run: bun run build
 
-  # Desktop and iPhone/iPad in one invocation: one server, one global setup, one job's setup
-  # (the tests themselves take ~1 min of it).
+  # Desktop and iPhone/iPad, split by spec file into shards: the suite runs on one worker (one
+  # database, at most one active timer) and took 5–6½ min in a single job. Each shard is the
+  # same setup as before (own Postgres, server, global setup) running a third of the files,
+  # ~2 min of tests + ~45 s of setup.
   e2e:
-    name: E2E desktop + iPhone/iPad
+    name: E2E desktop + iPhone/iPad (${{ matrix.shard }}/3)
     if: inputs.e2e
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       # The suite expects the dev Postgres (`bun run db:dev`): libe/libe on :54330, allowed to
       # create its own `libe_e2e*` databases.
@@ -103,13 +109,16 @@ jobs:
       - run: bun run build
 
       - name: Run e2e
-        run: bunx playwright test -c e2e/playwright.config.ts --project=desktop --project=mobile-iphone --project=mobile-ipad
+        run: >-
+          bunx playwright test -c e2e/playwright.config.ts
+          --project=desktop --project=mobile-iphone --project=mobile-ipad
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload report and traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-output
+          name: e2e-output-${{ matrix.shard }}
           path: e2e/.output/
           # `.output` is a hidden directory: without this nothing was ever uploaded.
           include-hidden-files: true
