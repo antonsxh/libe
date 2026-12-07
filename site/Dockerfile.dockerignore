@@ -6,3 +6,7 @@
 site/node_modules
 site/dist
 site/.astro
+# In the context but not read by the build; listed so edits to them don't resend it.
+site/README.md
+site/scripts
+site/**/*.test.ts

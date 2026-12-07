@@ -371,6 +371,7 @@ jobs:
           context: .
           file: site/Dockerfile
           platforms: linux/amd64
+          build-args: RELEASE=${{ needs.plan.outputs.version }}
           load: true
           tags: libe-site:smoke
 
@@ -397,6 +398,7 @@ jobs:
           context: .
           file: site/Dockerfile
           platforms: linux/amd64,linux/arm64
+          build-args: RELEASE=${{ needs.plan.outputs.version }}
           labels: ${{ steps.meta.outputs.labels }}
           tags: ${{ steps.meta.outputs.tags }}
           push: true

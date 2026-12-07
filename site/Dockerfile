@@ -18,17 +18,27 @@ WORKDIR /repo/site
 COPY site/package.json site/bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
 	bun install --frozen-lockfile
+# Only what `astro build` reads, least often changed first, so an edit to the Caddyfile, the
+# entrypoint, the README or og.ts doesn't rebuild the site.
 COPY docs/media /repo/docs/media
-COPY site ./
-# A placeholder origin (src/lib/site.ts) that docker-entrypoint.sh replaces at start.
-RUN SITE_URL=https://site-url.libe.invalid bun run build
+COPY site/astro.config.mjs site/tsconfig.json ./
+COPY site/public ./public
+COPY site/src ./src
+# The download page snapshots the update feed (src/lib/feed.ts), which no file here keys: a
+# new value (release.yml passes the version) rebuilds even when the sources haven't changed.
+ARG RELEASE=
+# A placeholder origin (src/lib/site.ts) that docker-entrypoint.sh replaces at start. Astro's
+# cache (the WebP screenshots) outlives the layer, so a copy edit doesn't re-encode them.
+RUN --mount=type=cache,target=/repo/site/node_modules/.astro \
+	SITE_URL=https://site-url.libe.invalid bun run build
 
 FROM caddy:2.11-alpine
-COPY site/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /repo/site/dist /opt/libe-site
-COPY --chmod=755 site/docker-entrypoint.sh /usr/local/bin/libe-site-entrypoint
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 	CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
 ENTRYPOINT ["libe-site-entrypoint"]
 CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+COPY --chmod=755 site/docker-entrypoint.sh /usr/local/bin/libe-site-entrypoint
+COPY site/Caddyfile /etc/caddy/Caddyfile
+# Last: it changes with every release.
+COPY --from=build /repo/site/dist /opt/libe-site
