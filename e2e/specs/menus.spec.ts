@@ -54,8 +54,10 @@ test('a long ⋯ menu for a task in the middle of a scrolled page is fully on sc
 	expect(m.left).toBeGreaterThanOrEqual(0);
 	expect(m.right).toBeLessThanOrEqual(m.vw);
 	expect(m.clipped).toBe(false);
-	// … and it stays at its trigger: right-aligned with it, touching or covering it vertically.
-	expect(Math.abs(m.right - (t.x + t.width))).toBeLessThan(2);
+	// … and it stays at its trigger: aligned with one of its edges (right-aligned, or
+	// left-aligned when there is no room to its left, e.g. iPad's Monday column), touching or
+	// covering it vertically.
+	expect(Math.min(Math.abs(m.right - (t.x + t.width)), Math.abs(m.left - t.x))).toBeLessThan(2);
 	expect(m.top).toBeLessThanOrEqual(t.y + t.height + 8);
 	expect(m.bottom).toBeGreaterThanOrEqual(t.y - 8);
 
