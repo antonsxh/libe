@@ -14,9 +14,10 @@ name: Release
 #            Latest release + image tags `X.Y.Z`, `X.Y`, `X`, `stable`, `latest`; then bumps
 #            the version files on main.
 #
-# NixOS: after a nightly or plain stable release, `nix` builds the flake's desktop package on
-# x86_64 and aarch64 and pushes it to libe.cachix.org; only then `nix-channel` moves the branch
-# `channel/nightly` or `channel/stable` (and tags `nix-v<version>`). Previews and -rc never.
+# NixOS: for a nightly or plain stable release, `nix` builds the flake's desktop package on
+# x86_64 and aarch64 alongside the other builds and pushes it to libe.cachix.org; once the
+# GitHub release is out and both are cached, `nix-channel` moves the branch `channel/nightly` or
+# `channel/stable` (and tags `nix-v<version>`). Previews and -rc never.
 #
 # Nothing is published unless every check, the desktop builds and the image smoke tests pass.
 # The checks run here only when no passed run exists for the commit: nightlies and tags reuse
@@ -398,11 +399,15 @@ jobs:
   # version files and nix/release.json (`release.ts nix-commit`, deterministic, so every job
   # recreates the same commit) — natively on both architectures and push it to the binary
   # cache. Paths already on cache.nixos.org are not pushed (Cachix checks its upstream).
-  # A failure leaves the channel on the previous release; the GitHub release stays.
+  # Starts right after `plan`, in parallel with the checks and the desktop/image builds: the
+  # Nix commit needs only plan's outputs, and the cache is not visible to anyone until
+  # `nix-channel` moves the channel. Nothing waits for it but `nix-channel` and `ci-main`, so a
+  # failure leaves the channel on the previous release and the GitHub release still goes out.
+  # If the release itself fails, the build in the cache goes unused (~10 MB, LRU-evicted).
   nix:
     name: Nix ${{ matrix.system }}
-    needs: [plan, release]
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.plan.outputs.nix_track != '' }}
+    needs: plan
+    if: needs.plan.outputs.release == 'true' && needs.plan.outputs.nix_track != ''
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -470,12 +475,13 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-  # Only after both architectures are in the cache: `channel/<track>` and the tag
-  # `nix-v<version>` → the release's Nix commit (never backwards, see `nixChannelMove`).
+  # Only after the GitHub release is out and both architectures are in the cache:
+  # `channel/<track>` and the tag `nix-v<version>` → the release's Nix commit (never backwards,
+  # see `nixChannelMove`).
   nix-channel:
     name: Move NixOS channel
-    needs: [plan, nix]
-    if: ${{ !cancelled() && needs.nix.result == 'success' }}
+    needs: [plan, release, nix]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.nix.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
