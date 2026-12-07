@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import {
 	addDays,
 	createQuest,
+	createSession,
 	createTask,
 	emptyPastWeek,
 	mondayOf,
@@ -170,8 +171,19 @@ test('Plan: ⋯ "Move to day" moves a card without drag & drop @mobile-only', as
 });
 
 test('Review: tapping a day bar pins its tooltip until a tap elsewhere @mobile-only', async ({
-	page
+	page,
+	sql
 }) => {
+	// Its own time this week: without it, a Monday morning's week is empty ("Nothing logged
+	// yet", no bars) unless an earlier spec happened to log something.
+	const quest = await createQuest(sql, { name: `Bars ${uid()}` });
+	const task = await createTask(sql, { title: `Bars ${uid()}`, questId: quest.id });
+	await createSession(sql, {
+		taskId: task.id,
+		day: mondayOf(await today(sql)),
+		start: '07:10',
+		minutes: 30
+	});
 	await gotoLive(page, '/review');
 	const bar = page.getByTestId('day-bar').first();
 	const tip = page.locator('.col', { has: bar }).getByRole('tooltip');
