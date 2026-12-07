@@ -376,11 +376,17 @@ jobs:
 
       - name: Smoke test
         run: |
-          docker run -d --name site -p 8080:8080 libe-site:smoke
+          docker run -d --name site -p 8080:8080 -e SITE_URL=https://libe.example.com libe-site:smoke
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
-          for page in / /download/ /de/ /de/download/; do
-            curl -fsS "http://127.0.0.1:8080$page" | grep -q '<html' || { echo "no page at $page"; exit 1; }
+          for page in / /download/ /de/ /de/download/ /llms.txt; do
+            curl -fsS "http://127.0.0.1:8080$page" | grep -q 'libe' || { echo "no page at $page"; exit 1; }
           done
+          # SITE_URL went into the pages (site/docker-entrypoint.sh) …
+          curl -fsS http://127.0.0.1:8080/de/ | grep -q 'content="https://libe.example.com/og-de.jpg"' \
+            || { echo "SITE_URL is not in the pages"; exit 1; }
+          # … and a missing page is a 404 in its language.
+          [ "$(curl -s -o /tmp/nf.html -w '%{http_code}' http://127.0.0.1:8080/de/nope)" = 404 ] \
+            && grep -q 'Seite nicht gefunden' /tmp/nf.html || { echo "no German 404"; exit 1; }
           docker logs site
 
       # The final stage only copies files, so arm64 needs no emulation; the build stage

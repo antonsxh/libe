@@ -280,7 +280,7 @@ svg.out {
 
 .term pre {
 	margin: 0;
-	padding: 16px 56px 18px 18px;
+	padding: 16px 12px 18px 18px;
 	overflow-x: auto;
 	color: var(--text-2);
 	line-height: 1.75;

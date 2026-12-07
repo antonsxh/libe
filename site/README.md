@@ -15,7 +15,12 @@ bun run check    # astro check
 - `src/i18n/en.ts` is the copy; `de.ts` is typed against it (a missing key fails `check`). Words follow the app.
 - `src/styles/global.css` holds the design tokens, a subset of the app's `tokens.css` under the same names.
 - Screenshots come from `docs/media/` (one source with the README).
+- `public/og.jpg` and `og-de.jpg` are the link preview images; `bun site/scripts/og.ts` (from the repository root) redraws them after the hero title or the Home screenshot changes.
 - `src/lib/releases.ts` turns release data into the installers the download page offers; its tests run with the repository's `bun run test`.
+
+## Public address
+
+Canonical, hreflang, Open Graph and JSON-LD want absolute URLs, but the build doesn't know where the site will be served. `SITE_URL=https://libe.example.com bun run build` tells it; without `SITE_URL` those URLs stay relative (fine for browsers, while some link previews then show no image). The image takes `SITE_URL` when it starts (see below).
 
 ## Release data
 
@@ -23,9 +28,9 @@ The download page ships a **build-time snapshot** of the desktop update feed (`u
 
 ## Image
 
-Every nightly and stable release also publishes `ghcr.io/antonsxh/libe-site` (linux/amd64 + linux/arm64) with the same tags as the server image (`0.2.1-nightly.20261119.42`, `nightly`, `0.2.1`, `stable`, …). It is built after the release, so its download page already names that release. Caddy serves `dist/` on plain HTTP port `8080`; put your TLS proxy in front of it.
+Every nightly and stable release also publishes `ghcr.io/antonsxh/libe-site` (linux/amd64 + linux/arm64) with the same tags as the server image (`0.2.1-nightly.20261119.42`, `nightly`, `0.2.1`, `stable`, …). It is built after the release, so its download page already names that release. Caddy serves the site on plain HTTP port `8080`; put your TLS proxy in front of it. `SITE_URL` is the address visitors use (only scheme and host); the image writes it into the pages when it starts, so a new value takes effect on restart.
 
 ```sh
-docker run --rm -p 8080:8080 ghcr.io/antonsxh/libe-site:stable
+docker run --rm -p 8080:8080 -e SITE_URL=https://libe.example.com ghcr.io/antonsxh/libe-site:stable
 docker build -f site/Dockerfile -t libe-site .   # from the repository root
 ```

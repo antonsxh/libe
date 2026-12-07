@@ -6,6 +6,7 @@ import Icon from './Icon.astro';
 import { loadFeeds } from '../lib/feed.ts';
 import { messages, path, type Locale } from '../i18n/index.ts';
 import { REPO_URL } from '../lib/releases.ts';
+import { faqPage, softwareApplication } from '../lib/schema.ts';
 import type { LucideName } from '../icons/data.ts';
 
 interface Props {
@@ -17,13 +18,25 @@ const dl = path(locale, 'download');
 const guide = `${REPO_URL}/blob/main/docs/SELF_HOSTING.md`;
 const stable = (await loadFeeds()).stable;
 const WIDE = [800, 1200, 1600, 2400];
+const faqLinks: Record<string, string> = {
+	guide,
+	iphone: `${guide}#iphone--ipad-home-screen-app`,
+	backups: `${guide}#backups`
+};
+const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 const showcases = [
 	{ id: 'plan', shot: 'plan' as const, alt: t.shots.plan, ...t.showcase.plan },
 	{ id: 'review', shot: 'review' as const, alt: t.shots.review, ...t.showcase.review }
 ];
 ---
 
-<Base locale={locale} page="" title={t.meta.homeTitle} description={t.meta.homeDescription}>
+<Base
+	locale={locale}
+	page=""
+	title={t.meta.homeTitle}
+	description={t.meta.homeDescription}
+	jsonLd={jsonLd}
+>
 	<section class="hero">
 		<div class="wrap">
 			<a class="badge" href={dl}>
@@ -33,14 +46,47 @@ const showcases = [
 			</a>
 			<h1>{t.hero.title}</h1>
 			<p class="lead">{t.hero.lead}</p>
+			<!-- The visitor's system decides (Base.astro sets html[data-platform] before the first
+			     paint): a computer gets its download, a phone a link to open on the computer. -->
 			<div class="actions">
-				<a class="btn primary" href={dl}>
-					{t.hero.download}
+				<a class="btn primary on-computer" href={dl}>
+					<span class="os" data-os="mac">
+						<Icon brand="apple" size={16} />
+						{t.hero.downloadFor.mac}
+					</span>
+					<span class="os" data-os="windows">
+						<Icon brand="windows" size={14} />
+						{t.hero.downloadFor.windows}
+					</span>
+					<span class="os" data-os="linux">
+						<Icon brand="linux" size={16} />
+						{t.hero.downloadFor.linux}
+					</span>
+					<span class="os" data-os="other">
+						{t.hero.download}
+					</span>
 				</a>
+				<button
+					class="btn primary on-phone"
+					type="button"
+					data-share={path(locale)}
+					data-share-title={t.meta.homeTitle}
+					data-copied={t.hero.copied}
+				>
+					<Icon name="arrow-up-right" size={16} />
+					<span data-share-label>{t.hero.share}</span>
+				</button>
 				<a class="btn" href="#self-host">
 					{t.hero.selfHost}
 				</a>
 			</div>
+			<p class="hero-note on-computer">
+				{t.hero.note}{' '}
+				<a class="link" href={dl}>
+					{t.hero.otherSystems}
+				</a>
+			</p>
+			<p class="hero-note on-phone">{t.hero.phoneNote}</p>
 		</div>
 		<div class="wrap">
 			<figure class="window hero-shot">
@@ -48,7 +94,16 @@ const showcases = [
 					name="homeDark"
 					alt={t.shots.home}
 					widths={WIDE}
-					sizes="(min-width: 1240px) 1200px, 100vw"
+					sizes="(max-width: 560px) 1px, (min-width: 1240px) 1200px, 100vw"
+					priority
+				/>
+			</figure>
+			<figure class="phone hero-phone">
+				<Shot
+					name="phoneHome"
+					alt={t.shots.phoneHome}
+					widths={[320, 480, 640]}
+					sizes="(max-width: 560px) 78vw, 1px"
 					priority
 				/>
 			</figure>
@@ -69,6 +124,54 @@ const showcases = [
 					</li>
 				))}
 			</ol>
+		</div>
+	</section>
+
+	<section class="section" id="focus">
+		<div class="wrap split">
+			<div class="copy-col">
+				<p class="label">{t.focus.label}</p>
+				<h2>{t.focus.title}</h2>
+				<p class="muted body">{t.focus.text}</p>
+			</div>
+			<!-- The app's focus timer, drawn in HTML and counting down (the script below). -->
+			<div class="fstage" aria-hidden="true">
+				<p class="flog">
+					<span class="fdot"></span>
+					{t.focus.logged}
+				</p>
+				<div class="fcard">
+					<p class="fquest">
+						<span class="fdot"></span>
+						{t.focus.quest}
+					</p>
+					<p class="ftask">{t.focus.task}</p>
+					<div class="fring">
+						<svg viewBox="0 0 200 200">
+							<circle cx="100" cy="100" r="88" class="ftrack"></circle>
+							<circle cx="100" cy="100" r="88" class="fprog" pathLength="100"></circle>
+						</svg>
+						<div class="ftime">
+							<strong data-ftime>18:42</strong>
+							<small>{t.focus.round}</small>
+						</div>
+					</div>
+					<div class="fbtns">
+						<span class="btn sm">{t.focus.pause}</span>
+						<span class="btn sm">{t.focus.complete}</span>
+					</div>
+				</div>
+				<div class="fphone">
+					<p class="fquest">
+						<span class="fdot"></span>
+						{t.focus.questShort}
+					</p>
+					<strong data-ftime>18:42</strong>
+					<div class="fbar">
+						<span></span>
+					</div>
+				</div>
+			</div>
 		</div>
 	</section>
 
@@ -184,6 +287,37 @@ const showcases = [
 		</div>
 	</section>
 
+	<section class="section" id="faq">
+		<div class="wrap faq">
+			<div class="faq-head">
+				<p class="label">{t.faq.label}</p>
+				<h2>{t.faq.title}</h2>
+			</div>
+			<div class="qa">
+				{t.faq.items.map((q) => (
+					<details>
+						<summary>
+							<h3>{q.question}</h3>
+							<Icon name="plus" size={18} class="qicon" />
+						</summary>
+						<p class="muted">
+							{q.answer}
+							{'link' in q && q.link && (
+								<Fragment>
+									{' '}
+									<a class="link" href={faqLinks[q.link.to]}>
+										{q.link.label}
+										<Icon name="arrow-up-right" size={13} class="out" />
+									</a>
+								</Fragment>
+							)}
+						</p>
+					</details>
+				))}
+			</div>
+		</div>
+	</section>
+
 	<section class="section final">
 		<div class="wrap">
 			<h2>{t.cta.title}</h2>
@@ -199,6 +333,36 @@ const showcases = [
 		</div>
 	</section>
 </Base>
+
+<script>
+	// The focus demo: both clocks count down a 25-minute Pomodoro, the ring and bar show what's left.
+	const clocks = document.querySelectorAll<HTMLElement>('[data-ftime]');
+	const stage = document.querySelector<HTMLElement>('.fstage');
+	const LENGTH = 25 * 60;
+	let left = 18 * 60 + 42;
+	const tick = () => {
+		left = left <= 0 ? LENGTH : left - 1;
+		const text = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+		clocks.forEach((el) => (el.textContent = text));
+		stage?.style.setProperty('--fleft', String((left / LENGTH) * 100));
+	};
+	tick();
+	setInterval(tick, 1000);
+
+	// "Send me the link" on phones: the share sheet, or the clipboard where there is none.
+	const share = document.querySelector<HTMLButtonElement>('[data-share]');
+	share?.addEventListener('click', async () => {
+		const url = new URL(share.dataset.share ?? '/', location.href).href;
+		try {
+			if (navigator.share) return await navigator.share({ title: share.dataset.shareTitle, url });
+			await navigator.clipboard.writeText(url);
+			const label = share.querySelector('[data-share-label]');
+			if (label) label.textContent = share.dataset.copied ?? '';
+		} catch {
+			/* dismissed share sheet or a refused clipboard: nothing to undo */
+		}
+	});
+</script>
 
 <style>
 	/* ── Hero ── */
@@ -287,6 +451,43 @@ const showcases = [
 		margin-top: 36px;
 	}
 
+	/* Computer or phone (html[data-platform] from Base.astro; without it: a computer). */
+	.on-phone,
+	.os {
+		display: none;
+	}
+
+	:global(html[data-platform='ios']) .on-phone,
+	:global(html[data-platform='android']) .on-phone {
+		display: inline-flex;
+	}
+
+	:global(html[data-platform='ios']) p.on-phone,
+	:global(html[data-platform='android']) p.on-phone {
+		display: block;
+	}
+
+	:global(html[data-platform='ios']) .on-computer,
+	:global(html[data-platform='android']) .on-computer {
+		display: none;
+	}
+
+	:global(html[data-platform='mac']) .os[data-os='mac'],
+	:global(html[data-platform='windows']) .os[data-os='windows'],
+	:global(html[data-platform='linux']) .os[data-os='linux'],
+	:global(html[data-platform='other']) .os[data-os='other'],
+	:global(html:not([data-platform])) .os[data-os='other'] {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.hero-note {
+		margin-top: 16px;
+		color: var(--faint);
+		font-size: 0.875rem;
+	}
+
 	/* A screenshot in a window frame. */
 	.window {
 		position: relative;
@@ -326,6 +527,29 @@ const showcases = [
 		inset: 0 10% auto;
 		height: 1px;
 		background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+	}
+
+	/* Phones see the phone screenshot: the window would be too small to read. */
+	.hero-phone {
+		display: none;
+	}
+
+	@media (max-width: 560px) {
+		.hero-shot {
+			display: none;
+		}
+
+		.hero .hero-phone {
+			display: block;
+			width: 78%;
+			max-height: 520px;
+			margin: 48px auto 0;
+			border-bottom: 0;
+			border-bottom-left-radius: 0;
+			border-bottom-right-radius: 0;
+			-webkit-mask-image: linear-gradient(#000 60%, transparent);
+			mask-image: linear-gradient(#000 60%, transparent);
+		}
 	}
 
 	/* ── Sections ── */
@@ -435,6 +659,203 @@ const showcases = [
 		}
 	}
 
+	/* Phones: a readable part of the window instead of all of it. */
+	@media (max-width: 560px) {
+		.showcase .window {
+			aspect-ratio: 4 / 5;
+		}
+
+		.showcase .window :global(img) {
+			width: 250%;
+			max-width: none;
+			height: 100%;
+			object-fit: cover;
+			object-position: 0 0;
+		}
+
+		#review .window :global(img) {
+			width: 230%;
+			object-position: 0 18%;
+		}
+	}
+
+	/* ── Focus demo ── */
+	.fstage {
+		position: relative;
+		display: grid;
+		place-items: center;
+		min-height: 460px;
+		padding-top: 40px;
+		--fleft: 75;
+	}
+
+	.fcard {
+		width: min(360px, 88%);
+		padding: 24px 24px 22px;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-xl);
+		background: var(--surface);
+		box-shadow:
+			0 1px 0 rgb(255 255 255 / 0.06) inset,
+			0 30px 80px rgb(0 0 0 / 0.6);
+		text-align: center;
+	}
+
+	.fquest {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--muted);
+		font-size: 0.8125rem;
+	}
+
+	/* The quest's colour (the seed's "Run a half marathon"). */
+	.fdot {
+		flex: none;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: #a3d93a;
+	}
+
+	.ftask {
+		margin-top: 6px;
+		font-size: 0.9375rem;
+		font-weight: 520;
+	}
+
+	.fring {
+		position: relative;
+		width: 210px;
+		margin: 22px auto 18px;
+	}
+
+	.fring svg {
+		width: 100%;
+		transform: rotate(-90deg);
+	}
+
+	.ftrack,
+	.fprog {
+		fill: none;
+		stroke-width: 8;
+	}
+
+	.ftrack {
+		stroke: var(--surface-3);
+	}
+
+	/* The running timer is the "now": the accent. */
+	.fprog {
+		stroke: var(--accent);
+		stroke-linecap: round;
+		stroke-dasharray: 100;
+		stroke-dashoffset: calc(100 - var(--fleft));
+		transition: stroke-dashoffset 1s linear;
+	}
+
+	.ftime {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-content: center;
+		gap: 4px;
+	}
+
+	.ftime strong {
+		font-size: 2.75rem;
+		font-weight: 500;
+		letter-spacing: -0.04em;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.ftime small {
+		color: var(--faint);
+		font-size: 0.75rem;
+	}
+
+	.fbtns {
+		display: flex;
+		justify-content: center;
+		gap: 8px;
+	}
+
+	.fbtns .btn {
+		cursor: default;
+	}
+
+	.fphone {
+		position: absolute;
+		right: 0;
+		bottom: 30px;
+		width: 150px;
+		padding: 14px 14px 16px;
+		border: 1px solid var(--line-strong);
+		border-radius: 26px;
+		background: var(--surface-2);
+		box-shadow: 0 20px 50px rgb(0 0 0 / 0.7);
+	}
+
+	.fphone .fquest {
+		font-size: 0.6875rem;
+	}
+
+	.fphone strong {
+		display: block;
+		margin-top: 6px;
+		font-size: 1.75rem;
+		font-weight: 500;
+		letter-spacing: -0.04em;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.fbar {
+		height: 4px;
+		margin-top: 8px;
+		overflow: hidden;
+		border-radius: 2px;
+		background: var(--surface-3);
+	}
+
+	.fbar span {
+		display: block;
+		width: calc(var(--fleft) * 1%);
+		height: 100%;
+		background: var(--accent);
+		transition: width 1s linear;
+	}
+
+	.flog {
+		position: absolute;
+		top: -6px;
+		left: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 14px;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-pill);
+		background: var(--surface-2);
+		color: var(--text-2);
+		font-size: 0.8125rem;
+	}
+
+	@media (max-width: 560px) {
+		.fstage {
+			min-height: 520px;
+			margin-bottom: 88px;
+		}
+
+		.fphone {
+			bottom: -80px;
+			width: 128px;
+		}
+
+		.flog {
+			top: -8px;
+		}
+	}
+
 	/* ── Features: a grid of hairlines ── */
 	.features {
 		display: grid;
@@ -476,9 +897,23 @@ const showcases = [
 		}
 	}
 
-	@media (max-width: 520px) {
-		.features {
-			grid-template-columns: 1fr;
+	/* Phones keep two columns, in smaller type: the list stays half as long. */
+	@media (max-width: 560px) {
+		.features li {
+			padding: 18px 16px 20px;
+		}
+
+		.features :global(.ficon) {
+			margin-bottom: 12px;
+		}
+
+		.features h3 {
+			font-size: 0.9375rem;
+		}
+
+		.features p {
+			font-size: 0.8125rem;
+			line-height: 1.5;
 		}
 	}
 
@@ -581,6 +1016,79 @@ const showcases = [
 
 	.term-col :global(.term) {
 		width: 100%;
+	}
+
+	/* ── FAQ: the title stays beside the questions; each answer opens on tap ── */
+	.faq {
+		display: grid;
+		grid-template-columns: 5fr 7fr;
+		align-items: start;
+		gap: 40px clamp(40px, 7vw, 96px);
+	}
+
+	.faq-head {
+		position: sticky;
+		top: 100px;
+	}
+
+	.qa {
+		border-top: 1px solid var(--line);
+	}
+
+	.qa details {
+		border-bottom: 1px solid var(--line);
+	}
+
+	.qa summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 20px;
+		min-height: var(--hit-min);
+		padding-block: 20px;
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.qa summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.qa h3 {
+		font-size: 1.0625rem;
+		font-weight: 520;
+		transition: color var(--dur) var(--ease);
+	}
+
+	.qa summary:hover h3 {
+		color: var(--text);
+	}
+
+	.qa :global(.qicon) {
+		flex: none;
+		color: var(--muted);
+		transition: transform var(--dur) var(--ease);
+	}
+
+	.qa details[open] :global(.qicon) {
+		transform: rotate(45deg);
+	}
+
+	.qa details p {
+		max-width: 38rem;
+		padding-bottom: 22px;
+		font-size: 0.9375rem;
+		line-height: 1.6;
+	}
+
+	@media (max-width: 900px) {
+		.faq {
+			grid-template-columns: 1fr;
+		}
+
+		.faq-head {
+			position: static;
+		}
 	}
 
 	/* ── Final call ── */

@@ -5,6 +5,7 @@ import Icon from './Icon.astro';
 import Logo from './Logo.astro';
 import { loadFeeds } from '../lib/feed.ts';
 import { messages, type Locale } from '../i18n/index.ts';
+import { softwareApplication } from '../lib/schema.ts';
 import {
 	CHANNELS,
 	RELEASES_URL,
@@ -23,7 +24,6 @@ const t = messages(locale);
 const d = t.dl;
 const feeds = await loadFeeds();
 const docs = `${REPO_URL}/blob/main/docs`;
-const date = new Intl.DateTimeFormat(t.intl, { dateStyle: 'medium', timeZone: 'UTC' });
 
 const href = (c: Channel, id: InstallerId) =>
 	feeds[c]?.installers[id] ?? (c === 'stable' ? `${RELEASES_URL}/latest` : RELEASES_URL);
@@ -42,8 +42,14 @@ const [envCmd, envComment] = codeEnv.split(/\s+#\s+/) as [string, string];
 const image = 'ghcr.io/antonsxh/libe';
 ---
 
-<Base locale={locale} page="download" title={d.title} description={t.meta.downloadDescription}>
-	<div id="dl" class="col" data-channel="stable" data-platform="other" data-intl={t.intl}>
+<Base
+	locale={locale}
+	page="download"
+	title={d.title}
+	description={t.meta.downloadDescription}
+	jsonLd={[softwareApplication(locale, t, feeds.stable)]}
+>
+	<div id="dl" class="col" data-channel="stable">
 		<header class="head">
 			<h1>
 				<Logo size={52} /> {d.title}
@@ -71,9 +77,6 @@ const image = 'ghcr.io/antonsxh/libe';
 							v<span data-version>{r?.version}</span>
 							<Icon name="arrow-up-right" size={13} class="out" />
 						</a>
-						<time class="known" data-date datetime={r?.date}>
-							{r ? date.format(new Date(r.date)) : ''}
-						</time>
 						<a class="when-unknown" href={RELEASES_URL}>
 							{d.release.unknown}
 							<Icon name="arrow-up-right" size={13} class="out" />
@@ -89,7 +92,7 @@ const image = 'ghcr.io/antonsxh/libe';
 		</header>
 
 		<div class="groups">
-			<section class="group" data-os="mac" id="desktop">
+			<section class="group" id="desktop">
 				<h2>
 					<Icon brand="apple" size={18} /> {d.mac.title}
 				</h2>
@@ -115,7 +118,7 @@ const image = 'ghcr.io/antonsxh/libe';
 				</p>
 			</section>
 
-			<section class="group" data-os="windows">
+			<section class="group">
 				<h2>
 					<Icon brand="windows" size={16} /> {d.windows.title}
 				</h2>
@@ -133,7 +136,7 @@ const image = 'ghcr.io/antonsxh/libe';
 				<p class="note">{d.windows.note}</p>
 			</section>
 
-			<section class="group" data-os="linux">
+			<section class="group">
 				<h2>
 					<Icon brand="linux" size={18} /> {d.linux.title}
 				</h2>
@@ -170,7 +173,7 @@ const image = 'ghcr.io/antonsxh/libe';
 				))}
 			</section>
 
-			<section class="group" data-os="phone" id="pwa">
+			<section class="group" id="pwa">
 				<h2>
 					<Icon name="smartphone" size={18} /> {d.phone.title}
 				</h2>
@@ -193,7 +196,7 @@ const image = 'ghcr.io/antonsxh/libe';
 				<p class="note">{d.phone.note}</p>
 			</section>
 
-			<section class="group" data-os="server" id="docker">
+			<section class="group" id="docker">
 				<h2>
 					<Icon brand="docker" size={18} /> {d.docker.title}
 				</h2>
@@ -220,7 +223,7 @@ const image = 'ghcr.io/antonsxh/libe';
 				</p>
 			</section>
 
-			<section class="group" data-os="nixos" id="nixos">
+			<section class="group" id="nixos">
 				<h2>
 					<Icon brand="nixos" size={18} /> {d.nixos.title}
 				</h2>
@@ -271,61 +274,134 @@ const image = 'ghcr.io/antonsxh/libe';
 
 	/* ── Head ── */
 	.head {
+		position: relative;
+		isolation: isolate; /* the sky below paints over the page's black */
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
 	}
 
+	/* Nightly: a night sky fades in behind the head, the full width of the window. */
+	.head::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		top: -140px;
+		bottom: -40px;
+		left: 50%;
+		width: 100vw;
+		margin-left: -50vw;
+		background:
+			radial-gradient(1px 1px at 12% 22%, #fff9, transparent),
+			radial-gradient(1px 1px at 28% 64%, #fff7, transparent),
+			radial-gradient(1.5px 1.5px at 41% 18%, #fffa, transparent),
+			radial-gradient(1px 1px at 57% 48%, #fff6, transparent),
+			radial-gradient(1px 1px at 66% 12%, #fff8, transparent),
+			radial-gradient(1.5px 1.5px at 78% 58%, #fff9, transparent),
+			radial-gradient(1px 1px at 88% 26%, #fff7, transparent),
+			radial-gradient(1px 1px at 6% 70%, #fff6, transparent),
+			radial-gradient(1px 1px at 94% 74%, #fff6, transparent),
+			radial-gradient(1px 1px at 35% 36%, #fff5, transparent),
+			radial-gradient(1.5px 1.5px at 20% 44%, #fff8, transparent),
+			radial-gradient(1px 1px at 72% 36%, #fff6, transparent),
+			radial-gradient(
+				70% 90% at 50% 0%,
+				color-mix(in srgb, var(--accent) 30%, #050b1e),
+				transparent 75%
+			);
+		-webkit-mask-image: linear-gradient(#000 45%, transparent);
+		mask-image: linear-gradient(#000 45%, transparent);
+		opacity: 0;
+		transform: scale(1.04);
+		transition:
+			opacity 0.9s ease,
+			transform 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+		pointer-events: none;
+	}
+
+	#dl[data-channel='nightly'] .head::before {
+		opacity: 1;
+		transform: none;
+	}
+
 	h1 {
 		display: flex;
 		align-items: center;
-		gap: 18px;
-		font-size: clamp(2.25rem, 6vw, 3.25rem);
-		font-weight: 560;
-		letter-spacing: -0.04em;
+		gap: 16px;
+		font-size: clamp(1.75rem, 4vw, 2.75rem);
+		font-weight: 500;
+		letter-spacing: -0.035em;
+		line-height: 1.15;
 	}
 
 	h1 :global(svg) {
 		flex: none;
 		border-radius: 12px;
-		box-shadow:
-			0 0 0 1px var(--line-strong),
-			0 8px 24px rgb(0 0 0 / 0.6);
+		box-shadow: 0 0 0 1px var(--line-strong);
 	}
 
+	/* Stable | Nightly, with a thumb that slides to the chosen one. */
 	.switch {
+		position: relative;
 		display: inline-flex;
-		margin-top: 32px;
-		padding: 4px;
+		margin-top: 24px;
+		padding: 3px;
 		border: 1px solid var(--line-strong);
 		border-radius: var(--radius-pill);
-		background: var(--surface);
+		background: rgb(255 255 255 / 0.03);
+		transition:
+			border-color 0.45s ease,
+			background 0.45s ease;
+	}
+
+	.switch::before {
+		content: '';
+		position: absolute;
+		top: 3px;
+		bottom: 3px;
+		left: 3px;
+		width: calc(50% - 3px);
+		border-radius: var(--radius-pill);
+		background: rgb(255 255 255 / 0.12);
+		transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+
+	#dl[data-channel='nightly'] .switch {
+		border-color: rgb(255 255 255 / 0.22);
+		background: rgb(7 21 47 / 0.5);
+	}
+
+	#dl[data-channel='nightly'] .switch::before {
+		transform: translateX(100%);
 	}
 
 	.switch button {
-		min-width: 92px;
-		min-height: 34px;
-		padding: 0 18px;
+		position: relative;
+		width: 5.5rem;
+		padding: 7px 0;
 		border: 0;
 		border-radius: var(--radius-pill);
 		background: transparent;
 		color: var(--muted);
-		font: 500 0.875rem/1 var(--font-sans);
+		font: 450 0.8125rem/1.3 var(--font-sans);
 		cursor: pointer;
-		transition:
-			background var(--dur) var(--ease),
-			color var(--dur) var(--ease);
+		transition: color 0.25s ease;
 	}
 
-	.switch button:hover {
+	@media (pointer: coarse) {
+		.switch button {
+			padding-block: 11px;
+		}
+	}
+
+	.switch button:hover,
+	.switch button[aria-checked='true'] {
 		color: var(--text);
 	}
 
 	.switch button[aria-checked='true'] {
-		background: var(--surface-3);
-		color: var(--text);
-		box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset;
+		font-weight: 500;
 	}
 
 	.release {
@@ -333,14 +409,19 @@ const image = 'ghcr.io/antonsxh/libe';
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: 4px 10px;
-		margin-top: 18px;
+		margin-top: 16px;
 		color: var(--faint);
-		font: 450 0.8125rem/1.5 var(--font-mono);
+		font-size: 0.8rem;
+		line-height: 1.5;
 	}
 
 	.release a {
 		color: var(--muted);
 		transition: color var(--dur) var(--ease);
+	}
+
+	#dl[data-channel='nightly'] .release a {
+		color: color-mix(in srgb, var(--accent-text) 70%, #fff);
 	}
 
 	.release a:hover {
@@ -365,47 +446,52 @@ const image = 'ghcr.io/antonsxh/libe';
 		font-size: 0.8125rem;
 	}
 
-	/* ── Groups ── */
+	/* ── Groups: always macOS, Windows, Linux, phone, server, NixOS ── */
 	.groups {
 		display: flex;
 		flex-direction: column;
-		gap: 44px;
-		margin-top: clamp(48px, 7vw, 72px);
-	}
-
-	/* The visitor's system first. */
-	#dl[data-platform='mac'] [data-os='mac'],
-	#dl[data-platform='windows'] [data-os='windows'],
-	#dl[data-platform='linux'] [data-os='linux'],
-	#dl[data-platform='ios'] [data-os='phone'],
-	#dl[data-platform='android'] [data-os='phone'] {
-		order: -1;
+		gap: 40px;
+		max-width: 720px;
+		margin: clamp(48px, 7vw, 72px) auto 0;
 	}
 
 	.group h2 {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding-bottom: 14px;
+		padding-bottom: 8px;
 		border-bottom: 1px solid var(--line);
-		font-size: 1.125rem;
-		font-weight: 550;
-		letter-spacing: -0.015em;
+		font-size: 1.1rem;
+		font-weight: 500;
+		letter-spacing: -0.01em;
 	}
 
 	.group h2 :global(svg) {
-		color: var(--text-2);
+		color: var(--muted);
 	}
 
+	/* Commands as compact pills, tinted like the "now". */
 	.group > :global(.term) {
-		margin-top: 18px;
+		width: fit-content;
+		max-width: 100%;
+		margin-top: 12px;
+		border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+		border-radius: var(--radius-md);
+		background: color-mix(in srgb, var(--accent) 7%, transparent);
+		box-shadow: none;
+	}
+
+	.group > :global(.term pre) {
+		padding: 0.6rem 0.9rem;
+		color: var(--text);
+		font-size: 0.85rem;
 	}
 
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 10px;
-		margin-top: 18px;
+		gap: 8px;
+		margin-top: 12px;
 	}
 
 	@media (max-width: 560px) {
@@ -417,25 +503,40 @@ const image = 'ghcr.io/antonsxh/libe';
 	.tile {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		min-height: 72px;
-		padding: 14px 16px;
+		gap: 12px;
+		min-height: var(--hit-min);
+		padding: 0.85rem 1rem;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
-		background: var(--surface);
+		background: rgb(255 255 255 / 0.02);
 		transition:
-			background var(--dur) var(--ease),
-			border-color var(--dur) var(--ease),
-			transform var(--dur) var(--ease);
+			background 0.45s ease,
+			border-color 0.45s ease,
+			transform 0.2s ease;
 	}
 
 	.tile:hover {
-		background: var(--surface-2);
-		border-color: var(--line-strong);
+		background: rgb(255 255 255 / 0.06);
+		border-color: rgb(255 255 255 / 0.15);
+		transform: translateY(-1px);
 	}
 
 	.tile:active {
-		transform: scale(0.985);
+		transform: none;
+	}
+
+	/* Nightly installers are tinted. */
+	#dl[data-channel='nightly'] .tile[data-installer] {
+		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+		background: linear-gradient(
+			135deg,
+			color-mix(in srgb, var(--accent) 12%, transparent),
+			rgb(120 90 234 / 0.06)
+		);
+	}
+
+	#dl[data-channel='nightly'] .tile[data-installer] small {
+		color: var(--accent-text);
 	}
 
 	.tile :global(svg) {
@@ -444,7 +545,6 @@ const image = 'ghcr.io/antonsxh/libe';
 
 	.tile > :global(svg:first-child) {
 		border-radius: 8px;
-		box-shadow: 0 0 0 1px var(--line-strong);
 	}
 
 	.tile :global(.tile-icon) {
@@ -461,27 +561,40 @@ const image = 'ghcr.io/antonsxh/libe';
 	}
 
 	.tile strong {
-		font-weight: 550;
-		font-size: 0.9375rem;
+		font-weight: 600;
+		font-size: 0.95rem;
 		letter-spacing: -0.01em;
 	}
 
 	.tile small {
-		color: var(--muted);
-		font-size: 0.8125rem;
+		color: var(--faint);
+		font-size: 0.8rem;
+		transition: color 0.45s ease;
 	}
 
 	.note {
-		margin-top: 12px;
-		color: var(--muted);
-		font-size: 0.875rem;
+		margin-top: 8px;
+		color: var(--faint);
+		font-size: 0.8rem;
 		line-height: 1.6;
 	}
 
-	.all {
-		margin-top: 64px;
+	.note :global(.link),
+	.all :global(.link) {
 		color: var(--muted);
-		font-size: 0.875rem;
+		text-decoration-color: rgb(161 161 170 / 0.4);
+	}
+
+	.note :global(.link:hover),
+	.all :global(.link:hover) {
+		color: var(--text);
+		text-decoration-color: currentColor;
+	}
+
+	.all {
+		margin-top: 48px;
+		color: var(--faint);
+		font-size: 0.825rem;
 		text-align: center;
 	}
 </style>

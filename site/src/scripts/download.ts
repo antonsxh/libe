@@ -1,6 +1,5 @@
 /**
- * The download page in the browser: the Stable/Nightly switch, the installers of the visitor's
- * system first, and fresh release data. The page ships a build-time snapshot of the update feed;
+ * The download page in the browser: the Stable/Nightly switch and fresh release data. The page ships a build-time snapshot of the update feed;
  * GitHub's releases API (CORS-enabled, unlike the feed's own download URLs) replaces it with
  * the current release. If the API fails the snapshot stays — the page never ends up empty.
  */
@@ -8,7 +7,6 @@ import {
 	API_URL,
 	CHANNELS,
 	INSTALLERS,
-	detectPlatform,
 	fromGithubRelease,
 	newestOf,
 	releaseUrl,
@@ -23,16 +21,9 @@ const STORE = 'libe-site-channel';
 const TTL_MS = 10 * 60 * 1000;
 
 function init(root: HTMLElement) {
-	const intl = root.dataset.intl ?? 'en-US';
 	const switchEl = root.querySelector<HTMLElement>('[data-switch]')!;
 	switchEl.hidden = false; // without JavaScript the switch would do nothing
 	const radios = [...switchEl.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-
-	root.dataset.platform = detectPlatform(
-		navigator.userAgent,
-		navigator.platform,
-		navigator.maxTouchPoints
-	);
 
 	const isChannel = (v: unknown): v is Channel => CHANNELS.includes(v as Channel);
 
@@ -114,8 +105,6 @@ function init(root: HTMLElement) {
 		return release;
 	}
 
-	const date = new Intl.DateTimeFormat(intl, { dateStyle: 'medium' });
-
 	function apply(channel: Channel, release: Release) {
 		for (const i of INSTALLERS) {
 			const url = release.installers[i.id];
@@ -129,9 +118,6 @@ function init(root: HTMLElement) {
 		for (const el of root.querySelectorAll<HTMLElement>(`[data-release="${channel}"]`)) {
 			el.dataset.state = 'live';
 			el.querySelector('[data-version]')!.textContent = release.version;
-			const time = el.querySelector<HTMLTimeElement>('[data-date]')!;
-			time.dateTime = release.date;
-			time.textContent = date.format(new Date(release.date));
 			const notes = el.querySelector<HTMLAnchorElement>('[data-notes]')!;
 			notes.href = releaseUrl(release);
 		}

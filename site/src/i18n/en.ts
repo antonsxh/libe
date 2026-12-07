@@ -19,9 +19,11 @@ export const en = {
 		skip: 'Skip to content',
 		home: 'libe home page',
 		main: 'Main',
+		menu: 'Menu',
 		how: 'How it works',
 		features: 'Features',
 		selfHost: 'Self-hosting',
+		faq: 'FAQ',
 		github: 'GitHub',
 		download: 'Download'
 	},
@@ -31,7 +33,8 @@ export const en = {
 		review:
 			"The weekly review: hours per quest against the target, hours per day, and each quest's hours against its budget",
 		phoneHome: 'Home on an iPhone, with the next task and the tab bar',
-		phoneReview: 'The quarterly review on an iPhone, with quest hours per week'
+		phoneReview: 'The quarterly review on an iPhone, with quest hours per week',
+		og: 'libe: "Plan your week around a few big goals." above the Home page with the next task and its Start focus button'
 	},
 	hero: {
 		badge: (version: string) => `libe ${version} is available`,
@@ -39,7 +42,17 @@ export const en = {
 		title: 'Plan your week around a few big goals.',
 		lead: 'libe is a planner and focus timer that runs on your own server. You pick a few long-term goals, put small tasks on the days of your week and time each one. The review shows how many hours went into each goal.',
 		download: 'Download',
-		selfHost: 'Host it yourself'
+		downloadFor: {
+			mac: 'Download for macOS',
+			windows: 'Download for Windows',
+			linux: 'Download for Linux'
+		},
+		selfHost: 'Host it yourself',
+		note: 'The app connects to your own libe server.',
+		otherSystems: 'Other systems',
+		share: 'Send me the link',
+		copied: 'Link copied',
+		phoneNote: 'You set libe up on a computer. Then it runs on your phone in the browser.'
 	},
 	statement: {
 		strong: "libe is for one person's goals.",
@@ -65,6 +78,18 @@ export const en = {
 				text: 'The review shows the hours per quest next to each budget, for the week and for the quarter.'
 			}
 		]
+	},
+	focus: {
+		label: 'Focus',
+		title: 'One timer on all your devices.',
+		text: "Start a Pomodoro on your computer and take your phone to the kitchen: it shows the same time. When the phase ends, the minutes go to the task's quest.",
+		quest: 'Run a half marathon',
+		questShort: 'Half marathon',
+		task: 'Easy 5 km. Leave the headphones at home.',
+		round: 'Round 1 of 4',
+		pause: 'Pause',
+		complete: 'Complete',
+		logged: '+25 min · Run a half marathon'
 	},
 	showcase: {
 		plan: {
@@ -163,6 +188,61 @@ export const en = {
 		text: 'libe is free and runs on your own server.',
 		download: 'Download libe',
 		github: 'View on GitHub'
+	},
+	faq: {
+		label: 'FAQ',
+		title: 'Before you start.',
+		items: [
+			{
+				question: 'Is there a hosted version?',
+				answer:
+					'No. libe runs only on a server you control, and there is no libe cloud service. It is free.'
+			},
+			{
+				question: 'What do I need to run it?',
+				answer:
+					'A computer that runs Docker with Compose, on amd64 or arm64. It can sit at home or be a small rented server. Compose starts libe together with Postgres 17, and the self-hosting guide covers HTTPS, updates and backups.',
+				link: { to: 'guide', label: 'Read the self-hosting guide' }
+			},
+			{
+				question: 'Why are there no accounts?',
+				answer:
+					'Your devices are the sign-in. The first one signs in with the server password from .env, and you pair every other device with a 6-digit code or a QR code from one you already use. In Settings you can rename or remove devices.'
+			},
+			{
+				question: 'Does it work on my phone?',
+				answer:
+					'Yes, in the browser. On iPhone and iPad add libe to the Home Screen from Safari: it then opens full screen and, from iOS 16.4, sends notifications. That needs your server on HTTPS. On Android install it from the browser menu.',
+				link: { to: 'iphone', label: 'Set up the Home Screen app' }
+			},
+			{
+				question: 'What happens when my server is off?',
+				answer:
+					"libe needs its server, because your plan lives in its database. While it can't be reached, the apps show an offline page."
+			},
+			{
+				question: 'How do I make backups?',
+				answer:
+					'Everything is in Postgres. An optional Compose file backs up the database before every start and once a day and keeps the last 14 backups. Copy them to a second disk or another machine too.',
+				link: { to: 'backups', label: 'Backups in the guide' }
+			},
+			{
+				question: 'Can two people share one server?',
+				answer:
+					'libe is for one person. Every paired device sees the same plan, so a second person runs their own server.'
+			},
+			{
+				question: 'Do I need the desktop app?',
+				answer:
+					'No, the browser is enough. The desktop app is a window around your server that keeps you signed in through the system keychain and updates itself.'
+			}
+		]
+	},
+	notFound: {
+		title: 'Page not found · libe',
+		heading: 'This page does not exist.',
+		text: 'The link may be old, or the address has a typo.',
+		home: 'Go to the home page'
 	},
 	footer: {
 		note: 'libe is a personal project.',

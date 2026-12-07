@@ -79,6 +79,10 @@ export const LUCIDE = {
 		['path', { d: 'M7 7h10v10' }],
 		['path', { d: 'M7 17 17 7' }]
 	],
+	plus: [
+		['path', { d: 'M5 12h14' }],
+		['path', { d: 'M12 5v14' }]
+	],
 	smartphone: [
 		['rect', { x: '6', y: '2', width: '12', height: '20', rx: '2', ry: '2' }],
 		['path', { d: 'M12 18h.01' }]
