@@ -53,19 +53,8 @@ const LONG_HIDDEN_MS = 5 * 60_000;
 /** Hidden longer than this → reopen the SSE stream even if it still looks open. */
 const SHORT_HIDDEN_MS = 15_000;
 
-/**
- * Settings → Devices is signing out this device: its own redirect (`/pair?signedOut=1`, which
- * tells the desktop app "signed out here") goes to the pairing page, not the 401s the closed
- * live stream causes meanwhile.
- */
-let signingOutHere = false;
-export function setSigningOutHere(on: boolean) {
-	signingOutHere = on;
-}
-
 /** The device was revoked / its cookie is gone: full reload into the pairing page. */
 function toPairing() {
-	if (signingOutHere) return;
 	const next = location.pathname + location.search;
 	location.assign(next === '/' ? '/pair' : `/pair?next=${encodeURIComponent(next)}`);
 }

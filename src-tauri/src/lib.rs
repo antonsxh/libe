@@ -55,9 +55,6 @@ struct App {
     last_server: Mutex<Option<String>>,
     /// Set by "Change server / Unpair": the next pairing form starts in the server field.
     change_server: AtomicBool,
-    /// "Change server / Unpair" from a server page: the sign-out still to do once the pairing
-    /// page has loaded (see `unpair_to_pairing`).
-    pending_sign_out: Mutex<Option<SignOut>>,
     /// The server sent this device to `/pair?signedOut=1`: it was signed out from here
     /// (Settings → Devices → this device), not from another device. Reset by a pairing.
     signed_out_here: AtomicBool,
@@ -70,11 +67,6 @@ struct App {
     offline: Mutex<Option<Problem>>,
     /// Counts the starts (`resume`): a start check that answers late acts only on its own start.
     starts: AtomicU64,
-}
-
-/// What "Change server / Unpair" still has to do after the app forgot the server.
-struct SignOut {
-    creds: Option<Credentials>,
 }
 
 impl App {
@@ -288,12 +280,6 @@ async fn resume(
     state: State<'_, App>,
     retry: Option<bool>,
 ) -> Result<Status, Problem> {
-    // The pairing page has loaded: now the sign-out of "Change server / Unpair" is safe.
-    let pending = state.pending_sign_out.lock().unwrap().take();
-    if let Some(pending) = pending {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move { sign_out(&app, pending).await });
-    }
     let notice = state.notice.lock().unwrap().take();
     let offline = state.offline.lock().unwrap().take();
     let start = state.starts.fetch_add(1, Ordering::SeqCst) + 1;
@@ -383,22 +369,23 @@ async fn pair(
 }
 
 /// Forget this server in the app: the keychain entry first (on failure nothing changes), then
-/// the credentials. From here on the navigation guard keeps the webview off the server.
-fn forget(app: &AppHandle, state: &App) -> Result<SignOut, Problem> {
+/// the credentials (from here on the navigation guard keeps the webview off the server) and
+/// the webview's cookies/caches. Clearing them while the webview loads the pairing page can
+/// stall that load, so this comes before any navigation.
+fn forget(app: &AppHandle, state: &App) -> Result<Option<Credentials>, Problem> {
     store::clear()?;
     let creds = state.creds();
     state.set_creds(app, None);
     state.change_server.store(true, Ordering::SeqCst);
-    Ok(SignOut { creds })
-}
-
-/// After `forget`, on the pairing page: clear the webview's cookies/caches and revoke the
-/// device on the server (best effort).
-async fn sign_out(app: &AppHandle, sign_out: SignOut) {
     if let Ok(window) = main_window(app) {
         let _ = window.clear_all_browsing_data();
     }
-    if let Some(creds) = sign_out.creds {
+    Ok(creds)
+}
+
+/// After `forget`: revoke the device on the server (best effort).
+async fn revoke(app: &AppHandle, creds: Option<Credentials>) {
+    if let Some(creds) = creds {
         let http = app.state::<App>().http.clone();
         server::revoke(&http, &creds.server, &creds.token).await;
     }
@@ -407,26 +394,22 @@ async fn sign_out(app: &AppHandle, sign_out: SignOut) {
 /// "Change server / Unpair" on the local page (the "Can't reach your server" view).
 #[tauri::command]
 async fn unpair(app: AppHandle, state: State<'_, App>) -> Result<Status, Problem> {
-    let pending = forget(&app, &state)?;
-    sign_out(&app, pending).await;
+    let creds = forget(&app, &state)?;
+    revoke(&app, creds).await;
     Ok(pair_status(&state, None))
 }
 
-/// "Change server / Unpair" from a page of the server (Settings, the macOS menu): forget the
-/// server and go to the pairing page; the sign-out waits until that page has loaded (`resume`).
-/// Revoking earlier closes the server page's live stream, and the page then heads for the
-/// server's own `/pair` while the webview is still on its way — which cancels the way to the
-/// pairing page (it stalled on Linux; on Windows the server's `/pair`, code and name only,
-/// showed up). Clearing the cookies early has the same effect on the page's next request.
+/// "Change server / Unpair" from a page of the server (Settings, the macOS menu): leave that
+/// page for the pairing page *before* revoking. The revocation closes the page's live
+/// stream, and the page would then head for the server's own `/pair` (code and name only, no
+/// server field) while the app navigates — on Windows the server's page won that race.
 async fn unpair_to_pairing(app: AppHandle) {
-    let state = app.state::<App>();
-    match forget(&app, &state) {
-        Ok(pending) => {
-            *state.pending_sign_out.lock().unwrap() = Some(pending);
-            show_local(&app, None);
-        }
-        Err(notice) => show_local(&app, Some(notice)),
-    }
+    let creds = match forget(&app, &app.state::<App>()) {
+        Ok(creds) => creds,
+        Err(notice) => return show_local(&app, Some(notice)),
+    };
+    show_local(&app, None);
+    revoke(&app, creds).await;
 }
 
 // ─── App (also called by the server's pages) ─────────────────────────────────
@@ -529,16 +512,8 @@ async fn recover(app: AppHandle, creds: Credentials, next: String) {
             }
         }
         server::Session::SignedOut => {
-            // The page's live stream and the sign-out's own redirect can both lead here: only
-            // the first recovery acts (a second pairing page would lose the notice).
-            {
-                let mut current = state.creds.lock().unwrap();
-                if current.as_ref() != Some(&creds) {
-                    return;
-                }
-                *current = None;
-            }
             let _ = store::clear();
+            state.set_creds(&app, None);
             let notice = if state.signed_out_here.load(Ordering::SeqCst) {
                 signed_out_here()
             } else {
@@ -636,7 +611,6 @@ pub fn run() {
                 http: server::client(),
                 last_server: Mutex::new(creds.as_ref().map(|c| c.server.clone())),
                 change_server: AtomicBool::new(false),
-                pending_sign_out: Mutex::new(None),
                 signed_out_here: AtomicBool::new(false),
                 creds: Mutex::new(creds),
                 notice: Mutex::new(notice),
