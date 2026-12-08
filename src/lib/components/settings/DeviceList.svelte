@@ -20,6 +20,7 @@
 	import { formAction } from '#lib/form-action.ts';
 	import { DEVICE_NAME_MAX, formatAgo, type DeviceKind } from '#lib/auth.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { setSigningOutHere } from '#lib/timer-store.svelte.ts';
 
 	/**
 	 * Settings → Devices: one row per paired device (this one first, marked), a row opens the
@@ -95,11 +96,13 @@
 
 	/** Revoke: revoking this device redirects to /pair → full reload (the cookie is gone). */
 	const onRevoke: SubmitFunction = () => {
+		if (confirm?.self) setSigningOutHere(true);
 		return async ({ result, update }) => {
 			if (result.type === 'redirect') {
 				location.assign(result.location);
 				return;
 			}
+			setSigningOutHere(false);
 			await update();
 			confirmOpen = false;
 		};
