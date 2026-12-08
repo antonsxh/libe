@@ -366,6 +366,13 @@ test('Settings → Desktop app "Change server / Unpair…" revokes the device an
 	expect(await d.getCurrentUrl()).toMatch(/^tauri:\/\/localhost/);
 	expect(existsSync(CREDS)).toBe(false);
 	expect(await d.findElement(By.id('server')).getAttribute('value')).toBe(BASE);
+	// Ready to change the server: the old address is focused and selected.
+	expect(
+		await d.executeScript(
+			`const s = document.getElementById('server');
+			return document.activeElement === s && s.selectionStart === 0 && s.selectionEnd === s.value.length;`
+		)
+	).toBe(true);
 	// The app revokes the device on the server before it shows the pairing page.
 	const [dev] = await sql`select revoked_at from devices where name = 'Tauri unpair'`;
 	expect(dev.revoked_at).not.toBeNull();
