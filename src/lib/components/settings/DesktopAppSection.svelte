@@ -17,6 +17,7 @@
 		type UpdateTrack
 	} from '#lib/desktop.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
+	import { setUnpairing } from '#lib/timer-store.svelte.ts';
 
 	/**
 	 * Settings → Desktop app (only inside the app): version, update track, status with
@@ -91,9 +92,11 @@
 		if (!app) return;
 		unpairing = true;
 		unpairError = null;
+		setUnpairing(true);
 		try {
 			await app.unpair(); // the app leaves this page for its pairing screen
 		} catch (e) {
+			setUnpairing(false);
 			unpairError = unpairErrorText(e, t);
 			unpairing = false;
 			confirmUnpair = false;

@@ -141,7 +141,11 @@ function render(status) {
 		$('notice').hidden = !status.notice;
 		$('notice').textContent = status.notice ? problemText(status.notice) : '';
 		show('pair');
-		($('server').value ? $('code') : $('server')).focus();
+		// After "Change server / Unpair" the old address is selected, ready to be replaced.
+		if (status.changeServer) {
+			$('server').focus();
+			$('server').select();
+		} else ($('server').value ? $('code') : $('server')).focus();
 	}
 }
 

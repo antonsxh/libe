@@ -31,7 +31,7 @@ mod updates;
 use problem::Problem;
 use serde::Serialize;
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use store::Credentials;
@@ -53,6 +53,8 @@ struct App {
     notice: Mutex<Option<Problem>>,
     /// Pre-fills the server field after "Change server / Unpair".
     last_server: Mutex<Option<String>>,
+    /// Set by "Change server / Unpair": the next pairing form starts in the server field.
+    change_server: AtomicBool,
     /// Loop guard for cookie recovery (see `recover`).
     recoveries: Mutex<Vec<Instant>>,
     /// Server origins whose pages may call the commands in `SERVER_COMMANDS`.
@@ -128,6 +130,9 @@ enum Status {
         name: String,
         platform: &'static str,
         notice: Option<Problem>,
+        /// Right after "Change server / Unpair": focus (and select) the server field.
+        #[serde(rename = "changeServer")]
+        change_server: bool,
     },
     /// Paired: the webview is on its way to the server (the page shows the app skeleton).
     Connecting { server: String },
@@ -153,12 +158,13 @@ fn default_device_name() -> String {
     .into()
 }
 
-fn pair_status(state: &App, notice: Option<Problem>) -> Status {
+fn pair_status(state: &App, notice: Option<Problem>, change_server: bool) -> Status {
     Status::Pair {
         server: state.last_server.lock().unwrap().clone(),
         name: default_device_name(),
         platform: platform(),
         notice,
+        change_server,
     }
 }
 
@@ -266,7 +272,11 @@ async fn resume(
     let offline = state.offline.lock().unwrap().take();
     let start = state.starts.fetch_add(1, Ordering::SeqCst) + 1;
     match plan_start(state.creds(), offline, retry.unwrap_or(false)) {
-        Start::Pair => Ok(pair_status(&state, notice)),
+        Start::Pair => Ok(pair_status(
+            &state,
+            notice,
+            state.change_server.swap(false, Ordering::SeqCst),
+        )),
         Start::Offline(creds, error) => Ok(Status::Unreachable {
             server: creds.server,
             error,
@@ -282,7 +292,7 @@ async fn resume(
                 server::Session::SignedOut => {
                     store::clear()?;
                     state.set_creds(&app, None);
-                    Ok(pair_status(&state, Some(signed_out())))
+                    Ok(pair_status(&state, Some(signed_out()), false))
                 }
                 server::Session::Unreachable(error) => Ok(Status::Unreachable {
                     server: creds.server,
@@ -362,12 +372,18 @@ async fn unpair(app: AppHandle, state: State<'_, App>) -> Result<Status, Problem
     if let Ok(window) = main_window(&app) {
         let _ = window.clear_all_browsing_data();
     }
-    Ok(pair_status(&state, None))
+    Ok(pair_status(&state, None, true))
 }
 
 /// `unpair`, then the pairing page (server pre-filled; a failure shows as its notice).
 async fn unpair_to_pairing(app: AppHandle) {
     let notice = unpair(app.clone(), app.state::<App>()).await.err();
+    if notice.is_none() {
+        // The pairing page asks `resume`, which starts it in the server field.
+        app.state::<App>()
+            .change_server
+            .store(true, Ordering::SeqCst);
+    }
     show_local(&app, notice);
 }
 
@@ -557,6 +573,7 @@ pub fn run() {
             app.manage(App {
                 http: server::client(),
                 last_server: Mutex::new(creds.as_ref().map(|c| c.server.clone())),
+                change_server: AtomicBool::new(false),
                 creds: Mutex::new(creds),
                 notice: Mutex::new(notice),
                 recoveries: Mutex::new(Vec::new()),

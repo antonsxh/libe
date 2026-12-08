@@ -53,8 +53,19 @@ const LONG_HIDDEN_MS = 5 * 60_000;
 /** Hidden longer than this → reopen the SSE stream even if it still looks open. */
 const SHORT_HIDDEN_MS = 15_000;
 
+/**
+ * The desktop app is unpairing (Settings → Desktop app): it revokes the device, which closes
+ * the live stream, and then shows its own pairing page. Heading for the server's `/pair` meanwhile
+ * would race it, so the page stays put.
+ */
+let unpairing = false;
+export function setUnpairing(on: boolean) {
+	unpairing = on;
+}
+
 /** The device was revoked / its cookie is gone: full reload into the pairing page. */
 function toPairing() {
+	if (unpairing) return;
 	const next = location.pathname + location.search;
 	location.assign(next === '/' ? '/pair' : `/pair?next=${encodeURIComponent(next)}`);
 }

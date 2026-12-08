@@ -322,6 +322,59 @@ test('Signing out this device revokes it: back to /pair, its token stops working
 	await ctx.close();
 });
 
+test('Settings → Desktop app "Unpair": the page stays put while the app takes over', async ({
+	browser,
+	sql,
+	console
+}) => {
+	console.allow(/status of 401/);
+	const name = `Desktop app ${uid()}`;
+	const token = await pairWithSecret(BASE, { name, kind: 'tauri', ip: freshIp() });
+	const ctx = await browser.newContext({
+		storageState: storageStateFor(BASE, token),
+		serviceWorkers: 'block'
+	});
+	const page = await ctx.newPage();
+	// The desktop app as its Settings page sees it: `app_unpair` revokes the device (the app's
+	// first step) and never answers (the app then navigates to its own pairing page).
+	await page.addInitScript(() => {
+		const state = {
+			version: '0.3.0',
+			track: 'stable',
+			phase: { kind: 'upToDate' },
+			checkedAt: null
+		};
+		(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+			invoke: async (cmd: string) => {
+				if (cmd !== 'app_unpair') return state;
+				await fetch('/api/pair/session', {
+					method: 'DELETE',
+					headers: { 'content-type': 'application/json' },
+					body: '{}'
+				});
+				return new Promise(() => {});
+			}
+		};
+	});
+	await gotoLive(page, '/settings?section=desktop');
+	await page.getByRole('button', { name: 'Change server / Unpair…' }).click();
+	// The revocation closes the live stream: the page gets a 401 and reconnects a second later …
+	const noticed = page.waitForResponse(
+		(r) => r.url() === `${BASE}/api/timer` && r.status() === 401
+	);
+	const reconnected = page.waitForRequest(`${BASE}/api/timer/stream`, { timeout: 10_000 });
+	await page.getByRole('button', { name: 'Unpair', exact: true }).click();
+	await noticed;
+	await reconnected;
+	expect(
+		(await sql`select revoked_at from devices where name = ${name}`)[0].revoked_at
+	).not.toBeNull();
+	// … still on Settings: heading for the server's /pair raced the app's own pairing page (on
+	// Windows the server's /pair, which has no server field, won).
+	expect(page.url()).toBe(`${BASE}/settings?section=desktop`);
+	await ctx.close();
+});
+
 test('Bearer clients: /api/pair → token, whoami, and /pair/session turns it into the cookie', async ({
 	browser,
 	token,
