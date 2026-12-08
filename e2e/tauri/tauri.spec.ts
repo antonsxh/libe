@@ -333,7 +333,7 @@ test('revoking the app in Settings brings it back to pairing, server kept', asyn
 	const d = wd!;
 	await revokeDevice('Tauri e2e');
 	await visible(d, 'view-pair');
-	expect(await (await visible(d, 'notice')).getText()).toContain('signed out');
+	expect(await (await visible(d, 'notice')).getText()).toContain('revoked on another device');
 	expect(existsSync(CREDS)).toBe(false);
 	expect(await d.findElement(By.id('server')).getAttribute('value')).toBe(BASE);
 });
@@ -366,8 +366,40 @@ test('Settings → Desktop app "Change server / Unpair…" revokes the device an
 	expect(await d.getCurrentUrl()).toMatch(/^tauri:\/\/localhost/);
 	expect(existsSync(CREDS)).toBe(false);
 	expect(await d.findElement(By.id('server')).getAttribute('value')).toBe(BASE);
-	// The app revokes the device on the server before it shows the pairing page.
-	const [dev] = await sql`select revoked_at from devices where name = 'Tauri unpair'`;
+	// Ready to change the server: the old address is focused and selected.
+	expect(
+		await d.executeScript(
+			`const s = document.getElementById('server');
+			return document.activeElement === s && s.selectionStart === 0 && s.selectionEnd === s.value.length;`
+		)
+	).toBe(true);
+	// The app revokes the device on the server once it has left the server's page.
+	await expect
+		.poll(async () => {
+			const [dev] = await sql`select revoked_at from devices where name = 'Tauri unpair'`;
+			return dev.revoked_at;
+		})
+		.not.toBeNull();
+});
+
+test('signing out this device in Settings → Devices says it was signed out here', async () => {
+	const d = wd!;
+	await pair(d, 'Tauri self');
+	await d.get(`${BASE}/settings?section=devices`);
+	await onLibe(d, '/settings?section=devices');
+	const click = async (xpath: string) =>
+		(
+			await d.wait(until.elementIsVisible(await d.wait(until.elementLocated(By.xpath(xpath)))))
+		).click();
+	await click(`//button[@data-testid="device-row"][contains(., "Tauri self")]`);
+	await click(`//button[contains(@class, "danger")][normalize-space()="Sign out"]`);
+	await click(`//form//button[@type="submit"][normalize-space()="Sign out"]`);
+	await visible(d, 'view-pair');
+	expect(await (await visible(d, 'notice')).getText()).toBe(
+		'You signed out this device. Pair it again with a new code.'
+	);
+	expect(existsSync(CREDS)).toBe(false);
+	const [dev] = await sql`select revoked_at from devices where name = 'Tauri self'`;
 	expect(dev.revoked_at).not.toBeNull();
 });
 

@@ -39,6 +39,7 @@ const MESSAGES = {
 			unreachable: (server) => `Can’t reach ${server}. Check the address and your connection.`,
 			signedOut: () =>
 				'This device was signed out (revoked on another device). Pair it again with a new code.',
+			signedOutHere: () => 'You signed out this device. Pair it again with a new code.',
 			cookieLoop: () =>
 				'libe could not keep a session cookie. Check the server’s ORIGIN / HTTPS setup.',
 			keychainUnavailable: (e) => `Keychain unavailable: ${e}`,
@@ -81,6 +82,8 @@ const MESSAGES = {
 				`${server} ist nicht erreichbar. Prüfe die Adresse und deine Verbindung.`,
 			signedOut: () =>
 				'Dieses Gerät wurde abgemeldet (auf einem anderen Gerät entfernt). Kopple es mit einem neuen Code erneut.',
+			signedOutHere: () =>
+				'Du hast dieses Gerät abgemeldet. Kopple es mit einem neuen Code erneut.',
 			cookieLoop: () =>
 				'libe konnte kein Sitzungs-Cookie behalten. Prüfe ORIGIN / HTTPS in der Serverkonfiguration.',
 			keychainUnavailable: (e) => `Schlüsselbund nicht verfügbar: ${e}`,
@@ -141,7 +144,11 @@ function render(status) {
 		$('notice').hidden = !status.notice;
 		$('notice').textContent = status.notice ? problemText(status.notice) : '';
 		show('pair');
-		($('server').value ? $('code') : $('server')).focus();
+		// After "Change server / Unpair" the old address is selected, ready to be replaced.
+		if (status.changeServer) {
+			$('server').focus();
+			$('server').select();
+		} else ($('server').value ? $('code') : $('server')).focus();
 	}
 }
 
