@@ -91,8 +91,7 @@ export const actions = {
 		await revokeDevice(id);
 		if (id === locals.device!.id) {
 			clearDeviceCookie(cookies, url);
-			// `signedOut`: the desktop app tells "you signed out" from "revoked elsewhere".
-			redirect(303, '/pair?signedOut=1');
+			redirect(303, '/pair');
 		}
 		return { intent: 'revoke' as const };
 	},
