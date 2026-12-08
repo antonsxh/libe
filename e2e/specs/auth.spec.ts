@@ -312,8 +312,8 @@ test('Signing out this device revokes it: back to /pair, its token stops working
 		.getByRole('dialog', { name: 'Sign out this device?' })
 		.getByRole('button', { name: 'Sign out' })
 		.click();
-	// The action's redirect, not the closed live stream's 401s (which would add `next`).
-	await expect(page).toHaveURL(/\/pair\?signedOut=1$/);
+	// The action redirects to /pair; the revoked SSE stream may get there first (with `next`).
+	await expect(page).toHaveURL(/\/pair(\?next=%2Fsettings[^&]*)?$/);
 	expect(await cookieOf(page)).toBeUndefined();
 	expect(
 		(await sql`select revoked_at from devices where name = ${name}`)[0].revoked_at

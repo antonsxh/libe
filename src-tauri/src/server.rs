@@ -62,10 +62,6 @@ pub fn client() -> reqwest::Client {
         .user_agent(concat!("libe-desktop/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(Duration::from_secs(15))
-        // No idle connections: the server closes them after a few seconds (Node's keep-alive
-        // timeout), and a request on one it just closed fails as "Can't reach your server".
-        // The app makes only a handful of requests.
-        .pool_max_idle_per_host(0)
         .build()
         .expect("HTTP client")
 }
