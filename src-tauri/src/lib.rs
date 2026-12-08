@@ -31,7 +31,7 @@ mod updates;
 use problem::Problem;
 use serde::Serialize;
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use store::Credentials;
@@ -53,6 +53,11 @@ struct App {
     notice: Mutex<Option<Problem>>,
     /// Pre-fills the server field after "Change server / Unpair".
     last_server: Mutex<Option<String>>,
+    /// Set by "Change server / Unpair": the next pairing form starts in the server field.
+    change_server: AtomicBool,
+    /// The server sent this device to `/pair?signedOut=1`: it was signed out from here
+    /// (Settings → Devices → this device), not from another device. Reset by a pairing.
+    signed_out_here: AtomicBool,
     /// Loop guard for cookie recovery (see `recover`).
     recoveries: Mutex<Vec<Instant>>,
     /// Server origins whose pages may call the commands in `SERVER_COMMANDS`.
@@ -72,6 +77,7 @@ impl App {
         if let Some(c) = &creds {
             allow_server_commands(app, &self.server_origins, &c.server);
             *self.last_server.lock().unwrap() = Some(c.server.clone());
+            self.signed_out_here.store(false, Ordering::SeqCst);
         }
         *self.creds.lock().unwrap() = creds;
     }
@@ -128,6 +134,9 @@ enum Status {
         name: String,
         platform: &'static str,
         notice: Option<Problem>,
+        /// Right after "Change server / Unpair": focus (and select) the server field.
+        #[serde(rename = "changeServer")]
+        change_server: bool,
     },
     /// Paired: the webview is on its way to the server (the page shows the app skeleton).
     Connecting { server: String },
@@ -159,6 +168,7 @@ fn pair_status(state: &App, notice: Option<Problem>) -> Status {
         name: default_device_name(),
         platform: platform(),
         notice,
+        change_server: state.change_server.swap(false, Ordering::SeqCst),
     }
 }
 
@@ -249,6 +259,14 @@ fn signed_out() -> Problem {
     Problem::new(
         "signedOut",
         "This device was signed out (revoked on another device). Pair it again with a new code.",
+    )
+}
+
+/// Signed out in this app's own Settings (Devices → this device → Sign out).
+fn signed_out_here() -> Problem {
+    Problem::new(
+        "signedOutHere",
+        "You signed out this device. Pair it again with a new code.",
     )
 }
 
@@ -350,25 +368,53 @@ async fn pair(
     open_session(&app, &creds, "/")
 }
 
-/// Forget this server: revoke the device there (best effort), clear the keychain entry and
-/// the webview's cookies/caches.
-#[tauri::command]
-async fn unpair(app: AppHandle, state: State<'_, App>) -> Result<Status, Problem> {
-    if let Some(creds) = state.creds() {
-        server::revoke(&state.http, &creds.server, &creds.token).await;
-    }
+/// Forget this server in the app: the keychain entry first (on failure nothing changes), then
+/// the credentials, so from here on the navigation guard keeps the webview off the server.
+fn forget(app: &AppHandle, state: &App) -> Result<Option<Credentials>, Problem> {
     store::clear()?;
-    state.set_creds(&app, None);
-    if let Ok(window) = main_window(&app) {
+    let creds = state.creds();
+    state.set_creds(app, None);
+    state.change_server.store(true, Ordering::SeqCst);
+    Ok(creds)
+}
+
+/// After `forget`: revoke the device on the server (best effort) and clear the webview's
+/// cookies/caches.
+async fn sign_out(app: &AppHandle, creds: Option<Credentials>) {
+    if let Some(creds) = creds {
+        let http = app.state::<App>().http.clone();
+        server::revoke(&http, &creds.server, &creds.token).await;
+    }
+    if let Ok(window) = main_window(app) {
         let _ = window.clear_all_browsing_data();
     }
+}
+
+/// "Change server / Unpair" on the local page (the "Can't reach your server" view).
+#[tauri::command]
+async fn unpair(app: AppHandle, state: State<'_, App>) -> Result<Status, Problem> {
+    let creds = forget(&app, &state)?;
+    sign_out(&app, creds).await;
     Ok(pair_status(&state, None))
 }
 
-/// `unpair`, then the pairing page (server pre-filled; a failure shows as its notice).
+/// "Change server / Unpair" from a page of the server (Settings, the macOS menu): leave that
+/// page for the pairing page *before* revoking. The revocation closes the page's live
+/// stream, and the page would then head for the server's own `/pair` (code and name only, no
+/// server field) while the app navigates — on Windows the server's page won that race.
 async fn unpair_to_pairing(app: AppHandle) {
-    let notice = unpair(app.clone(), app.state::<App>()).await.err();
-    show_local(&app, notice);
+    let creds = match forget(&app, &app.state::<App>()) {
+        Ok(creds) => creds,
+        Err(notice) => return show_local(&app, Some(notice)),
+    };
+    show_local(&app, None);
+    sign_out(&app, creds).await;
+    // Should the window still show the old server's page, send it to the pairing page again.
+    if let Ok(window) = main_window(&app) {
+        if window.url().map_or(true, |url| !is_local(&url)) {
+            show_local(&app, None);
+        }
+    }
 }
 
 // ─── App (also called by the server's pages) ─────────────────────────────────
@@ -428,6 +474,13 @@ fn allow_navigation(app: &AppHandle, url: &Url) -> bool {
     if url.path() == "/pair" || url.path() == "/setup" {
         // The server sends devices without a valid cookie here. Find out why, off the
         // main thread, and keep the webview where it is meanwhile.
+        // Signed out from here: the action's redirect says so. The page's live stream may
+        // reach `/pair` first, so every recovery of this device reads the flag, not just this one.
+        if url.query_pairs().any(|(k, _)| k == "signedOut") {
+            app.state::<App>()
+                .signed_out_here
+                .store(true, Ordering::SeqCst);
+        }
         let next = url
             .query_pairs()
             .find(|(k, _)| k == "next")
@@ -466,7 +519,12 @@ async fn recover(app: AppHandle, creds: Credentials, next: String) {
         server::Session::SignedOut => {
             let _ = store::clear();
             state.set_creds(&app, None);
-            show_local(&app, Some(signed_out()));
+            let notice = if state.signed_out_here.load(Ordering::SeqCst) {
+                signed_out_here()
+            } else {
+                signed_out()
+            };
+            show_local(&app, Some(notice));
         }
         server::Session::Unreachable(error) => {
             state.set_offline(error);
@@ -557,6 +615,8 @@ pub fn run() {
             app.manage(App {
                 http: server::client(),
                 last_server: Mutex::new(creds.as_ref().map(|c| c.server.clone())),
+                change_server: AtomicBool::new(false),
+                signed_out_here: AtomicBool::new(false),
                 creds: Mutex::new(creds),
                 notice: Mutex::new(notice),
                 recoveries: Mutex::new(Vec::new()),
