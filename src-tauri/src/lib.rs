@@ -369,24 +369,25 @@ async fn pair(
 }
 
 /// Forget this server in the app: the keychain entry first (on failure nothing changes), then
-/// the credentials, so from here on the navigation guard keeps the webview off the server.
+/// the credentials (from here on the navigation guard keeps the webview off the server) and
+/// the webview's cookies/caches. Clearing them while the webview loads the pairing page can
+/// stall that load, so this comes before any navigation.
 fn forget(app: &AppHandle, state: &App) -> Result<Option<Credentials>, Problem> {
     store::clear()?;
     let creds = state.creds();
     state.set_creds(app, None);
     state.change_server.store(true, Ordering::SeqCst);
+    if let Ok(window) = main_window(app) {
+        let _ = window.clear_all_browsing_data();
+    }
     Ok(creds)
 }
 
-/// After `forget`: revoke the device on the server (best effort) and clear the webview's
-/// cookies/caches.
-async fn sign_out(app: &AppHandle, creds: Option<Credentials>) {
+/// After `forget`: revoke the device on the server (best effort).
+async fn revoke(app: &AppHandle, creds: Option<Credentials>) {
     if let Some(creds) = creds {
         let http = app.state::<App>().http.clone();
         server::revoke(&http, &creds.server, &creds.token).await;
-    }
-    if let Ok(window) = main_window(app) {
-        let _ = window.clear_all_browsing_data();
     }
 }
 
@@ -394,7 +395,7 @@ async fn sign_out(app: &AppHandle, creds: Option<Credentials>) {
 #[tauri::command]
 async fn unpair(app: AppHandle, state: State<'_, App>) -> Result<Status, Problem> {
     let creds = forget(&app, &state)?;
-    sign_out(&app, creds).await;
+    revoke(&app, creds).await;
     Ok(pair_status(&state, None))
 }
 
@@ -408,13 +409,7 @@ async fn unpair_to_pairing(app: AppHandle) {
         Err(notice) => return show_local(&app, Some(notice)),
     };
     show_local(&app, None);
-    sign_out(&app, creds).await;
-    // Should the window still show the old server's page, send it to the pairing page again.
-    if let Ok(window) = main_window(&app) {
-        if window.url().map_or(true, |url| !is_local(&url)) {
-            show_local(&app, None);
-        }
-    }
+    revoke(&app, creds).await;
 }
 
 // ─── App (also called by the server's pages) ─────────────────────────────────
