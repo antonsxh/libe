@@ -582,6 +582,10 @@ pub fn run() {
                 .on_navigation(move |url| allow_navigation(&guard, url));
             #[cfg(not(target_os = "macos"))]
             let window = window.initialization_script(SHORTCUTS);
+            // Tauri's file drop handler swallows HTML5 drag events in WebView2, which breaks
+            // dragging tasks on the plan board. libe takes no file drops, so turn it off.
+            #[cfg(windows)]
+            let window = window.disable_drag_drop_handler();
             window.build()?;
             Ok(())
         })
