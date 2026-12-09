@@ -22,7 +22,9 @@ import {
 	type PomodoroSettings,
 	type RunClock,
 	type SessionClock,
-	type TimerView
+	type TimerView,
+	STREAM_HEARTBEAT_MS,
+	streamSilentMs
 } from './timer.ts';
 
 const MIN = 60_000;
@@ -429,5 +431,14 @@ describe('primaryTimerAction', () => {
 		expect(primaryTimerAction({ status: 'waiting', isFocus: true })).toBe('startPhase');
 		expect(primaryTimerAction({ status: 'waiting', isFocus: false })).toBe('startPhase');
 		expect(primaryTimerAction({ status: 'running', isFocus: false })).toBe('skip');
+	});
+});
+
+describe('streamSilentMs', () => {
+	test('two missed pings plus slack: 45 s for the 20 s heartbeat', () => {
+		expect(streamSilentMs(STREAM_HEARTBEAT_MS)).toBe(45_000);
+	});
+	test('a short (test) heartbeat shortens the slack too', () => {
+		expect(streamSilentMs(2_000)).toBe(6_000);
 	});
 });

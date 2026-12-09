@@ -2,6 +2,7 @@ import { takeWelcomeCookie } from '#lib/server/auth.ts';
 import { todayLog } from '#lib/server/stats.ts';
 import { loadStreakBase } from '#lib/server/streak.ts';
 import { getTimerSnapshot } from '#lib/server/timer.ts';
+import { streamHeartbeatMs } from '#lib/server/timer-hub.ts';
 import { taskCounts } from '#lib/server/tasks.ts';
 import { ensureOccurrencesOnce } from '#lib/server/recurrence.ts';
 import { nextDayStart, todayISO } from '#lib/dates.ts';
@@ -58,6 +59,8 @@ export const load = (async ({ locals, cookies, url }) => {
 		overdueCount: counts?.overdue ?? null,
 		today: day,
 		dayEndsAt: nextDayStart(now),
+		/** How often the timer stream pings (its silence threshold follows, `streamSilentMs`). */
+		streamHeartbeatMs: streamHeartbeatMs(),
 		welcome
 	};
 }) satisfies LayoutServerLoad;

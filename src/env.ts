@@ -69,5 +69,17 @@ export const variables = defineEnvVars({
 				throw new Error('LIBE_PUSH_TEST_ENDPOINT_ORIGIN must be a loopback origin (tests only)');
 			return url.origin;
 		}
+	},
+	LIBE_STREAM_HEARTBEAT_TEST_MS: {
+		description:
+			'Tests only (e2e): the timer stream pings this often (milliseconds, 1000–20000) instead of every 20 s, and pages count a stream dead after correspondingly less silence — so a network test needs no minutes of real waiting. Leave unset in production.',
+		schema: (value) => {
+			const raw = value?.trim();
+			if (!raw) return undefined;
+			const ms = Number(raw);
+			if (!Number.isInteger(ms) || ms < 1000 || ms > 20_000)
+				throw new Error('LIBE_STREAM_HEARTBEAT_TEST_MS must be whole milliseconds, 1000–20000');
+			return ms;
+		}
 	}
 });

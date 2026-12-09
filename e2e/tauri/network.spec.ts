@@ -32,6 +32,15 @@ const LINK_PORT = 3133;
 /** HTTPS (HTTP/2) in front of the server, behind `Link`. */
 const TLS_PORT = 3134;
 const DRIVER_PORT = 4450;
+/**
+ * The server pings its timer stream this often (`LIBE_STREAM_HEARTBEAT_TEST_MS`) instead of
+ * every 20 s; pages then count a stream dead after `streamSilentMs(2 s)` = 6 s of silence
+ * instead of 45 s (`src/lib/timer.ts`), so the test needs seconds, not minutes, of real waiting.
+ */
+const HEARTBEAT_MS = 2_000;
+const SILENT_MS = 6_000;
+/** `CHECK_TIMEOUT` in src-tauri/src/server.rs: how long the app tries an unreachable server. */
+const APP_CHECK_MS = 8_000;
 const STATE = `${OUTPUT}/tauri-network/`;
 const TLS_DIR = `${STATE}tls/`;
 
@@ -170,7 +179,10 @@ async function setUp(): Promise<WebDriver> {
 	const base = `https://127.0.0.1:${LINK_PORT}`;
 	requests = [];
 	server = new AppServer(SERVER_PORT, DB, base);
-	await server.start({ reset: true });
+	await server.start({
+		reset: true,
+		env: { LIBE_STREAM_HEARTBEAT_TEST_MS: String(HEARTBEAT_MS) }
+	});
 	admin = await pairAdmin(server.base, base);
 	tls = await startTls();
 	link = new Link(TLS_PORT);
@@ -264,14 +276,15 @@ const appPids = () => {
 };
 
 test('offline nothing happens; once the server answers again, the app restarts on a fresh connection', async () => {
-	test.setTimeout(300_000);
+	test.setTimeout(180_000);
 	const d = await setUp();
 	const pid = appPids();
 	expect(pid).not.toBe('');
 	await stopWhileCut(d);
 	// Two silent streams in a row make the page ask the app, which can't reach the server
-	// either: no restart while offline.
-	await new Promise((r) => setTimeout(r, 110_000));
+	// either: no restart while offline. Long enough for that, the app's check timing out and
+	// one more round.
+	await new Promise((r) => setTimeout(r, 3 * SILENT_MS + APP_CHECK_MS + 4_000));
 	expect(appPids()).toBe(pid);
 	expect((await miniPlayer(d)).length).toBe(1); // still the stale state; nothing got through
 	requests = [];
