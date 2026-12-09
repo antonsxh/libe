@@ -7,6 +7,15 @@
  */
 import { daysBetween, startOfQuarter, type ISODay } from '#lib/dates.ts';
 
+/**
+ * The quest detail's Scheduled list shows the tasks from this many days ago on (and everything
+ * ahead); the earlier ones come with "Show N earlier" (`?earlier=1`) — a quest's history only
+ * grows.
+ */
+export const QUEST_RECENT_DAYS = 14;
+/** The search param that lists a quest's earlier scheduled tasks too. */
+export const EARLIER_PARAM = 'earlier';
+
 export interface QuestSummary {
 	weekH: number;
 	quarterH: number;

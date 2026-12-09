@@ -5,7 +5,7 @@
 import { and, eq, gte, inArray, lt } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { sessions, tasks } from '#lib/server/db/schema.ts';
-import { startOfWeek, todayISO } from '#lib/dates.ts';
+import { startOfQuarter, startOfWeek, todayISO } from '#lib/dates.ts';
 import { dayBounds } from '#lib/manual-log.ts';
 import type { TodayLog } from '#lib/daily-goal.ts';
 import {
@@ -129,29 +129,45 @@ export interface QuestDetailTime {
 	/** This week's / this quarter's hours of the quest (zero without sessions). */
 	weekH: number;
 	quarterH: number;
-	/** Logged milliseconds per task of the quest. */
+	/** Logged milliseconds per task of `taskIds`. */
 	byTaskMs: Record<string, number>;
 }
 
-/** Logged time of one quest (the quest detail's summary and its scheduled rows). */
-export async function questDetailTime(questId: string): Promise<QuestDetailTime> {
-	const rows = await db
-		.select({
-			taskId: sessions.taskId,
-			questId: tasks.questId,
-			startedAt: sessions.startedAt,
-			endedAt: sessions.endedAt,
-			pausedMs: sessions.pausedMs,
-			durationMin: sessions.durationMin
-		})
-		.from(sessions)
-		.innerJoin(tasks, eq(tasks.id, sessions.taskId))
-		.where(and(eq(sessions.state, 'completed'), eq(tasks.questId, questId)));
-	const { byQuest } = aggregateQuestStats(rows, { today: todayISO(), weeks: 1 });
+/**
+ * Logged time of one quest (the quest detail's summary) and of the rows it shows (`taskIds`).
+ * Sessions count by their start day, so the summary reads only those since this week's or this
+ * quarter's start (`sessions_started_idx`) — not the quest's whole history.
+ */
+export async function questDetailTime(
+	questId: string,
+	taskIds: readonly string[]
+): Promise<QuestDetailTime> {
+	const today = todayISO();
+	const monday = startOfWeek(today);
+	const quarter = startOfQuarter(today);
+	const { start } = dayBounds(monday < quarter ? monday : quarter);
+	const [rows, byTaskMs] = await Promise.all([
+		db
+			.select({
+				taskId: sessions.taskId,
+				questId: tasks.questId,
+				startedAt: sessions.startedAt,
+				endedAt: sessions.endedAt,
+				pausedMs: sessions.pausedMs,
+				durationMin: sessions.durationMin
+			})
+			.from(sessions)
+			.innerJoin(tasks, eq(tasks.id, sessions.taskId))
+			.where(
+				and(
+					eq(sessions.state, 'completed'),
+					eq(tasks.questId, questId),
+					gte(sessions.startedAt, start)
+				)
+			),
+		loggedByTask(taskIds)
+	]);
+	const { byQuest } = aggregateQuestStats(rows, { today, weeks: 1 });
 	const stats = byQuest.get(questId);
-	return {
-		weekH: stats?.weekH ?? 0,
-		quarterH: stats?.quarterH ?? 0,
-		byTaskMs: Object.fromEntries(loggedMsByTask(rows))
-	};
+	return { weekH: stats?.weekH ?? 0, quarterH: stats?.quarterH ?? 0, byTaskMs };
 }

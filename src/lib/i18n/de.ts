@@ -429,6 +429,7 @@ export const de: Messages = {
 		backlogEmpty: 'Noch nichts im Backlog – alles Eingeplante steht unter „Eingeplant“.',
 		scheduled: 'Eingeplant',
 		scheduledEmpty: 'Für diese Quest ist noch nichts eingeplant.',
+		showEarlier: (n) => `${n} frühere anzeigen`,
 		notFound: 'Quest nicht gefunden',
 		empty: {
 			title: 'Noch keine Quest',

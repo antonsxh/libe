@@ -281,14 +281,36 @@ export async function listQuestBacklog(questId: string): Promise<Task[]> {
 		.orderBy(asc(tasks.order), asc(tasks.createdAt));
 }
 
-/** Tasks of one quest that have a day, ordered by day then list order. */
-export async function listQuestScheduled(questId: string): Promise<(Task & { day: string })[]> {
-	const rows = await db
-		.select()
-		.from(tasks)
-		.where(and(eq(tasks.questId, questId), isNotNull(tasks.day)))
-		.orderBy(asc(tasks.day), asc(tasks.order), asc(tasks.createdAt));
-	return rows.filter((t): t is Task & { day: string } => t.day !== null);
+/**
+ * Tasks of one quest that have a day, ordered by day then list order — those on or after
+ * `since` only (null = all), and how many lie before it (the quest detail's "Show N earlier").
+ */
+export async function listQuestScheduled(
+	questId: string,
+	since: string | null = null
+): Promise<{ tasks: (Task & { day: string })[]; earlier: number }> {
+	const [rows, [before]] = await Promise.all([
+		db
+			.select()
+			.from(tasks)
+			.where(
+				and(
+					eq(tasks.questId, questId),
+					since === null ? isNotNull(tasks.day) : gte(tasks.day, since)
+				)
+			)
+			.orderBy(asc(tasks.day), asc(tasks.order), asc(tasks.createdAt)),
+		since === null
+			? Promise.resolve([{ n: 0 }])
+			: db
+					.select({ n: count() })
+					.from(tasks)
+					.where(and(eq(tasks.questId, questId), lt(tasks.day, since)))
+	]);
+	return {
+		tasks: rows.filter((t): t is Task & { day: string } => t.day !== null),
+		earlier: before?.n ?? 0
+	};
 }
 
 /** Insert at the top (`order = min − 1`) or bottom (`order = max + 1`) of the target list. */

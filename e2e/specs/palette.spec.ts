@@ -264,3 +264,27 @@ test('the search API needs a paired device', async () => {
 	expect(res.status).toBe(401);
 	expect((await res.json()).code).toBe('unauthorized');
 });
+
+test('a task past the fold of a long backlog is shown when the palette opens it', async ({
+	page,
+	sql
+}) => {
+	const id = uid();
+	const quest = await createQuest(sql, { name: `Deep backlog ${id}` });
+	for (let i = 1; i <= 12; i++)
+		await createTask(sql, { title: `Deep ${id} ${String(i).padStart(2, '0')}`, questId: quest.id });
+	await gotoLive(page, '/calendar');
+
+	await openWithShortcut(page);
+	await input(page).fill(`Deep ${id} 12`);
+	await expect(
+		palette(page)
+			.getByRole('option', { name: new RegExp(`Deep ${id} 12`) })
+			.filter({ hasNotText: 'Add task' })
+	).toBeVisible();
+	await page.keyboard.press('Enter');
+	const sheet = page.getByRole('dialog', { name: 'Backlog' });
+	await expect(sheet.locator('li.row', { hasText: `Deep ${id} 12` })).toBeInViewport();
+	// The rest of the quest's folded rows stay behind "Show N more".
+	await expect(sheet.locator('li.row', { hasText: `Deep ${id} 11` })).toHaveCount(0);
+});

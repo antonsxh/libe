@@ -6,9 +6,6 @@
 	import { refreshAll } from '$app/navigation';
 	import { TimerStore, setTimerStore } from '#lib/timer-store.svelte.ts';
 	import { setI18n, useI18n } from '#lib/i18n/context.svelte.ts';
-	import SwitchTimerDialog from '#lib/components/focus/SwitchTimerDialog.svelte';
-	import LogTimeDialog from '#lib/components/focus/LogTimeDialog.svelte';
-	import EditTaskDialog from '#lib/components/tasks/EditTaskDialog.svelte';
 	import { removeServiceWorker, syncAppBadge } from '#lib/push-client.ts';
 	import { desktopApp } from '#lib/desktop.ts';
 	import { PendingStore, setPendingStore } from '#lib/pending.svelte.ts';
@@ -16,6 +13,23 @@
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	/**
+	 * The app-wide dialogs are code the first paint never needs: they load once the page is idle
+	 * (so opening one stays instant) instead of with every page's startup JS.
+	 */
+	const loadSwitchTimer = () => import('#lib/components/focus/SwitchTimerDialog.svelte');
+	const loadLogTime = () => import('#lib/components/focus/LogTimeDialog.svelte');
+	const loadEditTask = () => import('#lib/components/tasks/EditTaskDialog.svelte');
+	$effect(() => {
+		const warm = () => void Promise.all([loadSwitchTimer(), loadLogTime(), loadEditTask()]);
+		if (typeof requestIdleCallback === 'function') {
+			const id = requestIdleCallback(warm, { timeout: 3000 });
+			return () => cancelIdleCallback(id);
+		}
+		const id = setTimeout(warm, 1500);
+		return () => clearTimeout(id);
+	});
 
 	/** After midnight, wait this long (server clock skew) before reloading the day's data. */
 	const DAY_SLACK_MS = 2_000;
@@ -124,11 +138,15 @@
 {@render children()}
 
 {#if timer.switchRequest}
-	<SwitchTimerDialog request={timer.switchRequest} />
+	{#await loadSwitchTimer() then { default: SwitchTimerDialog }}
+		<SwitchTimerDialog request={timer.switchRequest} />
+	{/await}
 {/if}
 {#if timer.logTarget}
 	{#key timer.logTarget.id ?? 'pick'}
-		<LogTimeDialog target={timer.logTarget} />
+		{#await loadLogTime() then { default: LogTimeDialog }}
+			<LogTimeDialog target={timer.logTarget} />
+		{/await}
 	{/key}
 {/if}
 {#if paired}
@@ -136,6 +154,8 @@
 {/if}
 {#if timer.editTarget}
 	{#key timer.editTarget.id}
-		<EditTaskDialog task={timer.editTarget} />
+		{#await loadEditTask() then { default: EditTaskDialog }}
+			<EditTaskDialog task={timer.editTarget} />
+		{/await}
 	{/key}
 {/if}

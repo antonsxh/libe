@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { revealTask as keepShown } from '#lib/reveal.svelte.ts';
 	import { tick } from 'svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -467,6 +468,8 @@
 				break;
 			case 'task': {
 				hide(false);
+				// Folded lists ("Show N more") keep this row shown (until the next jump).
+				keepShown(item.task.id);
 				await goto(taskHref(item.task, item.today));
 				await tick();
 				await revealTask(item.task.id);

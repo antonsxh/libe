@@ -321,6 +321,52 @@ test('quest detail: the add row and every ⋯ action persist; scheduled tasks ar
 	await expect(page.getByTestId('quest-backlog')).toContainText('Nothing in the backlog yet');
 });
 
+test('quest detail: Scheduled shows the last two weeks and ahead; "Show N earlier" lists the rest', async ({
+	page,
+	sql
+}) => {
+	const quest = await createQuest(sql, { name: `History quest ${uid()}` });
+	const t0 = await today(sql);
+	await createTask(sql, {
+		title: 'Long ago',
+		questId: quest.id,
+		day: addDays(t0, -40),
+		done: true
+	});
+	await createTask(sql, { title: 'A month ago', questId: quest.id, day: addDays(t0, -30) });
+	const recent = await createTask(sql, {
+		title: 'Last week',
+		questId: quest.id,
+		day: addDays(t0, -7)
+	});
+	await createTask(sql, { title: 'Next week', questId: quest.id, day: addDays(t0, 7) });
+	await createSession(sql, {
+		taskId: recent.id,
+		day: addDays(t0, -7),
+		start: '09:00',
+		minutes: 45
+	});
+	await gotoLive(page, `/quests/${quest.id}`);
+
+	const scheduled = page.getByTestId('quest-scheduled');
+	const titles = scheduled.locator('li.task .title');
+	await expect(titles).toHaveText(['Last week', 'Next week']);
+	// Logged time of a shown row still comes with it.
+	await expect(scheduled.locator('li.task', { hasText: 'Last week' })).toContainText(
+		'45 min logged'
+	);
+
+	await scheduled.getByRole('link', { name: 'Show 2 earlier' }).click();
+	await expect(page).toHaveURL(/[?&]earlier=1/);
+	await expect(titles).toHaveText(['Long ago', 'A month ago', 'Last week', 'Next week']);
+	await expect(scheduled.locator('li.task', { hasText: 'Long ago' })).toHaveClass(/done/);
+	await reloadLive(page);
+	await expect(titles).toHaveCount(4);
+
+	await scheduled.getByRole('link', { name: 'Show less' }).click();
+	await expect(titles).toHaveText(['Last week', 'Next week']);
+});
+
 test('quest detail: the summary shows this week against the budget; Edit saves the quest', async ({
 	page,
 	sql

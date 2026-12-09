@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isRevealed } from '#lib/reveal.svelte.ts';
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
 	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
@@ -69,6 +70,14 @@
 	/** The folded strip marks a day whose open tasks are overdue. */
 	const hasOverdue = $derived(
 		[...col.questTasks, ...col.otherTasks].some((task) => overdueIds?.has(task.id))
+	);
+	/** Folded past days build no cards — unless selected or holding the palette's task. */
+	const showCards = $derived(
+		!collapsed ||
+			selected ||
+			[...col.questTasks, ...col.questDone, ...col.otherTasks, ...col.otherDone].some((task) =>
+				isRevealed(task.id)
+			)
 	);
 	const longLabel = $derived(
 		formatDayLabel(col.day, { weekday: 'long', month: 'short', day: 'numeric' }, t.intl)
@@ -198,70 +207,76 @@
 		{/if}
 	</header>
 
-	<div class="body">
-		<div class="group">
-			<ul class="cards" bind:this={questUl}>
-				{#each col.questTasks as task, i (pending.keyOf(task.id))}
-					{@render row(task, i, col.questTasks)}
-				{/each}
-				{#each col.questDone as task, i (pending.keyOf(task.id))}
-					{@render row(task, i, col.questDone)}
-				{/each}
-				{#if over?.kind === 'quest' && over.beforeId === null}
-					<li class="drop-end" aria-hidden="true"></li>
-				{/if}
-			</ul>
-
-			{#if otherCount > 0}
-				<div class="other">
-					<button
-						type="button"
-						class="other-toggle"
-						class:drop-target={over?.kind === 'other' && !col.otherOpen}
-						aria-expanded={col.otherOpen}
-						onclick={() => ontoggleother(col.day, !col.otherOpen)}
-					>
-						<span class="caret" class:open={col.otherOpen} aria-hidden="true">
-							<ChevronRight size={14} />
-						</span>
-						<span>{t.common.other}</span>
-						<span class="count tabular">{otherCount}</span>
-					</button>
-					{#if col.otherOpen}
-						<ul class="cards" bind:this={otherUl}>
-							{#each col.otherTasks as task, i (pending.keyOf(task.id))}
-								{@render row(task, i, col.otherTasks)}
-							{/each}
-							{#each col.otherDone as task, i (pending.keyOf(task.id))}
-								{@render row(task, i, col.otherDone)}
-							{/each}
-							{#if over?.kind === 'other' && over.beforeId === null}
-								<li class="drop-end" aria-hidden="true"></li>
-							{/if}
-						</ul>
+	<!--
+		A folded day shows only its strip: its cards are built when it unfolds (or is the
+		selected day — phones show that one in full), not hidden on every load.
+	-->
+	{#if showCards}
+		<div class="body">
+			<div class="group">
+				<ul class="cards" bind:this={questUl}>
+					{#each col.questTasks as task, i (pending.keyOf(task.id))}
+						{@render row(task, i, col.questTasks)}
+					{/each}
+					{#each col.questDone as task, i (pending.keyOf(task.id))}
+						{@render row(task, i, col.questDone)}
+					{/each}
+					{#if over?.kind === 'quest' && over.beforeId === null}
+						<li class="drop-end" aria-hidden="true"></li>
 					{/if}
-				</div>
-			{/if}
+				</ul>
 
-			<!-- The day's one add row, last in its list: a quest or Other from the picker. -->
-			<div class="add-slot">
-				<TaskAddForm
-					action="add"
-					placeholder={t.tasks.addTask}
-					{quests}
-					otherOption
-					repeat
-					row
-					day={col.day}
-					listDay={col.day}
-					{form}
-				/>
+				{#if otherCount > 0}
+					<div class="other">
+						<button
+							type="button"
+							class="other-toggle"
+							class:drop-target={over?.kind === 'other' && !col.otherOpen}
+							aria-expanded={col.otherOpen}
+							onclick={() => ontoggleother(col.day, !col.otherOpen)}
+						>
+							<span class="caret" class:open={col.otherOpen} aria-hidden="true">
+								<ChevronRight size={14} />
+							</span>
+							<span>{t.common.other}</span>
+							<span class="count tabular">{otherCount}</span>
+						</button>
+						{#if col.otherOpen}
+							<ul class="cards" bind:this={otherUl}>
+								{#each col.otherTasks as task, i (pending.keyOf(task.id))}
+									{@render row(task, i, col.otherTasks)}
+								{/each}
+								{#each col.otherDone as task, i (pending.keyOf(task.id))}
+									{@render row(task, i, col.otherDone)}
+								{/each}
+								{#if over?.kind === 'other' && over.beforeId === null}
+									<li class="drop-end" aria-hidden="true"></li>
+								{/if}
+							</ul>
+						{/if}
+					</div>
+				{/if}
+
+				<!-- The day's one add row, last in its list: a quest or Other from the picker. -->
+				<div class="add-slot">
+					<TaskAddForm
+						action="add"
+						placeholder={t.tasks.addTask}
+						{quests}
+						otherOption
+						repeat
+						row
+						day={col.day}
+						listDay={col.day}
+						{form}
+					/>
+				</div>
 			</div>
+			{#if empty}
+				<p class="empty-hint">{t.plan.emptyDayHint}</p>
+			{/if}
 		</div>
-		{#if empty}
-			<p class="empty-hint">{t.plan.emptyDayHint}</p>
-		{/if}
-	</div>
+	{/if}
 
 	<form
 		method="POST"

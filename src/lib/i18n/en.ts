@@ -455,6 +455,7 @@ export const en = {
 		backlogEmpty: 'Nothing in the backlog yet — everything scheduled lives under “Scheduled”.',
 		scheduled: 'Scheduled',
 		scheduledEmpty: 'Nothing scheduled for this quest yet.',
+		showEarlier: (n: number) => `Show ${n} earlier`,
 		notFound: 'Quest not found',
 		/** No quest at all: one sentence + one action. */
 		empty: {

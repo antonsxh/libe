@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { addDays, todayISO } from '#lib/dates.ts';
 import { isUuid } from '#lib/ids.ts';
-import { questSummary } from '#lib/quest-detail.ts';
+import { EARLIER_PARAM, QUEST_RECENT_DAYS, questSummary } from '#lib/quest-detail.ts';
 import { getQuest } from '#lib/server/quests.ts';
 import { updateQuestAction } from '#lib/server/quest-actions.ts';
 import { questDetailTime } from '#lib/server/stats.ts';
@@ -27,15 +27,21 @@ async function loadQuest(id: string, locale: Locale) {
 	return quest;
 }
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const quest = await loadQuest(params.id, locals.locale);
 	const today = todayISO();
 	await ensureOccurrences(today, today, today);
-	const [backlog, scheduled, time] = await Promise.all([
+	// The recent and upcoming tasks, unless `?earlier=1` asks for the quest's whole history.
+	const showEarlier = url.searchParams.get(EARLIER_PARAM) === '1';
+	const since = showEarlier ? null : addDays(today, -QUEST_RECENT_DAYS);
+	const [backlog, scheduled] = await Promise.all([
 		listQuestBacklog(quest.id),
-		listQuestScheduled(quest.id),
-		questDetailTime(quest.id)
+		listQuestScheduled(quest.id, since)
 	]);
+	const time = await questDetailTime(
+		quest.id,
+		scheduled.tasks.map((task) => task.id)
+	);
 	const summary = questSummary({
 		weekH: time.weekH,
 		quarterH: time.quarterH,
@@ -43,7 +49,16 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		closed: quest.closedAt !== null,
 		today
 	});
-	return { quest, backlog, scheduled, summary, loggedMs: time.byTaskMs };
+	return {
+		quest,
+		backlog,
+		scheduled: scheduled.tasks,
+		/** Scheduled tasks before the shown ones (0 with `?earlier=1`). */
+		earlier: scheduled.earlier,
+		showEarlier,
+		summary,
+		loggedMs: time.byTaskMs
+	};
 };
 
 /** The `taskId` of a task action, if it names a task of this quest. */
