@@ -580,3 +580,37 @@ test('a long backlog group shows its first rows; "Show N more" unfolds it, a fre
 	await reloadLive(page);
 	await expect(rows).toHaveCount(8);
 });
+
+test('with a backlog taller than the rail, its add row still takes a quest and adds', async ({
+	page,
+	sql
+}) => {
+	const id = uid();
+	const quests = [];
+	for (let q = 0; q < 4; q++) {
+		const quest = await createQuest(sql, { name: `Tall ${id} ${q}` });
+		quests.push(quest);
+		for (let i = 0; i < 9; i++)
+			await createTask(sql, { title: `Tall ${id} ${q}/${i}`, questId: quest.id });
+	}
+	await gotoLive(page, '/plan');
+
+	const form = rail(page).locator('form.add[data-intent=addBacklog]');
+	await form.getByPlaceholder('Add to backlog…').fill(`Tall ${id} added`);
+	await form.getByRole('button', { name: /^Quest: / }).click();
+	await page.getByRole('menuitemradio', { name: quests[2].name }).click();
+	const done = actionDone(page, 'addBacklog');
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
+	await done;
+
+	expect(await sql`select quest_id, day from tasks where title = ${`Tall ${id} added`}`).toEqual([
+		{ quest_id: quests[2].id, day: null }
+	]);
+	await expect(
+		rail(page)
+			.locator('.group', { hasText: quests[2].name })
+			.locator('li.row', {
+				hasText: `Tall ${id} added`
+			})
+	).toBeVisible();
+});
