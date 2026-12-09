@@ -1,10 +1,11 @@
 /**
  * The libe desktop app (Tauri, `src-tauri/`) as seen from the server's pages.
  *
- * Inside the desktop app the paired server's pages may call exactly six Tauri commands: the
+ * Inside the desktop app the paired server's pages may call exactly seven Tauri commands: the
  * updater's `update_state`, `update_check`, `update_set_track`, `update_install` (see
- * `src-tauri/src/updates.rs`), `app_unpair` and `app_quit` (`SERVER_COMMANDS` in
- * `src-tauri/src/lib.rs`; `app_quit` is only used by the app's own Ctrl+Q handler).
+ * `src-tauri/src/updates.rs`), `app_unpair`, `app_quit` and `app_reconnect`
+ * (`SERVER_COMMANDS` in `src-tauri/src/lib.rs`; `app_quit` is only used by the app's own
+ * Ctrl+Q handler).
  * Everywhere else (browser, PWA, SSR) `desktopApp()` is `null`.
  */
 
@@ -65,6 +66,12 @@ export type DesktopApp = {
 	 * pre-filled). The webview leaves the page, so on success this usually never settles.
 	 */
 	unpair(): Promise<void>;
+	/**
+	 * The page's connection to the server is dead (its live stream stays silent): the app checks
+	 * the server on a fresh connection and restarts if it answers (never settles then); `false`
+	 * while the server can't be reached. Apps from before the command reject it.
+	 */
+	reconnect(): Promise<boolean>;
 };
 
 type TauriInternals = { invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> };
@@ -80,7 +87,8 @@ export function desktopApp(): DesktopApp | null {
 		check: () => call('update_check'),
 		setTrack: (track) => call('update_set_track', { track }),
 		install: () => call('update_install'),
-		unpair: () => call('app_unpair')
+		unpair: () => call('app_unpair'),
+		reconnect: () => call('app_reconnect')
 	};
 }
 

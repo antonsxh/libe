@@ -20,6 +20,16 @@ export const DEFAULT_FOCUS_MIN = 25;
 /** Countdown targets / manual logs are 1‥1440 minutes. */
 export const MAX_TIMER_MIN = 1440;
 
+/**
+ * The timer stream (`/api/timer/stream`) sends an `event: ping` this often. A connection that
+ * died without closing (the network dropped, the router got a new address) delivers nothing
+ * and errors only after many minutes, so clients count a stream that stays silent for
+ * {@link STREAM_SILENT_MS} as dead and open a new one.
+ */
+export const STREAM_HEARTBEAT_MS = 20_000;
+/** Two missed pings plus slack. */
+export const STREAM_SILENT_MS = 2 * STREAM_HEARTBEAT_MS + 5_000;
+
 export interface PomodoroSettings {
 	focusMin: number;
 	shortBreakMin: number;

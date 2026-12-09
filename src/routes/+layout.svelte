@@ -59,7 +59,28 @@
 	// (the pairing pages have no timer to follow). A boolean, so `refreshAll` (new `device`
 	// object) doesn't tear the stream down and reconnect.
 	const paired = $derived(data.device !== null);
-	$effect(() => (paired ? timer.connect() : undefined));
+	$effect(() => (paired ? timer.connect({ onStuck: reconnectApp }) : undefined));
+
+	/**
+	 * Inside the desktop app a stuck stream may be the webview's fault (WebKitGTK keeps using
+	 * connections that died with the network): the app checks the server itself and restarts if
+	 * it answers. Not while something is being typed — the next silent stream asks again.
+	 */
+	function reconnectApp() {
+		const app = desktopApp();
+		if (!app || typing()) return;
+		app.reconnect().catch(() => {}); // an app from before the command
+	}
+	const TEXT_INPUTS = new Set(['text', 'search', 'url', 'email', 'tel', 'number', 'password']);
+	function typing(): boolean {
+		const el = document.activeElement;
+		if (
+			el instanceof HTMLTextAreaElement ||
+			(el instanceof HTMLInputElement && TEXT_INPUTS.has(el.type))
+		)
+			return el.value.trim() !== '';
+		return el instanceof HTMLElement && el.isContentEditable;
+	}
 	// `html[data-timer=live|offline]` — stream status hook (styling, e2e waits).
 	$effect(() => {
 		document.documentElement.dataset.timer = timer.connected ? 'live' : 'offline';

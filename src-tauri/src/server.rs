@@ -66,6 +66,18 @@ pub fn client() -> reqwest::Client {
         .expect("HTTP client")
 }
 
+/// A client that keeps no idle connections: its check always opens a new one, so a connection
+/// that died with the network can't make a reachable server look down.
+pub fn fresh_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .user_agent(concat!("libe-desktop/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(CONNECT_TIMEOUT)
+        .timeout(Duration::from_secs(15))
+        .pool_max_idle_per_host(0)
+        .build()
+        .expect("HTTP client")
+}
+
 #[derive(Deserialize)]
 struct PairResponse {
     ok: bool,

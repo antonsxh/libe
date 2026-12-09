@@ -3,7 +3,9 @@
  * shared via context, so SSR requests never share state).
  *
  * - Seeded with the snapshot from the root layout `load`, then kept fresh by one SSE
- *   connection (`/api/timer/stream`, reconnect with exponential backoff).
+ *   connection (`/api/timer/stream`, reconnect with exponential backoff). A stream that stays
+ *   silent past its pings (`STREAM_SILENT_MS`) is dead without having errored — the network
+ *   dropped under it — and is replaced at once.
  * - Renders from server timestamps: `serverNow = Date.now() + offset`, where the offset comes
  *   from each snapshot's `now`. A local 250 ms tick only advances the clock — the client never
  *   decides state; every mutation goes through `POST /api/timer`.
@@ -13,6 +15,7 @@
 import { getContext, setContext, untrack } from 'svelte';
 import { refreshAll } from '$app/navigation';
 import {
+	STREAM_SILENT_MS,
 	timerView,
 	type TimerMode,
 	type TimerSnapshot,
@@ -48,6 +51,11 @@ const TICK_MS = 250;
  */
 const IDLE_TICK_MS = 15_000;
 const MAX_BACKOFF_MS = 30_000;
+/**
+ * `GET /api/timer` gives up after this long: on a dead connection the request would otherwise
+ * wait for many minutes (and keep one of the browser's few connections to the server).
+ */
+const REFRESH_TIMEOUT_MS = 10_000;
 /** Hidden longer than this → also refresh page data when coming back. */
 const LONG_HIDDEN_MS = 5 * 60_000;
 /** Hidden longer than this → reopen the SSE stream even if it still looks open. */
@@ -135,20 +143,36 @@ export class TimerStore {
 		});
 	}
 
-	/** Open the SSE stream and the local tick; returns the cleanup. Call once (root layout). */
-	connect(): () => void {
+	/**
+	 * Open the SSE stream and the local tick; returns the cleanup. Call once (root layout).
+	 * `onStuck`: a reopened stream stayed silent, too — the page can't reach the server on any
+	 * connection (offline, or the webview keeps using connections that died with the network).
+	 * Called again after every further silent stream.
+	 */
+	connect(opts: { onStuck?: () => void } = {}): () => void {
 		let source: EventSource | null = null;
 		let retry: ReturnType<typeof setTimeout> | undefined;
 		let attempt = 0;
 		let stopped = false;
+		/** When the current stream was opened or last delivered an event (`timer`, `ping`). */
+		let heardAt = 0;
+		/** Streams in a row that stayed silent without erroring. */
+		let silent = 0;
 
 		const open = () => {
 			if (stopped) return;
 			source?.close();
 			source = new EventSource(STREAM_URL);
-			source.addEventListener('timer', (e) => {
+			heardAt = Date.now();
+			const alive = () => {
+				heardAt = Date.now();
+				silent = 0;
 				attempt = 0;
 				this.connected = true;
+			};
+			source.addEventListener('ping', alive);
+			source.addEventListener('timer', (e) => {
+				alive();
 				try {
 					this.apply(JSON.parse((e as MessageEvent<string>).data) as TimerSnapshot);
 				} catch {
@@ -156,6 +180,7 @@ export class TimerStore {
 				}
 			});
 			source.onerror = () => {
+				silent = 0;
 				this.connected = false;
 				source?.close();
 				source = null;
@@ -211,6 +236,15 @@ export class TimerStore {
 		window.addEventListener('beforeunload', onUnload);
 
 		const tick = setInterval(() => {
+			// Silent past its pings: the connection is gone even though it never errored (the
+			// network dropped without closing it). Replace it and catch up on what was missed.
+			if (source && Date.now() - heardAt > STREAM_SILENT_MS) {
+				this.connected = false;
+				clearTimeout(retry);
+				open();
+				void this.refresh();
+				if (++silent >= 2) opts.onStuck?.();
+			}
 			// Idle gating: with no timer the clock only advances every IDLE_TICK_MS (the
 			// deriveds that read `serverNow` then re-run ~once per 15 s instead of 4×/s).
 			// `apply()` resets `clientNow` when a snapshot arrives, so a starting timer is
@@ -253,11 +287,14 @@ export class TimerStore {
 
 	async refresh(): Promise<void> {
 		try {
-			const res = await fetch(API_URL, { headers: { accept: 'application/json' } });
+			const res = await fetch(API_URL, {
+				headers: { accept: 'application/json' },
+				signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS)
+			});
 			if (res.status === 401) return toPairing();
 			if (res.ok) this.apply((await res.json()) as TimerSnapshot);
 		} catch {
-			// offline — the SSE reconnect will catch up
+			// offline or timed out — the SSE reconnect will catch up
 		}
 	}
 

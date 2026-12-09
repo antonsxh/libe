@@ -18,8 +18,11 @@
 //!   Ctrl+R / Ctrl+Q, and Settings → Desktop app offers Change server / Unpair.
 //! - Updates (`updates.rs`): background check + download on the chosen track (stable /
 //!   nightly). The server's Settings page drives it through the `update_*` commands.
-//! - The paired server's pages may call only the `update_*` commands, `app_unpair` and
-//!   `app_quit` (a runtime capability for exactly that origin, see `allow_server_commands`).
+//! - The paired server's pages may call only the `update_*` commands, `app_unpair`, `app_quit`
+//!   and `app_reconnect` (a runtime capability for exactly that origin, see
+//!   `allow_server_commands`).
+//! - A page whose connection died with the network (it stays silent, see `app_reconnect`) asks
+//!   the app to check the server on a fresh connection and, if it answers, restart.
 
 mod problem;
 #[cfg(target_os = "linux")]
@@ -86,15 +89,16 @@ impl App {
 }
 
 /// What the paired server's pages may call: the updater (Settings → Desktop app), unpairing
-/// (Settings → Desktop app) and quitting (Ctrl+Q from `shortcuts.js`). The pairing commands
-/// stay local-only.
-const SERVER_COMMANDS: [&str; 6] = [
+/// (Settings → Desktop app), quitting (Ctrl+Q from `shortcuts.js`) and reconnecting (a page
+/// whose connection died, see `app_reconnect`). The pairing commands stay local-only.
+const SERVER_COMMANDS: [&str; 7] = [
     "allow-update-state",
     "allow-update-check",
     "allow-update-set-track",
     "allow-update-install",
     "allow-app-unpair",
     "allow-app-quit",
+    "allow-app-reconnect",
 ];
 
 /// Grants the paired server's pages the commands in `SERVER_COMMANDS` — and nothing else.
@@ -402,6 +406,52 @@ fn app_quit(app: AppHandle) {
     app.exit(0);
 }
 
+/// The page's live stream stayed silent even after reopening it: its connection to the server
+/// died without closing (the network dropped, the router came back with a new address).
+/// WebKitGTK keeps sending every request into such a connection — HTTP/2 puts them all on one —
+/// until the kernel gives up on it many minutes later, so tasks and the timer freeze. A page
+/// can't open a new connection, and WebKit has no API to drop its connections. If the server
+/// answers this app on a fresh connection, the webview's are the broken ones: restart (what
+/// the user would do by hand). Otherwise the network is still down: `false`, nothing changes.
+///
+/// At most one such restart per `RECONNECT_GAP` (the time travels to the new process in
+/// `RECONNECTED_AT`): a proxy that buffers the stream would make every page look stuck.
+#[tauri::command]
+async fn app_reconnect(app: AppHandle, state: State<'_, App>) -> Result<bool, ()> {
+    let now = unix_secs();
+    let last = std::env::var(RECONNECTED_AT)
+        .ok()
+        .and_then(|v| v.parse().ok());
+    let Some(creds) = state.creds().filter(|_| reconnect_allowed(last, now)) else {
+        return Ok(false);
+    };
+    match server::check(&server::fresh_client(), &creds.server, &creds.token).await {
+        server::Session::Unreachable(_) => Ok(false),
+        // Signed out: the restart's start takes it to the pairing page.
+        server::Session::Valid | server::Session::SignedOut => {
+            // The restarted process inherits the environment.
+            std::env::set_var(RECONNECTED_AT, now.to_string());
+            app.restart()
+        }
+    }
+}
+
+const RECONNECTED_AT: &str = "LIBE_RECONNECTED_AT";
+const RECONNECT_GAP: Duration = Duration::from_secs(10 * 60);
+
+fn reconnect_allowed(last: Option<u64>, now: u64) -> bool {
+    // A clock that went back must not block it.
+    last.map_or(true, |last| {
+        now < last || now - last >= RECONNECT_GAP.as_secs()
+    })
+}
+
+fn unix_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
 // ─── Updates (also called by the server's Settings page) ──────────────────────
 
 #[tauri::command]
@@ -537,6 +587,27 @@ fn on_menu(app: &AppHandle, id: &str) {
     }
 }
 
+/// Debug builds on Linux only: the webview accepts the certificate in the PEM file
+/// `LIBE_TAURI_TEST_CERT` for 127.0.0.1, so the e2e tests can serve libe over HTTPS (and with
+/// it HTTP/2) with a throwaway certificate. Rust's own requests trust it through
+/// `SSL_CERT_FILE`. Release builds ignore the variable.
+#[cfg(all(target_os = "linux", debug_assertions))]
+fn trust_test_certificate(window: &WebviewWindow) {
+    let Some(path) = std::env::var_os("LIBE_TAURI_TEST_CERT") else {
+        return;
+    };
+    let _ = window.with_webview(move |webview| {
+        use webkit2gtk::{gio, WebContextExt, WebViewExt};
+        match (
+            webview.inner().context(),
+            gio::TlsCertificate::from_file(&path),
+        ) {
+            (Some(context), Ok(cert)) => context.allow_tls_certificate_for_host(&cert, "127.0.0.1"),
+            _ => eprintln!("libe: LIBE_TAURI_TEST_CERT is not a usable certificate"),
+        }
+    });
+}
+
 /// Ctrl+R / Ctrl+Q without a menu (Linux, Windows): runs in every page of the main webview.
 #[cfg(not(target_os = "macos"))]
 const SHORTCUTS: &str = include_str!("shortcuts.js");
@@ -556,6 +627,7 @@ pub fn run() {
             unpair,
             app_unpair,
             app_quit,
+            app_reconnect,
             update_state,
             update_check,
             update_set_track,
@@ -603,7 +675,11 @@ pub fn run() {
             // dragging tasks on the plan board. libe takes no file drops, so turn it off.
             #[cfg(windows)]
             let window = window.disable_drag_drop_handler();
-            window.build()?;
+            let window = window.build()?;
+            #[cfg(all(target_os = "linux", debug_assertions))]
+            trust_test_certificate(&window);
+            #[cfg(not(all(target_os = "linux", debug_assertions)))]
+            let _ = window;
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -652,6 +728,14 @@ mod tests {
             plan_start(Some(creds()), None, true),
             Start::CheckThenOpen(creds())
         );
+    }
+
+    #[test]
+    fn a_reconnect_restarts_at_most_once_in_ten_minutes() {
+        assert!(reconnect_allowed(None, 1_000));
+        assert!(!reconnect_allowed(Some(1_000), 1_000 + 599));
+        assert!(reconnect_allowed(Some(1_000), 1_000 + 600));
+        assert!(reconnect_allowed(Some(5_000), 1_000));
     }
 
     #[test]

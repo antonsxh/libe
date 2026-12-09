@@ -48,7 +48,8 @@ and the session exchange is a same-origin `fetch` in the webview.
 - **Access from the server's pages.** Remote pages normally get no IPC. While paired, the app
   grants the server's origin a runtime capability with only `update_state`, `update_check`,
   `update_set_track`, `update_install`, `app_unpair` (Settings → Desktop app → Change server /
-  Unpair…) and `app_quit` (Ctrl+Q on Linux/Windows) — `SERVER_COMMANDS` in `lib.rs`;
+  Unpair…), `app_quit` (Ctrl+Q on Linux/Windows) and `app_reconnect` (below) —
+  `SERVER_COMMANDS` in `lib.rs`;
   `build.rs` declares an app manifest so every command needs an explicit permission (the
   pairing commands `resume`, `pair`, `unpair` stay local-only). Settings tells an older app
   that rejects `app_unpair` apart ("… not allowed", Tauri's ACL) and points to its menu.
@@ -153,6 +154,9 @@ Linux. It can't cover a real keychain or other platforms; check those on your ma
 - [ ] Window size/position are restored after a restart; ⌘C/⌘V work in text fields (macOS);
       Ctrl+C/Ctrl+V work on Linux/Windows without a menu.
 - [ ] With an HTTPS server (e.g. the Caddy overlay) the cookie is `Secure` and everything above still works.
+- [ ] Unplug the router's internet (Wi-Fi stays connected) for a few minutes, stop the timer on
+      another device, plug it back in: within about a minute the app shows the stopped timer
+      (Linux: after restarting itself) and tabs switch again.
 
 ## Limitations
 
@@ -161,6 +165,17 @@ Linux. It can't cover a real keychain or other platforms; check those on your ma
   **Retry**; when the server goes away while the app is open, the next full page load shows
   the webview's error page — use **Reload** (Ctrl/⌘ R) once the server is back (the app has
   no service worker, so there is no cached offline page).
+- **A connection that dies with the network** (Wi-Fi stays up but the internet drops, the router
+  comes back with a new address) doesn't close: nothing tells the webview, and WebKitGTK keeps
+  sending every request into it (with HTTPS all of them share one HTTP/2 connection) until the
+  kernel gives up many minutes later — tasks stop loading and the timer shows a stale state.
+  The page's timer stream gets a ping every 20 s; after 45 s of silence the page opens a new
+  stream, and if that stays silent too it calls `app_reconnect`. The app then checks the server
+  itself on a fresh connection: it answers → the app restarts (WebKit has no API to drop its
+  connections, and a page can't open new ones; at most once in 10 minutes, so a proxy that
+  buffers the stream can't make it restart over and over); no answer → still offline, nothing
+  happens and the page asks again later. Browsers and other webviews notice dead connections themselves;
+  there the new stream is enough.
 - Self-signed HTTPS certificates are only accepted if the OS trusts them (the app uses the
   platform certificate verifier).
 - No code signing, no tray icon, no notifications (yet). The server is not updated by the app
