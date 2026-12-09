@@ -11,7 +11,8 @@ import {
 	overdueTargetDay,
 	parseOverdueSelection,
 	parseOverdueTarget,
-	previewOverdue
+	previewOverdue,
+	shownOverdueTotal
 } from './overdue.ts';
 
 const today = '2026-11-22';
@@ -94,6 +95,23 @@ describe('previewOverdue', () => {
 		expect(previewOverdue(list, true)).toEqual({ shown: list, hidden: 0 });
 		expect(previewOverdue([1, 2], false)).toEqual({ shown: [1, 2], hidden: 0 });
 		expect(previewOverdue(list, false, 3)).toEqual({ shown: [0, 1, 2], hidden: 4 });
+	});
+
+	test('a capped list counts the tasks it did not load as hidden', () => {
+		expect(previewOverdue(list, false, 3, 60)).toEqual({ shown: [0, 1, 2], hidden: 57 });
+		expect(previewOverdue(list, true, 3, 60)).toEqual({ shown: list, hidden: 53 });
+	});
+});
+
+describe('shownOverdueTotal', () => {
+	test('the server count, moved by what the overlay added or removed', () => {
+		expect(shownOverdueTotal(80, 50, 50)).toBe(80);
+		expect(shownOverdueTotal(80, 50, 49)).toBe(79);
+		expect(shownOverdueTotal(80, 50, 51)).toBe(81);
+	});
+
+	test('never fewer than the rows on screen', () => {
+		expect(shownOverdueTotal(0, 0, 2)).toBe(2);
 	});
 });
 

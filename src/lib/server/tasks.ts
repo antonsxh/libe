@@ -19,14 +19,15 @@ import {
 	lt,
 	lte,
 	or,
-	sql
+	sql,
+	type SQL
 } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { quests, sessions, taskSeries, tasks, type Task } from '#lib/server/db/schema.ts';
 import { sessionMinutes } from '#lib/stats-core.ts';
 import { dropIntoList, moveWithinGroup, orderAtBottom, orderAtTop } from '#lib/ordering.ts';
 import { addDays } from '#lib/dates.ts';
-import { appendOrders } from '#lib/overdue.ts';
+import { appendOrders, compareOverdue } from '#lib/overdue.ts';
 import { broadcastTimer, completeTaskDone } from '#lib/server/timer.ts';
 
 export type MoveDirection = 'up' | 'down';
@@ -178,17 +179,31 @@ function notSuperseded(today: string) {
 
 /**
  * Overdue tasks (see `#lib/overdue.ts`) with the quest joined, in display order: most recent
- * day first, then list order (`compareOverdue`).
+ * day first, then list order (`compareOverdue`). `limit`: only the first ones — plus every one
+ * planned within `within` (the week Plan shows marks its overdue cards).
  */
-export async function listOverdue(today: string): Promise<TaskWithQuest[]> {
-	const rows = await db
-		.select(taskWithQuestSelect)
-		.from(tasks)
-		.leftJoin(quests, eq(quests.id, tasks.questId))
-		.leftJoin(taskSeries, eq(taskSeries.id, tasks.seriesId))
-		.where(overdueCondition(today))
-		.orderBy(desc(tasks.day), asc(tasks.order), asc(tasks.createdAt));
-	return rows.map(flattenTask);
+export async function listOverdue(
+	today: string,
+	opts: { limit?: number | null; within?: { from: string; to: string } } = {}
+): Promise<TaskWithQuest[]> {
+	const query = (extra?: SQL) =>
+		db
+			.select(taskWithQuestSelect)
+			.from(tasks)
+			.leftJoin(quests, eq(quests.id, tasks.questId))
+			.leftJoin(taskSeries, eq(taskSeries.id, tasks.seriesId))
+			.where(extra ? and(overdueCondition(today), extra) : overdueCondition(today))
+			.orderBy(desc(tasks.day), asc(tasks.order), asc(tasks.createdAt));
+	const limit = opts.limit ?? null;
+	if (limit === null) return (await query()).map(flattenTask);
+	const within = opts.within;
+	const [first, inWeek] = await Promise.all([
+		query().limit(limit),
+		within ? query(and(gte(tasks.day, within.from), lte(tasks.day, within.to))) : []
+	]);
+	const byId = new Map(first.map((row) => [row.task.id, row]));
+	for (const row of inWeek) byId.set(row.task.id, row);
+	return [...byId.values()].map(flattenTask).sort(compareOverdue);
 }
 
 /**

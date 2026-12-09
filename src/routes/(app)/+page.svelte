@@ -39,6 +39,7 @@
 	import { pageStreak } from '#lib/streak.ts';
 	import { usePending } from '#lib/pending.svelte.ts';
 	import { overlayHome } from '#lib/optimistic-views.ts';
+	import { shownOverdueTotal } from '#lib/overdue.ts';
 
 	let { data, form } = $props();
 	const t = useI18n();
@@ -82,7 +83,11 @@
 	);
 
 	/** Nothing open today (nor overdue): Next up becomes the "All done" card. */
-	const allDone = $derived(isAllDone({ ...view.dayCounts, overdue: view.overdue.length }));
+	/** Overdue tasks on screen: the server's count, moved by pending taps (the list may be capped). */
+	const overdueTotal = $derived(
+		shownOverdueTotal(data.overdueCount ?? 0, data.overdue.length, view.overdue.length)
+	);
+	const allDone = $derived(isAllDone({ ...view.dayCounts, overdue: overdueTotal }));
 
 	/** Quest work and Other as one list: open first, each stored list in its order. */
 	const rows = $derived(mergeDayLists(view.questTasks, view.otherTasks));
@@ -255,12 +260,12 @@
 			<NextUpCard
 				questTasks={view.questTasks}
 				otherTasks={view.otherTasks}
-				overdueCount={view.overdue.length}
+				overdueCount={overdueTotal}
 				onadd={focusAdd}
 			/>
 		{/if}
 
-		<OverdueGroup tasks={view.overdue} today={data.day} />
+		<OverdueGroup tasks={view.overdue} total={overdueTotal} today={data.day} />
 
 		<TodayList
 			{rows}

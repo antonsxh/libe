@@ -25,6 +25,7 @@ import { addDays, todayISO, formatDayLabel, minuteOfDay } from '#lib/dates.ts';
 import { i18n, intlLocale } from '#lib/i18n/index.ts';
 import { greetingPart } from '#lib/profile.ts';
 import { dataSeq, stampedAll } from '#lib/server/data-seq.ts';
+import { OVERDUE_ALL_PARAM, OVERDUE_LOAD } from '#lib/overdue.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, locals }) => {
@@ -55,7 +56,12 @@ export const load = (async ({ url, locals }) => {
 		listOtherBacklog(),
 		listDayBlocks(day),
 		weekHours(),
-		afterEnsure(() => listOverdue(day)),
+		// The most recent overdue tasks (`?overdue=all`: every one) — Home shows a few.
+		afterEnsure(() =>
+			listOverdue(day, {
+				limit: url.searchParams.get(OVERDUE_ALL_PARAM) === 'all' ? null : OVERDUE_LOAD
+			})
+		),
 		// Subscribed calendars (#46): shown read-only in the daily plan.
 		listFeedEvents(day, day, serverTimeZone())
 	]);
