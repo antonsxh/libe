@@ -11,9 +11,14 @@ export class AppServer {
 	#log: string[] = [];
 	readonly base: string;
 
+	/**
+	 * `origin`: the public URL when clients reach the server through something else (a proxy on
+	 * another port, HTTPS in front); `base` stays the direct address.
+	 */
 	constructor(
 		readonly port: number,
-		readonly db: string
+		readonly db: string,
+		readonly origin?: string
 	) {
 		this.base = `http://127.0.0.1:${port}`;
 	}
@@ -22,6 +27,7 @@ export class AppServer {
 	async start(opts: { reset?: boolean } = {}): Promise<void> {
 		if (this.#proc) throw new Error('server already running');
 		const env = { ...process.env, ...serverEnv(this.port, this.db) };
+		if (this.origin) env.ORIGIN = this.origin;
 		if (opts.reset) env.E2E_RESET_DB = this.db;
 		else delete env.E2E_RESET_DB;
 		const proc = spawn(bunBin(), ['e2e/support/serve.ts'], { cwd: ROOT, env });

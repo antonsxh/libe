@@ -63,6 +63,7 @@ describe('pipeline', () => {
 		// Remote pages get IPC: widening this list is a security decision, made here too.
 		expect(names.sort()).toEqual([
 			'app_quit',
+			'app_reconnect',
 			'app_unpair',
 			'update_check',
 			'update_install',
