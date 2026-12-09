@@ -346,3 +346,39 @@ test('the API validates its input and only moves overdue tasks', async ({ api, s
 	expect(await dayOf(sql, late.id)).toBe(addDays(day, 1));
 	expect(await dayOf(sql, future.id)).toBe(addDays(day, 3));
 });
+
+test('past 50 overdue tasks: counts stay exact, "Show N more" loads the rest, a past week still marks its cards', async ({
+	page,
+	sql
+}) => {
+	const id = uid();
+	const t0 = await today(sql);
+	const quest = await openQuest(sql, `Pile ${id}`);
+	for (let i = 0; i < 55; i++)
+		await createTask(sql, { title: `Pile ${id} ${i}`, questId: quest.id, day: addDays(t0, -2) });
+	// The oldest overdue task: past the first 50 the pages load.
+	const farDay = addDays(t0, -120);
+	const far = await createTask(sql, { title: `Far ${id}`, questId: quest.id, day: farDay });
+
+	await gotoLive(page, '/');
+	const n = await overdueCount(sql);
+	expect(n).toBeGreaterThan(55);
+	await expect(card(page)).toContainText(`Overdue · ${n}`);
+	await expect(page.getByRole('link', { name: `Home, ${n} overdue` })).toBeVisible();
+	await expect(row(card(page), far.title)).toHaveCount(0);
+
+	await card(page)
+		.getByRole('button', { name: `Show ${n - 3} more` })
+		.click();
+	await expect(page).toHaveURL(/[?&]overdue=all/);
+	await expect(row(card(page), far.title)).toBeVisible();
+	await expect(card(page)).toContainText(`Overdue · ${n}`);
+
+	// Plan: the rail counts every one; the far week's card is marked although it lies past the 50.
+	await gotoLive(page, `/plan?week=${mondayOf(farDay)}`);
+	const group = page.getByRole('region', { name: 'Backlog' }).getByTestId('overdue-group');
+	await expect(group.locator('.count')).toHaveText(String(n));
+	await expect(
+		page.locator(`.col[data-day="${farDay}"] li.task`, { hasText: far.title })
+	).toContainText('Overdue');
+});

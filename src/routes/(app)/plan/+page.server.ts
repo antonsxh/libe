@@ -30,6 +30,7 @@ import { ensureOccurrences } from '#lib/server/recurrence.ts';
 import { i18n } from '#lib/i18n/index.ts';
 import { sharedBlockActions } from '#lib/server/block-actions.ts';
 import { dataSeq, stampedAll } from '#lib/server/data-seq.ts';
+import { OVERDUE_ALL_PARAM, OVERDUE_LOAD } from '#lib/overdue.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, locals }) => {
@@ -51,7 +52,14 @@ export const load = (async ({ url, locals }) => {
 		ensured.then(() => listWeekTasks(weekMonday)),
 		listOpenBacklog(),
 		listOtherBacklog(),
-		ensured.then(() => listOverdue(today))
+		// The most recent overdue tasks (`?overdue=all`: every one) and those of the shown week,
+		// whose cards are marked.
+		ensured.then(() =>
+			listOverdue(today, {
+				limit: url.searchParams.get(OVERDUE_ALL_PARAM) === 'all' ? null : OVERDUE_LOAD,
+				within: { from: weekMonday, to: addDays(weekMonday, 6) }
+			})
+		)
 	]);
 
 	// `?q=` — same semantics as Home: a proper subset of open quest ids filters the

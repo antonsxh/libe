@@ -8,6 +8,7 @@
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
 	import OverdueList from '#lib/components/tasks/OverdueList.svelte';
 	import { OVERDUE_RAIL_PREVIEW, previewOverdue } from '#lib/overdue.ts';
+	import { loadAllOverdue } from '#lib/overdue-nav.ts';
 	import { LIST_PREVIEW, previewList } from '#lib/list-preview.ts';
 	import { isRevealed } from '#lib/reveal.svelte.ts';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -37,6 +38,8 @@
 		 * (the rail), or move with "Today" / ⋯ (rail and sheet).
 		 */
 		overdue?: TaskWithQuest[];
+		/** How many tasks are overdue (`shownOverdueTotal`): more than `overdue` when capped. */
+		overdueTotal?: number;
 		groups: BacklogGroup[];
 		/** Quests for the "Add to backlog…" picker (respects the `?q=` filter). */
 		quests: Quest[];
@@ -55,6 +58,7 @@
 	};
 	let {
 		overdue = [],
+		overdueTotal = overdue.length,
 		groups,
 		quests,
 		count,
@@ -81,11 +85,18 @@
 
 	/** The rail shows a few overdue rows (its backlog stays in reach), the sheet a list's worth. */
 	let overdueExpanded = $state(false);
-	const overduePreview = $derived(
-		sheet
+	const overduePreview = $derived.by(() => {
+		const preview = sheet
 			? previewList(overdue, overdueExpanded, LIST_PREVIEW, (task) => isRevealed(task.id))
-			: previewOverdue(overdue, overdueExpanded, OVERDUE_RAIL_PREVIEW)
-	);
+			: previewOverdue(overdue, overdueExpanded, OVERDUE_RAIL_PREVIEW);
+		// Rows not loaded (past `OVERDUE_LOAD`) are hidden too.
+		return { ...preview, hidden: Math.max(0, overdueTotal - preview.shown.length) };
+	});
+	/** Unfold — and load the overdue tasks past the first `OVERDUE_LOAD` if only those are here. */
+	function toggleOverdue() {
+		overdueExpanded = !overdueExpanded;
+		if (overdueExpanded && overdue.length < overdueTotal) void loadAllOverdue();
+	}
 
 	/**
 	 * Each quest's list shows its first rows and "Show N more" (`#lib/list-preview.ts`): a long
@@ -179,7 +190,7 @@
 				<h3 class="group-head">
 					<span class="dot" aria-hidden="true"></span>
 					<span class="gname">{t.overdue.label}</span>
-					<span class="count tabular">{overdue.length}</span>
+					<span class="count tabular">{overdueTotal}</span>
 				</h3>
 				<!-- The same tasks have cards in the week's columns: no `data-task` here. -->
 				<OverdueList
@@ -197,9 +208,9 @@
 						type="button"
 						class="more"
 						aria-expanded={overdueExpanded}
-						onclick={() => (overdueExpanded = !overdueExpanded)}
+						onclick={toggleOverdue}
 					>
-						{overdueExpanded ? t.overdue.showLess : t.overdue.showAll(overdue.length)}
+						{overdueExpanded ? t.overdue.showLess : t.overdue.showAll(overdueTotal)}
 					</button>
 				{/if}
 			</div>

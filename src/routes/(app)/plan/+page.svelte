@@ -19,7 +19,7 @@
 	import { addDays } from '#lib/dates.ts';
 	import { dayHref, resolveDay, stepDay, todayHref } from '#lib/day-view.ts';
 	import { isPhoneViewport } from '#lib/motion.ts';
-	import { overdueDays } from '#lib/overdue.ts';
+	import { overdueDays, shownOverdueTotal } from '#lib/overdue.ts';
 	import type { TaskFormResult } from '#lib/task-form.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 	import { usePending } from '#lib/pending.svelte.ts';
@@ -151,6 +151,10 @@
 
 	/** Overdue tasks: marked cards on past days, the strip's overdue dot (phones). */
 	const overdueIds = $derived(new Set(view.overdue.map((task) => task.id)));
+	/** Overdue tasks in all: the server's count, moved by pending taps (the list may be capped). */
+	const overdueTotal = $derived(
+		shownOverdueTotal(data.overdueCount ?? 0, data.overdue.length, view.overdue.length)
+	);
 	const overdueOn = $derived(overdueDays(view.overdue));
 
 	/**
@@ -236,6 +240,7 @@
 		<div class="rail-slot">
 			<BacklogColumn
 				overdue={view.overdue}
+				{overdueTotal}
 				groups={view.backlogGroups}
 				quests={data.visibleQuests}
 				count={view.backlogCount}
@@ -284,6 +289,7 @@
 			sheet
 			day={selected}
 			overdue={view.overdue}
+			{overdueTotal}
 			groups={view.backlogGroups}
 			quests={data.visibleQuests}
 			count={view.backlogCount}

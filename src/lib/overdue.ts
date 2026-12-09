@@ -16,6 +16,23 @@ import { isUuid } from '#lib/ids.ts';
 export const OVERDUE_PREVIEW = 3;
 /** Rows Plan's narrow backlog rail shows before "Show all" (its backlog stays in reach). */
 export const OVERDUE_RAIL_PREVIEW = 3;
+/**
+ * Overdue tasks a page loads (most recent first) unless `?overdue=all`: Home and Plan show a
+ * few of them, and a long-ignored pile would otherwise come with every load and every refresh
+ * after a tap. Counts come from the root layout's `overdueCount` (`shownOverdueTotal`).
+ */
+export const OVERDUE_LOAD = 50;
+/** `?overdue=all`: the page loads every overdue task ("Show all" past `OVERDUE_LOAD`). */
+export const OVERDUE_ALL_PARAM = 'overdue';
+
+/**
+ * How many tasks are overdue on screen: the server's count (`total`, root layout) moved by
+ * what the optimistic overlay added to or removed from the loaded list.
+ */
+export function shownOverdueTotal(total: number, loaded: number, shown: number): number {
+	return Math.max(shown, total + shown - loaded);
+}
+
 /** Most task ids one reschedule request may name (a form never lists more than the card). */
 export const OVERDUE_MAX_IDS = 500;
 
@@ -72,10 +89,18 @@ export function overdueAgeLabel(
 	return text.since(formatDayLabel(day, opts, locale));
 }
 
-/** The first `limit` rows unless expanded; `hidden` = rows left out. */
-export function previewOverdue<T>(tasks: readonly T[], expanded: boolean, limit = OVERDUE_PREVIEW) {
+/**
+ * The first `limit` rows unless expanded; `hidden` = rows left out — of `total` when only some
+ * of the overdue tasks were loaded (`OVERDUE_LOAD`).
+ */
+export function previewOverdue<T>(
+	tasks: readonly T[],
+	expanded: boolean,
+	limit = OVERDUE_PREVIEW,
+	total = tasks.length
+) {
 	const shown = expanded ? tasks.slice() : tasks.slice(0, limit);
-	return { shown, hidden: tasks.length - shown.length };
+	return { shown, hidden: Math.max(0, total - shown.length) };
 }
 
 /** Where an explicit reschedule sends overdue tasks. */

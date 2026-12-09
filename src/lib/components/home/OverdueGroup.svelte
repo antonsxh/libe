@@ -4,6 +4,7 @@
 	import { ChevronDown } from '@lucide/svelte';
 	import OverdueList from '#lib/components/tasks/OverdueList.svelte';
 	import { previewOverdue } from '#lib/overdue.ts';
+	import { loadAllOverdue } from '#lib/overdue-nav.ts';
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 	import { usePending } from '#lib/pending.svelte.ts';
@@ -14,11 +15,13 @@
 	 * which unfolds the rest in place. Absent while nothing is overdue.
 	 */
 	type Props = {
-		/** `listOverdue` — most recent day first. */
+		/** `listOverdue` — most recent day first (the first `OVERDUE_LOAD` unless `?overdue=all`). */
 		tasks: TaskWithQuest[];
+		/** How many tasks are overdue (`shownOverdueTotal`): more than `tasks` when capped. */
+		total: number;
 		today: string;
 	};
-	let { tasks, today }: Props = $props();
+	let { tasks, total, today }: Props = $props();
 	const t = useI18n();
 
 	const pending = usePending();
@@ -28,14 +31,19 @@
 	);
 
 	let expanded = $state(false);
-	const preview = $derived(previewOverdue(tasks, expanded));
+	const preview = $derived(previewOverdue(tasks, expanded, undefined, total));
+	/** Unfold — and load the tasks past the first `OVERDUE_LOAD` if this list holds only those. */
+	function toggle() {
+		expanded = !expanded;
+		if (expanded && tasks.length < total) void loadAllOverdue();
+	}
 </script>
 
 {#if tasks.length > 0}
 	<section class="overdue" aria-labelledby="overdue-head" data-testid="overdue">
 		<div class="head">
 			<h2 id="overdue-head">
-				<span class="dot" aria-hidden="true"></span>{t.overdue.heading(tasks.length)}
+				<span class="dot" aria-hidden="true"></span>{t.overdue.heading(total)}
 			</h2>
 			<form method="POST" action={formAction('overdueTo')} use:enhance={allToToday}>
 				<input type="hidden" name="all" value="1" />
@@ -51,7 +59,7 @@
 						class="more"
 						class:open={expanded}
 						aria-expanded={expanded}
-						onclick={() => (expanded = !expanded)}
+						onclick={toggle}
 					>
 						{expanded ? t.overdue.showLess : t.homeList.showMore(preview.hidden)}
 						<ChevronDown size={15} />
