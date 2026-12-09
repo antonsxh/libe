@@ -185,8 +185,7 @@
 							class:open={data.showEarlier}
 							href={data.showEarlier ? page.url.pathname : `?${EARLIER_PARAM}=1`}
 							aria-expanded={data.showEarlier}
-							data-sveltekit-noscroll
-							data-sveltekit-keepfocus
+							data-sveltekit-reset="false"
 							data-sveltekit-replacestate
 						>
 							{data.showEarlier ? t.overdue.showLess : t.quests.showEarlier(data.earlier)}

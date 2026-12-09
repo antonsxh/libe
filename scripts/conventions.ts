@@ -122,6 +122,20 @@ export const RULES: Rule[] = [
 		good: { path: 'src/lib/a.ts', source: "import { page } from '$app/state';" }
 	},
 	{
+		id: 'kit3-navigation-options',
+		fix: 'Kit 3 keeps scroll and focus with `reset: false` (`goto`) or `data-sveltekit-reset="false"` (links); `noScroll`/`keepFocus` and `data-sveltekit-noscroll|keepfocus` are gone and silently ignored.',
+		applies: app,
+		find: matches(/data-sveltekit-(?:noscroll|keepfocus)\b|\b(?:noScroll|keepFocus)\s*:/),
+		bad: {
+			path: 'src/routes/a.svelte',
+			source: '<a href="?all=1" data-sveltekit-noscroll>More</a>'
+		},
+		good: {
+			path: 'src/routes/a.svelte',
+			source: '<a href="?all=1" data-sveltekit-reset="false">More</a>'
+		}
+	},
+	{
 		id: 'env-declared',
 		fix: 'Declare the variable in src/env.ts and import it from `$app/env/private`.',
 		applies: app,

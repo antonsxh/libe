@@ -367,6 +367,31 @@ test('quest detail: Scheduled shows the last two weeks and ahead; "Show N earlie
 	await expect(titles).toHaveText(['Last week', 'Next week']);
 });
 
+test('quest detail: "Show N earlier" keeps the page where it was @mobile', async ({
+	page,
+	sql
+}) => {
+	const quest = await createQuest(sql, { name: `Scroll quest ${uid()}` });
+	const t0 = await today(sql);
+	await createTask(sql, { title: 'Earlier one', questId: quest.id, day: addDays(t0, -30) });
+	// A long backlog puts Scheduled below the fold.
+	for (let i = 0; i < 25; i++) await createTask(sql, { title: `Idea ${i}`, questId: quest.id });
+	await createTask(sql, { title: 'Upcoming', questId: quest.id, day: addDays(t0, 3) });
+	await gotoLive(page, `/quests/${quest.id}`);
+
+	const link = page.getByTestId('quest-scheduled').getByRole('link', { name: 'Show 1 earlier' });
+	await link.scrollIntoViewIfNeeded();
+	const before = await page.evaluate(() => window.scrollY);
+	expect(before).toBeGreaterThan(0);
+	await link.click();
+	await expect(page).toHaveURL(/[?&]earlier=1/);
+	const scheduled = page.getByTestId('quest-scheduled');
+	await expect(scheduled.locator('li.task .title')).toHaveText(['Earlier one', 'Upcoming']);
+	// Not back at the top: the toggle (now "Show less") is still where the tap was.
+	await expect(scheduled.getByRole('link', { name: 'Show less' })).toBeInViewport();
+	expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before / 2);
+});
+
 test('quest detail: the summary shows this week against the budget; Edit saves the quest', async ({
 	page,
 	sql
