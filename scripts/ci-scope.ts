@@ -98,6 +98,9 @@ export const RULES: readonly Rule[] = [
 				'scripts/icons.ts',
 				'scripts/screenshots.ts',
 				'scripts/dev-db.sh',
+				// Local runners: CI calls Playwright directly; `parallel.ts` runs `check` in `verify`.
+				'scripts/e2e.ts',
+				'scripts/parallel.ts',
 				'compose.caddy.yaml',
 				'Caddyfile',
 				'drizzle.config.ts',
