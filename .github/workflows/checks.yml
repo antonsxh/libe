@@ -162,21 +162,38 @@ jobs:
       - id: apt
         run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
 
+      # v2: the entry also holds the package lists (`lists/`) the .debs were resolved from.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
-          key: apt-tauri-${{ runner.os }}-${{ runner.arch }}-${{ steps.apt.outputs.month }}
-          restore-keys: apt-tauri-${{ runner.os }}-${{ runner.arch }}-
+          key: apt-tauri-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.apt.outputs.month }}
+          restore-keys: |
+            apt-tauri-v2-${{ runner.os }}-${{ runner.arch }}-
+            apt-tauri-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install WebKitGTK, WebKitWebDriver and Xvfb
         run: |
           mkdir -p ~/apt-archives/partial
           sudo rm -f /var/lib/man-db/auto-update # skip the man-db trigger
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            -o Dir::Cache::Archives="$HOME/apt-archives" -o APT::Keep-Downloaded-Packages=true \
-            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
-            webkit2gtk-driver xvfb
+          install() {
+            sudo apt-get install -y --no-install-recommends \
+              -o Dir::Cache::Archives="$HOME/apt-archives" -o APT::Keep-Downloaded-Packages=true \
+              libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+              webkit2gtk-driver xvfb
+          }
+          # The cached package lists save `apt-get update` (~15 s, minutes on a slow mirror day)
+          # while they still fit the image and the cached .debs; otherwise update and keep the
+          # fresh lists for the next run.
+          if [ -d ~/apt-archives/lists ] && sudo cp -a ~/apt-archives/lists/. /var/lib/apt/lists/ \
+            && install; then
+            echo "Installed from the cached package lists."
+          else
+            sudo apt-get update
+            install
+            rm -rf ~/apt-archives/lists && mkdir -p ~/apt-archives/lists
+            sudo cp -a /var/lib/apt/lists/. ~/apt-archives/lists/
+            sudo rm -rf ~/apt-archives/lists/partial ~/apt-archives/lists/lock
+          fi
           sudo apt-get autoclean -o Dir::Cache::Archives="$HOME/apt-archives" # drop superseded .debs
           sudo chown -R "$(id -u):$(id -g)" ~/apt-archives
 
@@ -191,13 +208,24 @@ jobs:
       - name: Install tauri-driver
         run: command -v tauri-driver || cargo install tauri-driver --locked
 
+      # Clippy runs beside `bun install` and the vite build of `test:tauri` (no Cargo there);
+      # `tauri build` then waits on Cargo's build-directory lock if it is still going.
+      - name: Clippy (in the background)
+        working-directory: src-tauri
+        run: |
+          nohup sh -c 'cargo clippy --locked --all-targets -- -D warnings \
+            > "$RUNNER_TEMP/clippy.log" 2>&1; echo $? > "$RUNNER_TEMP/clippy.exit"' >/dev/null 2>&1 &
+
       - run: bun install --frozen-lockfile
 
-      - name: Clippy
-        working-directory: src-tauri
-        run: cargo clippy --locked --all-targets -- -D warnings
-
       - run: bun run test:tauri
+
+      - name: Clippy
+        if: success() || failure()
+        run: |
+          while [ ! -f "$RUNNER_TEMP/clippy.exit" ]; do sleep 1; done
+          cat "$RUNNER_TEMP/clippy.log"
+          exit "$(cat "$RUNNER_TEMP/clippy.exit")"
 
       # After the debug build of test:tauri, whose dependencies it reuses.
       - name: Unit tests
