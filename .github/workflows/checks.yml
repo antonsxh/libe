@@ -208,24 +208,13 @@ jobs:
       - name: Install tauri-driver
         run: command -v tauri-driver || cargo install tauri-driver --locked
 
-      # Clippy runs beside `bun install` and the vite build of `test:tauri` (no Cargo there);
-      # `tauri build` then waits on Cargo's build-directory lock if it is still going.
-      - name: Clippy (in the background)
-        working-directory: src-tauri
-        run: |
-          nohup sh -c 'cargo clippy --locked --all-targets -- -D warnings \
-            > "$RUNNER_TEMP/clippy.log" 2>&1; echo $? > "$RUNNER_TEMP/clippy.exit"' >/dev/null 2>&1 &
-
       - run: bun install --frozen-lockfile
 
-      - run: bun run test:tauri
-
       - name: Clippy
-        if: success() || failure()
-        run: |
-          while [ ! -f "$RUNNER_TEMP/clippy.exit" ]; do sleep 1; done
-          cat "$RUNNER_TEMP/clippy.log"
-          exit "$(cat "$RUNNER_TEMP/clippy.exit")"
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - run: bun run test:tauri
 
       # After the debug build of test:tauri, whose dependencies it reuses.
       - name: Unit tests
