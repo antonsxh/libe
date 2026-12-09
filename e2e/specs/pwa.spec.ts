@@ -4,7 +4,7 @@
  * server down navigations fall back to the cached offline page.
  */
 import { test, expect, live } from '../support/fixtures.ts';
-import { BASE, E2E_DB } from '../support/env.ts';
+import { BASE, E2E_DB, SPARE_PORT } from '../support/env.ts';
 import { storageStateFor } from '../support/auth.ts';
 import { AppServer } from '../support/server.ts';
 
@@ -92,7 +92,7 @@ test.describe('service worker', () => {
 		browser,
 		token
 	}) => {
-		const server = new AppServer(3126, E2E_DB);
+		const server = new AppServer(SPARE_PORT, E2E_DB);
 		await server.start();
 		const ctx = await browser.newContext({
 			storageState: storageStateFor(server.base, token),

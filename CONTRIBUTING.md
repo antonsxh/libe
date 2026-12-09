@@ -66,10 +66,13 @@ bun run check      # svelte-check / TypeScript: 0 errors, 0 warnings
 bun run lint       # prettier (bun run format fixes it)
 bun run test       # unit tests
 bun run build      # production build
-bun run test:e2e   # Playwright e2e (needs `bun run db:dev` running)
+bun run test:e2e   # Playwright e2e, desktop (builds; needs `bun run db:dev` running)
 ```
 
-Also run `bun run test:e2e:mobile` when you change layout or touch UI, and `bun run test:tauri`
+`test:e2e` builds once and runs its shards side by side at low priority, each with its own
+database and ports (`scripts/e2e.ts`). By default it takes about half the CPUs; `--shards=N` or
+`E2E_SHARDS=N` for more (or fewer), `--no-build`, and any Playwright argument. Run
+`bun run test:e2e:all` (desktop + iPhone/iPad) when you change layout or touch UI, and `bun run test:tauri`
 when you change `src-tauri/` or the pairing/session API (both also run in CI, so it's fine to
 let CI do it if your machine can't).
 

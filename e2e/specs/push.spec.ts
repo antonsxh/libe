@@ -183,7 +183,7 @@ test('only known push services: other endpoints are refused', async ({ api, sql 
 	for (const endpoint of [
 		'https://example.com/push',
 		'http://10.0.0.1/push',
-		'http://127.0.0.1:3124/api/timer', // the app itself
+		`${BASE}/api/timer`, // the app itself
 		'https://web.push.apple.com.example.com/x'
 	]) {
 		const res = await api.post('/api/push', {
