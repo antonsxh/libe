@@ -462,6 +462,12 @@
 		min-height: 0;
 		display: grid;
 		align-content: start;
+		/*
+		 * Rows as tall as their content: once the backlog outgrows the rail, `auto` rows shrink
+		 * to their minimum — 0 for the add row (`overflow: hidden`), which then spilled out of
+		 * reach below the scroll area.
+		 */
+		grid-auto-rows: max-content;
 		gap: var(--space-4);
 		overflow-y: auto;
 		scrollbar-width: thin;
