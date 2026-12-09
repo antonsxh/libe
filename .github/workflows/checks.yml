@@ -53,17 +53,18 @@ jobs:
 
   # Desktop and iPhone/iPad, split by spec file into shards: the suite runs on one worker (one
   # database, at most one active timer) and took 5–6½ min in a single job. Each shard is the
-  # same setup as before (own Postgres, server, global setup) running a third of the files,
-  # ~2 min of tests + ~45 s of setup.
+  # same setup as before (own Postgres, server, global setup) running a fifth of the files:
+  # ~5½ min of tests in all + ~45 s of setup per shard. Five keeps a shard under the Docker and
+  # Tauri jobs (~2–2½ min), which then set the run's length; more would only add setup.
   e2e:
-    name: E2E desktop + iPhone/iPad (${{ matrix.shard }}/3)
+    name: E2E desktop + iPhone/iPad (${{ matrix.shard }}/5)
     if: inputs.e2e
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     services:
       # The suite expects the dev Postgres (`bun run db:dev`): libe/libe on :54330, allowed to
       # create its own `libe_e2e*` databases.
