@@ -12,6 +12,7 @@
 		Trash2
 	} from '@lucide/svelte';
 	import GroupedList from '#lib/components/GroupedList.svelte';
+	import { LIST_PREVIEW, previewRuns } from '#lib/list-preview.ts';
 	import GroupedRow from '#lib/components/GroupedRow.svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import QuestPill from '#lib/components/QuestPill.svelte';
@@ -78,6 +79,8 @@
 	 * brings new arrays/objects but must not undo a pick.
 	 */
 	const firstId = $derived(allTasks[0]?.id);
+	/** The backlog shows each quest's first rows, then "Show N more" (`#lib/list-preview.ts`). */
+	let backlogUnfolded = $state(false);
 	let selectedId = $derived<string | undefined>(data.selectedId ?? firstId);
 	const selected = $derived((selectedId && taskById.get(selectedId)) || null);
 	let mode = $state<'focus' | 'pomodoro'>('focus');
@@ -374,13 +377,33 @@
 					</p>
 				{:else}
 					{#each data.groups as group (group.key)}
+						{@const preview =
+							group.key === 'backlog'
+								? previewRuns(
+										group.tasks,
+										(task) => task.questName ?? '',
+										backlogUnfolded,
+										LIST_PREVIEW,
+										(task) => task.id === selectedId
+									)
+								: { shown: group.tasks, hidden: 0 }}
 						<GroupedList
 							header={group.label}
 							name="taskId"
-							options={group.tasks.map((task) => ({ value: task.id, label: task.title }))}
+							options={preview.shown.map((task) => ({ value: task.id, label: task.title }))}
 							bind:value={selectedId}
 							optionRow={taskRow}
 						/>
+						{#if preview.hidden > 0 || (group.key === 'backlog' && backlogUnfolded)}
+							<button
+								type="button"
+								class="show-more"
+								aria-expanded={backlogUnfolded}
+								onclick={() => (backlogUnfolded = !backlogUnfolded)}
+							>
+								{backlogUnfolded ? t.overdue.showLess : t.homeList.showMore(preview.hidden)}
+							</button>
+						{/if}
 					{/each}
 				{/if}
 
@@ -781,6 +804,21 @@
 	}
 	.t-meta {
 		min-width: 0;
+	}
+	.show-more {
+		justify-self: start;
+		margin-top: calc(-1 * var(--space-2));
+		padding: var(--space-1) var(--grouped-inset);
+		border: none;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--accent-text);
+		font-size: var(--fs-sm);
+	}
+	@media (hover: hover) {
+		.show-more:hover {
+			background: var(--surface-hover);
+		}
 	}
 	.empty {
 		text-align: center;

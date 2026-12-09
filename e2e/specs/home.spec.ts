@@ -360,6 +360,38 @@ test('the Backlog sheet adds a dayless task for the picked quest; its row shows 
 	);
 });
 
+test("the Backlog sheet shows each quest's first rows; a task added past them stays in view", async ({
+	page,
+	sql
+}) => {
+	const id = uid();
+	const quest = await createQuest(sql, { name: `Long backlog ${id}` });
+	for (let i = 1; i <= 10; i++)
+		await createTask(sql, { title: `Long ${id} ${String(i).padStart(2, '0')}`, questId: quest.id });
+	await gotoLive(page, '/');
+
+	const sheet = await openBacklog(page);
+	const rows = sheet.locator('li.row', { hasText: `Long ${id}` });
+	await expect(rows).toHaveCount(8);
+
+	const form = sheet.locator('form.add[data-intent=addBacklog]');
+	await form.getByPlaceholder('Add to backlog…').fill(`Long ${id} new`);
+	await form.getByRole('button', { name: /^Quest: / }).click();
+	await page.getByRole('menuitemradio', { name: quest.name }).click();
+	const done = actionDone(page, 'addBacklog');
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
+	await done;
+	// Appended after the hidden rows, yet shown — a new task never disappears behind the fold.
+	await expect(sheet.locator('li.row', { hasText: `Long ${id} new` })).toBeVisible();
+	await expect(rows).toHaveCount(9);
+	expect(
+		await sql`select count(*)::int as n from tasks where quest_id = ${quest.id} and day is null`
+	).toEqual([{ n: 11 }]);
+
+	await sheet.getByRole('button', { name: /^Show \d+ more$/ }).click();
+	await expect(rows).toHaveCount(11);
+});
+
 test('hideDone and the quest filter live in the URL and survive mutations', async ({
 	page,
 	sql

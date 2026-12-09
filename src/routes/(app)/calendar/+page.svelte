@@ -370,7 +370,7 @@
 	{#key editorKey}
 		<SessionDialog
 			{editor}
-			tasks={data.pickTasks}
+			monday={data.weekMonday}
 			weekDays={dayList}
 			onclose={() => (editor = null)}
 		/>

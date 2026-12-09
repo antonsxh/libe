@@ -352,10 +352,12 @@ test('backlog rail ⋯ Move to today and Delete', async ({ page, sql }) => {
 	expect((await task(sql, move.id)).day).toBe(day);
 	await expect(card(column(page, day), move.title)).toBeVisible();
 
-	// "Other" tasks without a day have their own backlog group.
-	await expect(rail(page).locator('.group', { hasText: 'Other' }).locator('.rtitle')).toContainText(
-		[del.title]
-	);
+	// "Other" tasks without a day have their own backlog group — folded after its first rows
+	// once other tests have filled it.
+	const other = rail(page).locator('.group', { hasText: 'Other' });
+	const more = other.getByRole('button', { name: /^Show \d+ more$/ });
+	if (await more.isVisible()) await more.click();
+	await expect(other.locator('.rtitle')).toContainText([del.title]);
 	await row(del.title)
 		.getByRole('button', { name: `Actions for ${del.title}` })
 		.click();
@@ -541,4 +543,40 @@ test('a week with nothing planned shows "Nothing planned"; "Add a task" opens th
 	await reloadLive(page);
 	await expect(page.getByTestId('plan-empty')).toHaveCount(0);
 	await expect(card(column(page, monday), `First of the week ${id}`)).toBeVisible();
+});
+
+test('a long backlog group shows its first rows; "Show N more" unfolds it, a fresh page folds it again', async ({
+	page,
+	sql
+}) => {
+	const id = uid();
+	const quest = await createQuest(sql, { name: `Fold ${id}` });
+	for (let i = 1; i <= 10; i++)
+		await createTask(sql, { title: `Fold ${id} ${String(i).padStart(2, '0')}`, questId: quest.id });
+	await gotoLive(page, '/plan');
+
+	const group = rail(page).locator('.group', { hasText: quest.name });
+	const rows = group.locator('li.row .rtitle');
+	await expect(rows).toHaveCount(8);
+	await expect(rows.first()).toHaveText(`Fold ${id} 01`);
+	await expect(group.locator('.count')).toHaveText('10');
+
+	await group.getByRole('button', { name: 'Show 2 more' }).click();
+	await expect(rows).toHaveCount(10);
+	await expect(rows.last()).toHaveText(`Fold ${id} 10`);
+	await group.getByRole('button', { name: 'Show less' }).click();
+	await expect(rows).toHaveCount(8);
+
+	// Checking off a folded-away row works once shown, and the server has it.
+	await group.getByRole('button', { name: 'Show 2 more' }).click();
+	const last = group.locator('li.row', { hasText: `Fold ${id} 10` });
+	const done = actionDone(page, 'toggle');
+	await last.getByRole('button', { name: 'Mark as done' }).click();
+	await done;
+	expect(
+		await sql`select done_at is not null as done from tasks where title = ${`Fold ${id} 10`}`
+	).toEqual([{ done: true }]);
+
+	await reloadLive(page);
+	await expect(rows).toHaveCount(8);
 });

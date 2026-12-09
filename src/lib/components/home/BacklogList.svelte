@@ -3,7 +3,9 @@
 	import { formatDurationMin } from '#lib/duration.ts';
 	import { formAction } from '#lib/form-action.ts';
 	import { enhance } from '$app/forms';
-	import { ArrowRight, Pencil } from '@lucide/svelte';
+	import { ArrowRight, ChevronDown, Pencil } from '@lucide/svelte';
+	import { LIST_PREVIEW, previewRuns } from '#lib/list-preview.ts';
+	import { isRevealed } from '#lib/reveal.svelte.ts';
 	import { useTimer } from '#lib/timer-store.svelte.ts';
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
 	import { questColorVar } from '#lib/quest-colors.ts';
@@ -39,6 +41,18 @@
 	const pending = usePending();
 	const timer = useTimer();
 	const count = $derived(tasks.length + otherTasks.length);
+
+	/** Each quest's first rows, then "Show N more" (`#lib/list-preview.ts`). */
+	let expanded = $state(false);
+	const preview = $derived(
+		previewRuns(
+			[...tasks, ...otherTasks],
+			(task) => task.questId ?? 'other',
+			expanded,
+			LIST_PREVIEW,
+			(task) => isRevealed(task.id) || pending.changedHere(task.id)
+		)
+	);
 </script>
 
 {#snippet row(task: TaskWithQuest)}
@@ -87,9 +101,22 @@
 
 <section class="section" aria-label={t.common.backlog} data-testid="backlog">
 	<ul class="group">
-		{#each tasks as task (pending.keyOf(task.id))}{@render row(task)}{/each}
-		<!-- "Other" tasks without a day, after the quest groups (like Plan's backlog rail). -->
-		{#each otherTasks as task (pending.keyOf(task.id))}{@render row(task)}{/each}
+		<!-- Quest tasks, then "Other" ones without a day (like Plan's backlog rail). -->
+		{#each preview.shown as task (pending.keyOf(task.id))}{@render row(task)}{/each}
+		{#if preview.hidden > 0 || expanded}
+			<li>
+				<button
+					type="button"
+					class="more"
+					class:open={expanded}
+					aria-expanded={expanded}
+					onclick={() => (expanded = !expanded)}
+				>
+					{expanded ? t.overdue.showLess : t.homeList.showMore(preview.hidden)}
+					<ChevronDown size={15} />
+				</button>
+			</li>
+		{/if}
 		<li class="add-slot">
 			<TaskAddForm
 				action="addBacklog"
@@ -108,6 +135,31 @@
 </section>
 
 <style>
+	/* Like Home's Overdue "Show N more" row. */
+	.more {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		width: 100%;
+		min-height: var(--grouped-row-h);
+		padding: var(--space-2) var(--grouped-inset);
+		border: none;
+		background: transparent;
+		color: var(--accent-text);
+		font-size: var(--fs-sm);
+		text-align: left;
+	}
+	@media (hover: hover) {
+		.more:hover {
+			background: var(--surface-hover);
+		}
+	}
+	.more :global(svg) {
+		transition: transform var(--dur) var(--ease);
+	}
+	.more.open :global(svg) {
+		transform: rotate(180deg);
+	}
 	.section {
 		display: grid;
 		gap: var(--space-3);

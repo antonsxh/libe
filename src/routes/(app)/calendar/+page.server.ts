@@ -10,7 +10,7 @@ import {
 } from '#lib/dates.ts';
 import { listWeekBlocks } from '#lib/server/blocks.ts';
 import { listFeedEvents } from '#lib/server/calendar-feeds.ts';
-import { listPickTasks, listWeekSessions, serverTimeZone } from '#lib/server/calendar.ts';
+import { listWeekSessions, serverTimeZone } from '#lib/server/calendar.ts';
 import { listOpenQuests } from '#lib/server/quests.ts';
 import { intlLocale } from '#lib/i18n/index.ts';
 import { sharedBlockActions } from '#lib/server/block-actions.ts';
@@ -25,10 +25,9 @@ export const load = (async ({ url, locals }) => {
 	const weekMonday = isISODay(weekParam) ? startOfWeek(weekParam) : startOfWeek(today);
 	const showPlan = url.searchParams.get('plan') === '1';
 
-	const [sessions, quests_, pickTasks, blocks, feedEvents] = await Promise.all([
+	const [sessions, quests_, blocks, feedEvents] = await Promise.all([
 		listWeekSessions(weekMonday),
 		listOpenQuests(),
-		listPickTasks(weekMonday),
 		showPlan ? listWeekBlocks(weekMonday) : Promise.resolve([]),
 		// Subscribed calendars (#46, Settings → Calendars).
 		listFeedEvents(weekMonday, addDays(weekMonday, 6), serverTimeZone())
@@ -54,7 +53,6 @@ export const load = (async ({ url, locals }) => {
 		blocks,
 		feedEvents,
 		showPlan,
-		pickTasks,
 		/** Sum of the open quests' weekly budgets (header progress bar). */
 		budgetMin: quests_.reduce((sum, q) => sum + (q.weeklyBudgetH ?? 0) * 60, 0)
 	};

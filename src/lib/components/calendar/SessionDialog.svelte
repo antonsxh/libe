@@ -30,12 +30,35 @@
 
 	type Props = {
 		editor: SessionEditor;
-		tasks: PickTask[];
+		/** Monday of the shown week: the picker lists its tasks (`/api/tasks`, fetched on open). */
+		monday: string;
 		weekDays: string[];
 		onclose: () => void;
 	};
-	let { editor, tasks, weekDays, onclose }: Props = $props();
+	let { editor, monday, weekDays, onclose }: Props = $props();
 	const t = useI18n();
+
+	/**
+	 * The tasks to choose from, fetched when the dialog opens rather than with every Calendar
+	 * load: with a long history the list is the page's largest payload and only this dialog
+	 * reads it.
+	 */
+	let tasks = $state<PickTask[] | null>(null);
+	let tasksFailed = $state(false);
+	$effect(() => {
+		const week = monday;
+		let stale = false;
+		tasksFailed = false;
+		void fetch(`/api/tasks?day=${week}`)
+			.then((res) => (res.ok ? res.json() : null))
+			.catch(() => null)
+			.then((body: { tasks: PickTask[] } | null) => {
+				if (stale) return;
+				if (body) tasks = body.tasks;
+				else tasksFailed = true;
+			});
+		return () => (stale = true);
+	});
 
 	type Errors = { task?: string; day?: string; start?: string; end?: string; form?: string };
 
@@ -134,14 +157,20 @@
 
 		<div class="field">
 			<span class="label">{t.common.task}</span>
-			<TaskPicker
-				{tasks}
-				bind:value={taskId}
-				day={initial.day}
-				{weekDays}
-				extra={initial.task ?? null}
-				invalid={!!errors.task}
-			/>
+			{#if tasks}
+				<TaskPicker
+					{tasks}
+					bind:value={taskId}
+					day={initial.day}
+					{weekDays}
+					extra={initial.task ?? null}
+					invalid={!!errors.task}
+				/>
+			{:else if tasksFailed}
+				<p class="error" role="alert">{t.focus.log.tasksFailed}</p>
+			{:else}
+				<p class="muted small">{t.common.loading}</p>
+			{/if}
 		</div>
 
 		<div class="when">
@@ -239,6 +268,9 @@
 	.error {
 		margin-top: var(--space-2);
 		color: var(--danger);
+		font-size: var(--fs-sm);
+	}
+	.small {
 		font-size: var(--fs-sm);
 	}
 	.actions {

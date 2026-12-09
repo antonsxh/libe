@@ -15,11 +15,13 @@
  * `use:enhance` with this cycle; forms keep working without JS.
  */
 import { getContext, setContext } from 'svelte';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { applyAction, type SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
 import { todayISO } from '#lib/dates.ts';
 import {
 	activeMutations,
+	isTempId,
 	swapId,
 	unsettled,
 	type PendingEntry,
@@ -45,7 +47,9 @@ export class PendingStore {
 	#next = 1;
 	#tail: Promise<void> = Promise.resolve();
 	/** Real id → the temporary id its row was first rendered with (stable `{#each}` keys). */
-	#aliases = new Map<string, string>();
+	#aliases = new SvelteMap<string, string>();
+	/** Tasks moved on this page (`changedHere`). */
+	#changed = new SvelteSet<string>();
 	#noticeTimer: ReturnType<typeof setTimeout> | undefined;
 	#t: PendingTexts;
 
@@ -82,6 +86,7 @@ export class PendingStore {
 	/** A tap: show `mutations` now. Returns the entry's key. */
 	begin(mutations: TaskMutation<TaskLike>[]): number {
 		const key = this.#next++;
+		for (const m of mutations) if (m.type === 'move') this.#changed.add(m.id);
 		this.entries = [...this.entries, { key, mutations, seq: null }];
 		return key;
 	}
@@ -117,6 +122,14 @@ export class PendingStore {
 	/** Render key of a task row: an added row keeps its temporary id after the swap. */
 	keyOf(id: string): string {
 		return this.#aliases.get(id) ?? id;
+	}
+
+	/**
+	 * A row added or moved on this page: folded lists keep it shown, so a task added to (or
+	 * dropped at) the end of a long list doesn't disappear behind "Show N more".
+	 */
+	changedHere(id: string): boolean {
+		return isTempId(id) || this.#changed.has(id) || this.#aliases.has(id);
 	}
 
 	/** Is a request of this store still running? */

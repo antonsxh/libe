@@ -8,6 +8,9 @@
 	import TaskAddForm from '#lib/components/tasks/TaskAddForm.svelte';
 	import OverdueList from '#lib/components/tasks/OverdueList.svelte';
 	import { OVERDUE_RAIL_PREVIEW, previewOverdue } from '#lib/overdue.ts';
+	import { LIST_PREVIEW, previewList } from '#lib/list-preview.ts';
+	import { isRevealed } from '#lib/reveal.svelte.ts';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { formatDayLabel } from '#lib/dates.ts';
 	import { formatDurationMin } from '#lib/duration.ts';
 	import { fadeScale } from '#lib/motion.ts';
@@ -76,11 +79,38 @@
 	const rowOut = (node: Element) => (sheet ? fadeScale(node) : { duration: 0 });
 	const targetShort = $derived(day ? formatDayLabel(day, { weekday: 'short' }, t.intl) : '');
 
-	/** The rail shows a few overdue rows (its backlog stays in reach); the sheet shows all. */
+	/** The rail shows a few overdue rows (its backlog stays in reach), the sheet a list's worth. */
 	let overdueExpanded = $state(false);
 	const overduePreview = $derived(
-		previewOverdue(overdue, sheet || overdueExpanded, OVERDUE_RAIL_PREVIEW)
+		sheet
+			? previewList(overdue, overdueExpanded, LIST_PREVIEW, (task) => isRevealed(task.id))
+			: previewOverdue(overdue, overdueExpanded, OVERDUE_RAIL_PREVIEW)
 	);
+
+	/**
+	 * Each quest's list shows its first rows and "Show N more" (`#lib/list-preview.ts`): a long
+	 * backlog would put every row into the rail. The dragged row, the palette's and rows added or
+	 * moved here stay shown.
+	 */
+	const unfolded = new SvelteSet<string>();
+	const previews = $derived(
+		new Map(
+			groups.map((group) => [
+				group.key,
+				previewList(
+					[...group.open, ...group.done],
+					unfolded.has(group.key),
+					LIST_PREVIEW,
+					(task) => isRevealed(task.id) || drag.task?.id === task.id || pending.changedHere(task.id)
+				)
+			])
+		)
+	);
+	const unfoldable = (group: BacklogGroup) => group.open.length + group.done.length > LIST_PREVIEW;
+	function toggleGroup(key: string) {
+		if (unfolded.has(key)) unfolded.delete(key);
+		else unfolded.add(key);
+	}
 
 	/** Client-only UI state: whether the rail is expanded (not worth a URL param). */
 	let expanded = $state(true);
@@ -162,7 +192,7 @@
 					ondragend={sheet ? undefined : rowDragend}
 					draggingId={drag.task?.id ?? null}
 				/>
-				{#if !sheet && (overduePreview.hidden > 0 || overdueExpanded)}
+				{#if overduePreview.hidden > 0 || overdueExpanded}
 					<button
 						type="button"
 						class="more"
@@ -175,6 +205,7 @@
 			</div>
 		{/if}
 		{#each groups as group (group.key)}
+			{@const preview = previews.get(group.key) ?? { shown: [], hidden: 0 }}
 			<div class="group" style:--q={questColorVar(group.color)}>
 				<h3 class="group-head">
 					<span class="dot" aria-hidden="true"></span>
@@ -182,7 +213,7 @@
 					<span class="count tabular">{group.open.length}</span>
 				</h3>
 				<ul class="rows">
-					{#each [...group.open, ...group.done] as task (pending.keyOf(task.id))}
+					{#each preview.shown as task (pending.keyOf(task.id))}
 						<li
 							class="row"
 							class:done={task.doneAt !== null}
@@ -262,6 +293,16 @@
 						<li class="drop-end" aria-hidden="true"></li>
 					{/if}
 				</ul>
+				{#if preview.hidden > 0 || (unfolded.has(group.key) && unfoldable(group))}
+					<button
+						type="button"
+						class="more"
+						aria-expanded={unfolded.has(group.key)}
+						onclick={() => toggleGroup(group.key)}
+					>
+						{unfolded.has(group.key) ? t.overdue.showLess : t.homeList.showMore(preview.hidden)}
+					</button>
+				{/if}
 			</div>
 		{/each}
 

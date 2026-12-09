@@ -1,7 +1,9 @@
 <script lang="ts">
 	import DeleteTaskItem from '#lib/components/tasks/DeleteTaskItem.svelte';
 	import { enhance } from '$app/forms';
-	import { ArrowDown, ArrowUp, CalendarClock, ChevronLeft, Sun } from '@lucide/svelte';
+	import { page } from '$app/state';
+	import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, ChevronLeft, Sun } from '@lucide/svelte';
+	import { EARLIER_PARAM } from '#lib/quest-detail.ts';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import EditTaskItem from '#lib/components/tasks/EditTaskItem.svelte';
@@ -173,8 +175,25 @@
 
 	<section class="group" aria-labelledby="scheduled-head" data-testid="quest-scheduled">
 		<h2 class="group-head" id="scheduled-head">{t.quests.scheduled}</h2>
-		{#if data.scheduled.length > 0}
+		{#if data.scheduled.length > 0 || data.earlier > 0}
 			<ul class="rows">
+				<!-- A quest's history only grows: its earlier tasks wait behind one tap. -->
+				{#if data.earlier > 0 || data.showEarlier}
+					<li>
+						<a
+							class="more"
+							class:open={data.showEarlier}
+							href={data.showEarlier ? page.url.pathname : `?${EARLIER_PARAM}=1`}
+							aria-expanded={data.showEarlier}
+							data-sveltekit-noscroll
+							data-sveltekit-keepfocus
+							data-sveltekit-replacestate
+						>
+							{data.showEarlier ? t.overdue.showLess : t.quests.showEarlier(data.earlier)}
+							<ChevronDown size={15} />
+						</a>
+					</li>
+				{/if}
 				{#each data.scheduled as task (task.id)}
 					<QuestTaskRow {task}>
 						{#snippet sub()}
@@ -340,6 +359,29 @@
 		height: 1px;
 		background: var(--grouped-separator);
 		pointer-events: none;
+	}
+	/* "Show N earlier" — like Home's Overdue "Show N more" row. */
+	.more {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-height: var(--grouped-row-h);
+		padding: var(--space-2) var(--grouped-inset) var(--space-2)
+			calc(var(--grouped-inset) + var(--row-check) + var(--space-3));
+		color: var(--accent-text);
+		font-size: var(--fs-sm);
+		text-decoration: none;
+	}
+	@media (hover: hover) {
+		.more:hover {
+			background: var(--surface-hover);
+		}
+	}
+	.more :global(svg) {
+		transition: transform var(--dur) var(--ease);
+	}
+	.more.open :global(svg) {
+		transform: rotate(180deg);
 	}
 
 	/* menu items (as in Home's rows) */
