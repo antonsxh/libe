@@ -6,9 +6,11 @@ Drizzle + Postgres, a Tauri desktop client. Conventions are enforced by `bun run
 
 ## Before you are done
 
-`bun run check`, `lint`, `test`, `build`, `test:e2e`; also `test:e2e:mobile` for layout or touch
-changes and `test:tauri` for `src-tauri/` or pairing changes. Without Docker, `bun run db:dev`
-starts Postgres 17 (`.env`: see `.env.example`). Don't use PGlite: transactions deadlock.
+`bun run check`, `lint`, `test`, `test:e2e` (it builds); `test:e2e:all` instead for layout or
+touch changes (desktop + mobile, one build), and `test:tauri` for `src-tauri/` or pairing changes.
+The e2e runner shards in parallel, each shard with its own database and ports. Without Docker,
+`bun run db:dev` starts Postgres 17 (`.env`: see `.env.example`). Don't use PGlite: transactions
+deadlock.
 
 ## Judgement calls no check makes
 

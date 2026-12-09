@@ -10,8 +10,7 @@
 - [ ] `bun run lint`
 - [ ] `bun run test`
 - [ ] `bun run build`
-- [ ] `bun run test:e2e`
-- [ ] `bun run test:e2e:mobile` (layout / touch UI changes)
+- [ ] `bun run test:e2e` (or `test:e2e:all` for layout / touch UI changes)
 - [ ] `bun run test:tauri` (`src-tauri/` or pairing/session API changes)
 
 ## Screenshots

@@ -2,24 +2,32 @@
  * Shared constants of the e2e suite. The app under test is the production build
  * (`build/index.js`) on its own port, backed by its own database on the dev Postgres —
  * the dev database `libe` is never touched.
+ *
+ * The `E2E_*` variables let several suites run side by side (`scripts/e2e.ts`: one database,
+ * set of ports and output folder per shard); unset, everything has its fixed default.
  */
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 /** Ignored artefacts: traces, screenshots, auth state, temp dirs. */
-export const OUTPUT = `${ROOT}e2e/.output`;
+export const OUTPUT = process.env.E2E_OUTPUT ?? `${ROOT}e2e/.output`;
 
 const PG = process.env.E2E_PG_URL ?? 'postgres://libe:libe@127.0.0.1:54330';
 /** Maintenance DB used to drop/create the e2e databases. */
 export const PG_ADMIN_URL = `${PG}/postgres`;
 export const dbUrl = (name: string) => `${PG}/${name}`;
 
-/** Main suite (`bun run test:e2e`). */
-export const E2E_DB = 'libe_e2e';
+/** Main suite (`bun run test:e2e`); `libe_e2e_<suffix>` for one of several side by side. */
+export const E2E_DB = process.env.E2E_DB ?? 'libe_e2e';
+if (!/^libe_e2e(_[a-z0-9]+)?$/.test(E2E_DB))
+	throw new Error(`E2E_DB "${E2E_DB}" is no e2e database`);
 export const E2E_PORT = Number(process.env.E2E_PORT ?? 3124);
 export const BASE = `http://127.0.0.1:${E2E_PORT}`;
 
 export const SETUP_SECRET = 'e2e-setup-secret-0123';
+
+/** A second app server on the suite's database (`pwa.spec.ts` takes it down). */
+export const SPARE_PORT = Number(process.env.E2E_SPARE_PORT ?? 3126);
 
 /**
  * The fake push service of `push.spec.ts` (a local HTTP server). App servers allow push

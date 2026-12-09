@@ -226,7 +226,19 @@ test('a planned block under a logged session can still be opened in the Calendar
 async function clickStrip(page: Page, block: Locator) {
 	await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 	await settle(page);
-	const box = (await block.boundingBox())!;
+	// A refresh may still re-lay the day out (a new session narrows the block to a strip): click
+	// only once the block stopped moving, or the click lands where it was.
+	let box = (await block.boundingBox())!;
+	await expect
+		.poll(async () => {
+			const prev = box;
+			await page.evaluate(
+				() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+			);
+			box = (await block.boundingBox())!;
+			return JSON.stringify(prev) === JSON.stringify(box);
+		})
+		.toBe(true);
 	await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
 }
 
