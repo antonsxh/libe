@@ -24,11 +24,13 @@ export const MAX_TIMER_MIN = 1440;
  * The timer stream (`/api/timer/stream`) sends an `event: ping` this often. A connection that
  * died without closing (the network dropped, the router got a new address) delivers nothing
  * and errors only after many minutes, so clients count a stream that stays silent for
- * {@link STREAM_SILENT_MS} as dead and open a new one.
+ * {@link streamSilentMs} (45 s) as dead and open a new one.
  */
 export const STREAM_HEARTBEAT_MS = 20_000;
-/** Two missed pings plus slack. */
-export const STREAM_SILENT_MS = 2 * STREAM_HEARTBEAT_MS + 5_000;
+/** How long a stream pinging every `heartbeatMs` may stay silent: two missed pings plus slack. */
+export function streamSilentMs(heartbeatMs: number): number {
+	return 2 * heartbeatMs + Math.min(5_000, heartbeatMs);
+}
 
 export interface PomodoroSettings {
 	focusMin: number;

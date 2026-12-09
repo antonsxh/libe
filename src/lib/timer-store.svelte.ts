@@ -4,8 +4,8 @@
  *
  * - Seeded with the snapshot from the root layout `load`, then kept fresh by one SSE
  *   connection (`/api/timer/stream`, reconnect with exponential backoff). A stream that stays
- *   silent past its pings (`STREAM_SILENT_MS`) is dead without having errored — the network
- *   dropped under it — and is replaced at once.
+ *   silent past its pings (`streamSilentMs`, 45 s by default) is dead without having errored —
+ *   the network dropped under it — and is replaced at once.
  * - Renders from server timestamps: `serverNow = Date.now() + offset`, where the offset comes
  *   from each snapshot's `now`. A local 250 ms tick only advances the clock — the client never
  *   decides state; every mutation goes through `POST /api/timer`.
@@ -15,7 +15,8 @@
 import { getContext, setContext, untrack } from 'svelte';
 import { refreshAll } from '$app/navigation';
 import {
-	STREAM_SILENT_MS,
+	STREAM_HEARTBEAT_MS,
+	streamSilentMs,
 	timerView,
 	type TimerMode,
 	type TimerSnapshot,
@@ -147,9 +148,11 @@ export class TimerStore {
 	 * Open the SSE stream and the local tick; returns the cleanup. Call once (root layout).
 	 * `onStuck`: a reopened stream stayed silent, too — the page can't reach the server on any
 	 * connection (offline, or the webview keeps using connections that died with the network).
-	 * Called again after every further silent stream.
+	 * Called again after every further silent stream. `heartbeatMs`: how often the stream pings
+	 * (root layout data; shorter only in tests) — its silence threshold follows.
 	 */
-	connect(opts: { onStuck?: () => void } = {}): () => void {
+	connect(opts: { onStuck?: () => void; heartbeatMs?: number } = {}): () => void {
+		const silentMs = streamSilentMs(opts.heartbeatMs ?? STREAM_HEARTBEAT_MS);
 		let source: EventSource | null = null;
 		let retry: ReturnType<typeof setTimeout> | undefined;
 		let attempt = 0;
@@ -238,7 +241,7 @@ export class TimerStore {
 		const tick = setInterval(() => {
 			// Silent past its pings: the connection is gone even though it never errored (the
 			// network dropped without closing it). Replace it and catch up on what was missed.
-			if (source && Date.now() - heardAt > STREAM_SILENT_MS) {
+			if (source && Date.now() - heardAt > silentMs) {
 				this.connected = false;
 				clearTimeout(retry);
 				open();

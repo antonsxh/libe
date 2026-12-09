@@ -59,7 +59,11 @@
 	// (the pairing pages have no timer to follow). A boolean, so `refreshAll` (new `device`
 	// object) doesn't tear the stream down and reconnect.
 	const paired = $derived(data.device !== null);
-	$effect(() => (paired ? timer.connect({ onStuck: reconnectApp }) : undefined));
+	$effect(() =>
+		paired
+			? timer.connect({ onStuck: reconnectApp, heartbeatMs: data.streamHeartbeatMs })
+			: undefined
+	);
 
 	/**
 	 * Inside the desktop app a stuck stream may be the webview's fault (WebKitGTK keeps using

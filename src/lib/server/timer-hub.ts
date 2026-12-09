@@ -5,9 +5,17 @@
  * mutation publishes the fresh snapshot to all open `/api/timer/stream` connections. With
  * several processes/instances this would need a shared channel (e.g. Postgres LISTEN/NOTIFY).
  */
-import type { TimerSnapshot } from '#lib/timer.ts';
+import { STREAM_HEARTBEAT_MS, type TimerSnapshot } from '#lib/timer.ts';
 import type { PushEvent } from '#lib/push.ts';
 import { log } from '#lib/server/log.ts';
+import { LIBE_STREAM_HEARTBEAT_TEST_MS } from '$app/env/private';
+
+/**
+ * How often the timer stream pings: `STREAM_HEARTBEAT_MS`, or a shorter test value
+ * (`LIBE_STREAM_HEARTBEAT_TEST_MS`, e2e only). Pages get it with the root layout data and count
+ * a stream dead after `streamSilentMs` of it.
+ */
+export const streamHeartbeatMs = (): number => LIBE_STREAM_HEARTBEAT_TEST_MS ?? STREAM_HEARTBEAT_MS;
 
 type Listener = (snapshot: TimerSnapshot) => void;
 

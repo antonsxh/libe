@@ -23,10 +23,13 @@ export class AppServer {
 		this.base = `http://127.0.0.1:${port}`;
 	}
 
-	/** Start (resetting + seeding the database first when `reset`) and wait for `/api/health`. */
-	async start(opts: { reset?: boolean } = {}): Promise<void> {
+	/**
+	 * Start (resetting + seeding the database first when `reset`; `env` on top of `serverEnv`)
+	 * and wait for `/api/health`.
+	 */
+	async start(opts: { reset?: boolean; env?: Record<string, string> } = {}): Promise<void> {
 		if (this.#proc) throw new Error('server already running');
-		const env = { ...process.env, ...serverEnv(this.port, this.db) };
+		const env = { ...process.env, ...serverEnv(this.port, this.db), ...opts.env };
 		if (this.origin) env.ORIGIN = this.origin;
 		if (opts.reset) env.E2E_RESET_DB = this.db;
 		else delete env.E2E_RESET_DB;
