@@ -99,7 +99,7 @@ test('Home shows the current streak (pending today), menu and Review the longest
 	sql
 }) => {
 	// Current run: the last three days; an older run of five, broken by a missed day.
-	await qualifyingDays(sql, [-1, -2, -3, -10, -11, -12, -13, -14]);
+	const { day } = await qualifyingDays(sql, [-1, -2, -3, -10, -11, -12, -13, -14]);
 
 	await gotoLive(page, '/');
 	await expect(streakBox(page)).toHaveAttribute('data-state', 'pending');
@@ -115,7 +115,8 @@ test('Home shows the current streak (pending today), menu and Review the longest
 		await page.keyboard.press('Escape');
 	}
 
-	await gotoLive(page, '/review');
+	// Yesterday's week: on a Monday the current one is still empty and shows no charts.
+	await gotoLive(page, `/review?week=${addDays(day, -1)}`);
 	await expect(page.getByTestId('longest-streak')).toHaveText('Longest streak: 5 days');
 	await expectNoHorizontalScroll(page);
 });
