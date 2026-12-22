@@ -3,7 +3,14 @@
  * Wall-clock inputs (`day` + `HH:MM`) are interpreted in the server timezone (`TZ`), the same
  * zone that attributes sessions to days.
  */
-import { addDays, formatMinutes, isISODay, minuteOfDay, todayISO } from '#lib/dates.ts';
+import {
+	addDays,
+	formatMinutes,
+	isISODay,
+	minuteOfDay,
+	todayISO,
+	wallFormatter
+} from '#lib/dates.ts';
 import { parseClock, type TimedBlock } from '#lib/timeline.ts';
 import { MAX_TIMER_MIN } from '#lib/timer.ts';
 import type { ErrorCode } from '#lib/i18n/index.ts';
@@ -16,16 +23,8 @@ const FUTURE_SLACK_MS = 60_000;
 
 /** Offset of `timeZone` from UTC at instant `ms`, in ms (e.g. +3_600_000 for CET). */
 export function zoneOffsetMs(ms: number, timeZone?: string): number {
-	const parts = new Intl.DateTimeFormat('en-US', {
-		timeZone,
-		hourCycle: 'h23',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit',
-		hour: '2-digit',
-		minute: '2-digit',
-		second: '2-digit'
-	}).formatToParts(new Date(ms));
+	if (timeZone === 'UTC') return 0;
+	const parts = wallFormatter(timeZone).formatToParts(new Date(ms));
 	const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
 	const asUtc = Date.UTC(
 		get('year'),

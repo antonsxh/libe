@@ -17,6 +17,7 @@ const DAY_MS = 86_400_000;
  */
 const isoDayFormatters = new Map<string, Intl.DateTimeFormat>();
 const minuteFormatters = new Map<string, Intl.DateTimeFormat>();
+const wallFormatters = new Map<string, Intl.DateTimeFormat>();
 const labelFormatters = new Map<string, Intl.DateTimeFormat>();
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 
@@ -25,6 +26,7 @@ if (typeof document !== 'undefined') {
 		if (document.visibilityState === 'visible') {
 			isoDayFormatters.delete('');
 			minuteFormatters.delete('');
+			wallFormatters.delete('');
 		}
 	});
 }
@@ -57,6 +59,26 @@ function minuteFormatter(timeZone: string | undefined): Intl.DateTimeFormat {
 			timeZone
 		});
 		minuteFormatters.set(key, f);
+	}
+	return f;
+}
+
+/** Date and time to the second in `timeZone` (default: the runtime's), for `formatToParts`. */
+export function wallFormatter(timeZone: string | undefined): Intl.DateTimeFormat {
+	const key = timeZone ?? '';
+	let f = wallFormatters.get(key);
+	if (!f) {
+		f = new Intl.DateTimeFormat('en-US', {
+			timeZone,
+			hourCycle: 'h23',
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit',
+			hour: '2-digit',
+			minute: '2-digit',
+			second: '2-digit'
+		});
+		wallFormatters.set(key, f);
 	}
 	return f;
 }

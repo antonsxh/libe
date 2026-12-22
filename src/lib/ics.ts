@@ -66,6 +66,8 @@ const MAX_EVENTS = 20_000;
 /** Safety cap of rule periods walked per event and of occurrences per expansion. */
 const MAX_PERIODS = 20_000;
 const MAX_OCCURRENCES = 5_000;
+/** The same instant's dates in two zones lie at most two days apart (UTC−12 … UTC+14). */
+const ZONE_SLACK_DAYS = 3;
 
 /* ── Lines ──────────────────────────────────────────────────────────────── */
 
@@ -552,11 +554,18 @@ export function expandEvents(
 			set.add(dateKey(ev.recurrenceId, timeZone));
 		}
 
+	const earliest = addDays(from, -ZONE_SLACK_DAYS);
+	const latest = addDays(to, ZONE_SLACK_DAYS);
 	const out: IcsOccurrence[] = [];
 	for (const ev of events) {
 		if (ev.cancelled) continue;
 		const isSeries = !ev.recurrenceId && (ev.rrule || ev.rdates.length > 0);
-		const starts: IcsDate[] = isSeries ? seriesStarts(ev, from, to, timeZone) : [ev.start];
+		// Most of a feed is past one-off events: drop them by their written days, before any
+		// time zone conversion.
+		if (!isSeries && (ev.start.day > latest || lastWrittenDay(ev) < earliest)) continue;
+		const span = spanOf(ev, timeZone);
+		const starts: IcsDate[] = isSeries ? seriesStarts(ev, span, from, to, timeZone) : [ev.start];
+		if (starts.length === 0) continue;
 		const skip = new Set([
 			...ev.exdates.map((d) => dateKey(d, timeZone)),
 			...(isSeries ? (overrides.get(ev.uid) ?? []) : [])
@@ -567,8 +576,7 @@ export function expandEvents(
 			if (isSeries && skip.has(key)) continue;
 			// A date EXDATE also removes a timed occurrence on that day.
 			if (isSeries && s.kind === 'time' && skip.has(s.day)) continue;
-			const occ = occurrence(ev, s, timeZone);
-			if (!occ) continue;
+			const occ = occurrence(ev, s, span, key, timeZone);
 			const inRange = occ.allDay
 				? occ.startDay <= to && occ.endDay > from
 				: occ.start < rangeEnd && (occ.end > rangeStart || occ.start >= rangeStart);
@@ -578,6 +586,14 @@ export function expandEvents(
 		}
 	}
 	return sortOccurrences(out);
+}
+
+/** The last day an event's own values name (its zone's wall date; at least the start day). */
+function lastWrittenDay(ev: IcsEvent): ISODay {
+	const { day } = ev.start;
+	if (ev.end) return ev.end.day > day ? ev.end.day : day;
+	const days = ev.durationDays ?? Math.ceil((ev.durationMs ?? 0) / 86_400_000);
+	return days > 0 ? addDays(day, days) : day;
 }
 
 /** All-day occurrences first (by day), then timed ones by start; ties by key. */
@@ -606,11 +622,17 @@ function spanOf(ev: IcsEvent, fallbackZone?: string): number {
 	return Math.max(0, ev.durationMs ?? 0);
 }
 
-function seriesStarts(ev: IcsEvent, from: ISODay, to: ISODay, timeZone?: string): IcsDate[] {
+/** Start dates of a series that can overlap `from`‥`to`; `span`: its {@link spanOf}. */
+function seriesStarts(
+	ev: IcsEvent,
+	span: number,
+	from: ISODay,
+	to: ISODay,
+	timeZone?: string
+): IcsDate[] {
 	const start = ev.start;
 	// Look back far enough to catch occurrences that started earlier and still run.
-	const spanDays =
-		start.kind === 'date' ? spanOf(ev, timeZone) : Math.ceil(spanOf(ev, timeZone) / 86_400_000) + 1;
+	const spanDays = start.kind === 'date' ? span : Math.ceil(span / 86_400_000) + 1;
 	const firstNeeded = addDays(from, -spanDays - 1);
 	const lastDay = addDays(to, 1);
 	const until = ev.rrule?.until;
@@ -630,17 +652,22 @@ function seriesStarts(ev: IcsEvent, from: ISODay, to: ISODay, timeZone?: string)
 	return starts;
 }
 
-function occurrence(ev: IcsEvent, s: IcsDate, timeZone?: string): IcsOccurrence | null {
+/** The occurrence starting at `s`; `span`: the event's {@link spanOf}, `key`: `s`'s dateKey. */
+function occurrence(
+	ev: IcsEvent,
+	s: IcsDate,
+	span: number,
+	key: string,
+	timeZone?: string
+): IcsOccurrence {
 	const base = {
-		key: `${ev.uid}|${dateKey(ev.recurrenceId ?? s, timeZone)}`,
+		key: `${ev.uid}|${ev.recurrenceId ? dateKey(ev.recurrenceId, timeZone) : key}`,
 		uid: ev.uid,
 		title: ev.summary,
 		location: ev.location
 	};
-	if (s.kind === 'date') {
-		const days = spanOf(ev, timeZone);
-		return { ...base, allDay: true, startDay: s.day, endDay: addDays(s.day, days) };
-	}
-	const start = instantOf(s, timeZone);
-	return { ...base, allDay: false, start, end: start + spanOf(ev, timeZone) };
+	if (s.kind === 'date')
+		return { ...base, allDay: true, startDay: s.day, endDay: addDays(s.day, span) };
+	const start = Number(key);
+	return { ...base, allDay: false, start, end: start + span };
 }
