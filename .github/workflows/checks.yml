@@ -12,7 +12,7 @@ on:
         type: string
         default: ''
       # ci.yml turns these off for changes that can't affect them (scripts/ci-scope.ts);
-      # release.yml leaves them on. `verify` always runs.
+      # release.yml leaves them on. `verify` and `orders` always run.
       e2e:
         type: boolean
         default: true
@@ -50,6 +50,36 @@ jobs:
       - run: bun run lint
       - run: bun run test
       - run: bun run build
+
+  # The rules of scripts/orders in every order, on a real Postgres, then the placed bugs.
+  orders:
+    name: Every order (rules and placed bugs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: libe
+          POSTGRES_PASSWORD: libe
+          POSTGRES_DB: libe
+        ports:
+          - 54330:5432
+        options: >-
+          --health-cmd "pg_isready -U libe -d libe"
+          --health-interval 1s --health-timeout 3s --health-retries 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+      - run: bun run test:orders --workers=3
 
   # Desktop and iPhone/iPad, ~5½ min of tests on one worker (one database, at most one active
   # timer), split by spec file into eight shards. Each runner has four CPUs, a shard needs about

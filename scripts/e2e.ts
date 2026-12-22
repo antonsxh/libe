@@ -74,6 +74,20 @@ function processAlive(pid: number): boolean {
 	}
 }
 
+/** The database of this process's shard (or worker, `scripts/orders/run.ts`) `n`. */
+export const shardDatabase = (n: number) => `libe_e2e_p${process.pid}s${n}`;
+
+/** Shard databases of runs that no longer exist (killed, or Postgres was down at their end). */
+export async function dropStaleDatabases(admin: postgres.Sql): Promise<void> {
+	const stale = await admin<{ datname: string }[]>`
+		select datname from pg_database where datname ~ '^libe_e2e_p[0-9]+s[0-9]+$'`;
+	for (const { datname } of stale) {
+		const pid = Number(datname.match(/^libe_e2e_p(\d+)s/)![1]);
+		if (!processAlive(pid))
+			await admin.unsafe(`drop database if exists "${datname}"`).catch(() => {});
+	}
+}
+
 /** A port nobody listens on right now. */
 function freePort(): Promise<number> {
 	return new Promise((resolve, reject) => {
@@ -125,16 +139,9 @@ async function main(): Promise<number> {
 		console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`);
 	}
 
-	// Shard databases of runs that no longer exist (killed, or Postgres was down at their end).
-	const stale = await admin<{ datname: string }[]>`
-		select datname from pg_database where datname ~ '^libe_e2e_p[0-9]+s[0-9]+$'`;
-	for (const { datname } of stale) {
-		const pid = Number(datname.match(/^libe_e2e_p(\d+)s/)![1]);
-		if (!processAlive(pid))
-			await admin.unsafe(`drop database if exists "${datname}"`).catch(() => {});
-	}
+	await dropStaleDatabases(admin);
 
-	const dbs = mine.map((n) => `libe_e2e_p${process.pid}s${n}`);
+	const dbs = mine.map(shardDatabase);
 	const procs: ChildProcess[] = [];
 	const cleanup = async () => {
 		for (const p of procs) if (p.exitCode === null) p.kill('SIGKILL');
