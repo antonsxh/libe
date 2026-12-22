@@ -53,7 +53,7 @@ export function ensureOccurrencesOnce(
  */
 export async function createRepeatingTask(
 	target: TaskTarget,
-	input: { title: string; durationMin: number | null },
+	input: { id?: string; title: string; durationMin: number | null },
 	day: string,
 	rule: string,
 	position: ListPosition = 'bottom'

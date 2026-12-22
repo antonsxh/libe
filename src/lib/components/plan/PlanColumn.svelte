@@ -10,6 +10,7 @@
 	import type { TaskWithQuest } from '#lib/server/tasks.ts';
 	import type { TaskFormResult } from '#lib/task-form.ts';
 	import { formatDayLabel } from '#lib/dates.ts';
+	import { neighbours } from '#lib/ordering.ts';
 	import { useI18n } from '#lib/i18n/context.svelte.ts';
 	import { moveToMutation, usePending } from '#lib/pending.svelte.ts';
 
@@ -134,8 +135,7 @@
 {#snippet row(task: TaskWithQuest, i: number, group: TaskWithQuest[])}
 	<PlanRow
 		{task}
-		first={i === 0}
-		last={i === group.length - 1}
+		{...neighbours(group, i)}
 		dropBefore={over?.beforeId === task.id}
 		dragging={drag.task?.id === task.id}
 		overdue={overdueIds?.has(task.id) ?? false}
@@ -215,10 +215,10 @@
 		<div class="body">
 			<div class="group">
 				<ul class="cards" bind:this={questUl}>
-					{#each col.questTasks as task, i (pending.keyOf(task.id))}
+					{#each col.questTasks as task, i (task.id)}
 						{@render row(task, i, col.questTasks)}
 					{/each}
-					{#each col.questDone as task, i (pending.keyOf(task.id))}
+					{#each col.questDone as task, i (task.id)}
 						{@render row(task, i, col.questDone)}
 					{/each}
 					{#if over?.kind === 'quest' && over.beforeId === null}
@@ -243,10 +243,10 @@
 						</button>
 						{#if col.otherOpen}
 							<ul class="cards" bind:this={otherUl}>
-								{#each col.otherTasks as task, i (pending.keyOf(task.id))}
+								{#each col.otherTasks as task, i (task.id)}
 									{@render row(task, i, col.otherTasks)}
 								{/each}
-								{#each col.otherDone as task, i (pending.keyOf(task.id))}
+								{#each col.otherDone as task, i (task.id)}
 									{@render row(task, i, col.otherDone)}
 								{/each}
 								{#if over?.kind === 'other' && over.beforeId === null}

@@ -102,7 +102,7 @@
 <section class="section" aria-label={t.common.backlog} data-testid="backlog">
 	<ul class="group">
 		<!-- Quest tasks, then "Other" ones without a day (like Plan's backlog rail). -->
-		{#each preview.shown as task (pending.keyOf(task.id))}{@render row(task)}{/each}
+		{#each preview.shown as task (task.id)}{@render row(task)}{/each}
 		{#if preview.hidden > 0 || expanded}
 			<li>
 				<button

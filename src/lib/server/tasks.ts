@@ -36,6 +36,8 @@ export type ListPosition = 'top' | 'bottom';
 export type TaskKind = 'quest' | 'other';
 
 export interface TaskInput {
+	/** Chosen by the client (an optimistic add); default: a new one. */
+	id?: string;
 	title: string;
 	description?: string;
 	/** Planned minutes; null/undefined = unset. */
@@ -360,6 +362,7 @@ export async function createTask(
 	const [task] = await tx
 		.insert(tasks)
 		.values({
+			id: input.id,
 			kind: target.kind,
 			questId,
 			title: input.title,

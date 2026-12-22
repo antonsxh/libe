@@ -76,23 +76,30 @@ export function doneLast<T extends { doneAt: Date | string | null }>(
 	return { open, done };
 }
 
-/** One row of a merged list: the task and its ↑/↓ edges inside its own list and group. */
-export type MergedRow<T> = { task: T; first: boolean; last: boolean };
+/** A row's neighbours inside its own list and open/done group: what ↑/↓ passes (null = edge). */
+export type Neighbours = { above: string | null; below: string | null };
+export const neighbours = (group: readonly { id: string }[], i: number): Neighbours => ({
+	above: group[i - 1]?.id ?? null,
+	below: group[i + 1]?.id ?? null
+});
+
+/** One row of a merged list. */
+export type MergedRow<T> = { task: T } & Neighbours;
 
 /**
  * Home's one "Today" list from today's two stored lists (quest work and Other — each its own
  * `sort_order` space, see `server/tasks.ts`): open quest work, open Other, then done quest
  * work, done Other. Every list keeps its order. ↑/↓ swap inside the task's own list and
- * open/done group only (`moveWithinGroup`), so `first`/`last` mark the edges of that
- * (kind, open/done) run — not of the merged list.
+ * open/done group only (`moveWithinGroup`), so `above`/`below` are the
+ * neighbours in that (kind, open/done) run — not in the merged list.
  */
-export function mergeDayLists<T extends { doneAt: Date | string | null }>(
+export function mergeDayLists<T extends { id: string; doneAt: Date | string | null }>(
 	questTasks: readonly T[],
 	otherTasks: readonly T[]
 ): MergedRow<T>[] {
 	const runs = [doneLast(questTasks), doneLast(otherTasks)];
 	const rows: MergedRow<T>[] = [];
 	for (const run of [runs[0].open, runs[1].open, runs[0].done, runs[1].done])
-		run.forEach((task, i) => rows.push({ task, first: i === 0, last: i === run.length - 1 }));
+		run.forEach((task, i) => rows.push({ task, ...neighbours(run, i) }));
 	return rows;
 }

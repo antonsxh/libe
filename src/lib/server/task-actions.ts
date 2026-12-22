@@ -111,12 +111,17 @@ export function addTaskAction(
 			});
 		const position = form.get('pos') === 'top' ? 'top' : 'bottom';
 		const rule = res.day ? presetRule(repeat, res.day) : null;
-		const input = { title: title.title, durationMin: duration.minutes };
+		// The id an optimistic row already has (`addMutation`).
+		const id = form.get('id');
+		const input = {
+			id: isUuid(id) ? id : undefined,
+			title: title.title,
+			durationMin: duration.minutes
+		};
 		const task =
 			rule && res.day
 				? await createRepeatingTask(res.target, input, res.day, rule, position)
 				: await createTask(res.target, { ...input, day: res.day }, position);
-		// The new id: an optimistic add swaps its temporary row for the real task.
 		return { id: task.id };
 	};
 }

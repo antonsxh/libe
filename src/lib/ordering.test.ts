@@ -106,7 +106,7 @@ describe('doneLast', () => {
 describe('mergeDayLists', () => {
 	const t = (id: string, done = false) => ({ id, doneAt: done ? '2026-11-25T10:00:00Z' : null });
 	const view = (rows: ReturnType<typeof mergeDayLists<ReturnType<typeof t>>>) =>
-		rows.map((r) => `${r.task.id}${r.first ? '^' : ''}${r.last ? 'v' : ''}`);
+		rows.map((r) => `${r.task.id}${r.above ? '' : '^'}${r.below ? '' : 'v'}`);
 
 	test('empty lists', () => {
 		expect(mergeDayLists([], [])).toEqual([]);

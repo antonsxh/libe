@@ -15,14 +15,12 @@
  * `use:enhance` with this cycle; forms keep working without JS.
  */
 import { getContext, setContext } from 'svelte';
-import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { SvelteSet } from 'svelte/reactivity';
 import { applyAction, type SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
 import { todayISO } from '#lib/dates.ts';
 import {
 	activeMutations,
-	isTempId,
-	swapId,
 	unsettled,
 	type PendingEntry,
 	type TaskLike,
@@ -46,9 +44,7 @@ export class PendingStore {
 
 	#next = 1;
 	#tail: Promise<void> = Promise.resolve();
-	/** Real id → the temporary id its row was first rendered with (stable `{#each}` keys). */
-	#aliases = new SvelteMap<string, string>();
-	/** Tasks moved on this page (`changedHere`). */
+	/** Tasks added or moved on this page (`changedHere`). */
 	#changed = new SvelteSet<string>();
 	#noticeTimer: ReturnType<typeof setTimeout> | undefined;
 	#t: PendingTexts;
@@ -86,24 +82,17 @@ export class PendingStore {
 	/** A tap: show `mutations` now. Returns the entry's key. */
 	begin(mutations: TaskMutation<TaskLike>[]): number {
 		const key = this.#next++;
-		for (const m of mutations) if (m.type === 'move') this.#changed.add(m.id);
+		for (const m of mutations) {
+			if (m.type === 'move') this.#changed.add(m.id);
+			if (m.type === 'add') this.#changed.add(m.task.id);
+		}
 		this.entries = [...this.entries, { key, mutations, seq: null }];
 		return key;
 	}
 
-	/**
-	 * The server confirmed entry `key` with `seq`. `realId`: an add's new id — the temporary
-	 * id is swapped in every pending mutation, and the row keeps its render key.
-	 */
-	settle(key: number, seq: number, realId?: string): void {
-		const entry = this.entries.find((e) => e.key === key);
-		const add = entry?.mutations.find((m) => m.type === 'add');
-		const tempId = add?.type === 'add' ? add.task.id : null;
-		this.entries = this.entries.map((e) => {
-			const mutations = tempId && realId ? swapId(e.mutations, tempId, realId) : e.mutations;
-			return e.key === key ? { ...e, mutations, seq } : { ...e, mutations };
-		});
-		if (tempId && realId) this.#aliases.set(realId, tempId);
+	/** The server confirmed entry `key` with `seq`. */
+	settle(key: number, seq: number): void {
+		this.entries = this.entries.map((e) => (e.key === key ? { ...e, seq } : e));
 	}
 
 	/** The server refused entry `key` (or could not be reached): undo it. */
@@ -119,17 +108,19 @@ export class PendingStore {
 		if (keep.length !== this.entries.length) this.entries = keep;
 	}
 
-	/** Render key of a task row: an added row keeps its temporary id after the swap. */
-	keyOf(id: string): string {
-		return this.#aliases.get(id) ?? id;
-	}
-
 	/**
 	 * A row added or moved on this page: folded lists keep it shown, so a task added to (or
 	 * dropped at) the end of a long list doesn't disappear behind "Show N more".
 	 */
 	changedHere(id: string): boolean {
-		return isTempId(id) || this.#changed.has(id) || this.#aliases.has(id);
+		return this.#changed.has(id);
+	}
+
+	/** A row whose add is still running: it takes no taps, the server doesn't know it yet. */
+	isNew(id: string): boolean {
+		return this.entries.some(
+			(e) => e.seq === null && e.mutations.some((m) => m.type === 'add' && m.task.id === id)
+		);
 	}
 
 	/** Is a request of this store still running? */
@@ -238,13 +229,8 @@ export function enhanceOptimistic(
 			if (result.type === 'success' || result.type === 'redirect') {
 				if (key !== null) {
 					const seq = Number(result.type === 'success' ? result.data?.seq : NaN);
-					const id = result.type === 'success' ? result.data?.id : undefined;
 					// No receipt (an old server): the entry goes with the next data.
-					pending.settle(
-						key,
-						Number.isFinite(seq) ? seq : 0,
-						typeof id === 'string' ? id : undefined
-					);
+					pending.settle(key, Number.isFinite(seq) ? seq : 0);
 				}
 				// Checking a task off stopped its timer: say so (its time is kept).
 				const stopped = result.type === 'success' ? result.data?.stoppedMin : undefined;
