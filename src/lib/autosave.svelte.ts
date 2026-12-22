@@ -7,10 +7,14 @@
  *   same values). `save.now()` saves after a programmatic change (an emoji suggestion).
  * - Saves go through the form action (server rules, progressive enhancement); a rejected value
  *   comes back as the action's `form` and the field shows the inline error — nothing is saved.
+ * - Entered text stays in its field until the save that carries it has answered: older page
+ *   data arriving meanwhile doesn't replace it, and an answer that arrives while someone is
+ *   typing is applied once they leave the field.
  * - The page-wide {@link SaveIndicator} (context) shows "Saving…" / "Saved" quietly.
  */
-import { getContext, setContext, tick } from 'svelte';
+import { getContext, setContext, tick, untrack } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
+import { page } from '$app/state';
 import { SaveQueue, formSignature, isCommitField } from '#lib/autosave.ts';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
@@ -64,6 +68,32 @@ export function createAutosave(options: Options = {}) {
 	let applying = 0;
 	/** Something was entered since the last answer began to apply (scripts fire no `input`). */
 	let edited = false;
+	/** The field with text nobody has committed yet. */
+	let typing: HTMLInputElement | null = null;
+	/** Entered texts whose save hasn't answered yet. */
+	const entered = new Map<HTMLInputElement, { text: string; caret: number | null }>();
+	let restoring = false;
+	/** Applies an answer that arrived while someone was typing. */
+	let waiting: (() => Promise<void>) | null = null;
+	/** Something was stored that the page's data doesn't show yet. */
+	let unseen = false;
+
+	/** New page data was rendered: put back the entered texts it replaced. */
+	function keep() {
+		restoring = true;
+		for (const [field, { text, caret }] of entered) {
+			if (!field.isConnected || field.value === text) continue;
+			field.value = text;
+			if (field === typing && caret !== null) field.setSelectionRange(caret, caret);
+			// The component's state follows the field.
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		restoring = false;
+	}
+	$effect(() => {
+		void page.data;
+		untrack(keep);
+	});
 
 	function now() {
 		if (!el) return;
@@ -76,14 +106,27 @@ export function createAutosave(options: Options = {}) {
 	 * focused field ("  Anton " → "Anton") and then blurs it, which fires `change`: not an edit.
 	 */
 	function commit() {
-		if (applying === 0 || edited) now();
+		if (applying === 0 || edited) typed();
+	}
+
+	/** Typing is over: save what is new, and apply the answer that waited for it. */
+	function typed() {
+		typing = null;
+		now();
+		if (queue.busy) return;
+		entered.clear();
+		const apply = waiting;
+		waiting = null;
+		void apply?.();
 	}
 
 	const enhance: SubmitFunction = ({ formData }) => {
 		queue.started();
 		last = formSignature(formData);
+		waiting = null; // this save's answer brings its data, too
 		indicator?.start();
 		return async ({ result, update }) => {
+			if (result.type === 'success') unseen = true;
 			if (queue.settle() === 'resubmit' && el) {
 				indicator?.finish(true);
 				last = '';
@@ -95,19 +138,27 @@ export function createAutosave(options: Options = {}) {
 				await update();
 				return;
 			}
-			applying++;
-			edited = false;
-			try {
-				await update({ reset: false });
-				await tick();
-			} finally {
-				applying--;
-			}
-			// What the server stored is saved — unless the user entered something meanwhile.
-			if (el && !edited) last = formSignature(new FormData(el));
 			const ok = result.type === 'success';
+			const apply = async () => {
+				applying++;
+				edited = false;
+				entered.clear();
+				const refreshAll = unseen;
+				unseen = false;
+				try {
+					await update({ reset: false, refreshAll });
+					await tick();
+				} finally {
+					applying--;
+				}
+				// What the server stored is saved — unless the user entered something meanwhile.
+				if (el && !edited) last = formSignature(new FormData(el));
+				options.onresult?.(ok);
+			};
+			// Applying it now would take the text and the focus away from someone typing.
+			if (typing) waiting = apply;
+			else await apply();
 			indicator?.finish(ok);
-			options.onresult?.(ok);
 		};
 	};
 
@@ -118,8 +169,16 @@ export function createAutosave(options: Options = {}) {
 		const onchange = (e: Event) => {
 			if (!options.skip?.(e.target)) commit();
 		};
-		const oninput = () => {
+		const oninput = (e: Event) => {
+			if (restoring) return;
 			edited = true;
+			if (!isCommitField(e.target)) return;
+			typing = e.target;
+			entered.set(typing, { text: typing.value, caret: typing.selectionStart });
+		};
+		const onfocusout = (e: FocusEvent) => {
+			// Usually `change` came first; text that `keep` put back fires none.
+			if (typing && e.target === typing) typed();
 		};
 		const onkeydown = (e: KeyboardEvent) => {
 			if (e.key !== 'Enter' || !isCommitField(e.target)) return;
@@ -128,18 +187,24 @@ export function createAutosave(options: Options = {}) {
 		};
 		node.addEventListener('change', onchange);
 		node.addEventListener('input', oninput);
+		node.addEventListener('focusout', onfocusout);
 		node.addEventListener('keydown', onkeydown);
 		return () => {
 			node.removeEventListener('change', onchange);
 			node.removeEventListener('input', oninput);
+			node.removeEventListener('focusout', onfocusout);
 			node.removeEventListener('keydown', onkeydown);
 			if (el === node) el = null;
+			// A sheet closed while someone was typing: the page still shows what was saved.
+			void waiting?.();
+			waiting = null;
 		};
 	};
 
 	return {
 		enhance,
 		form,
+		keep,
 		now,
 		get busy() {
 			return queue.busy;

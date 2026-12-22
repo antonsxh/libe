@@ -228,6 +228,49 @@ test('a name the server tidies up is saved once, and so is the next one', async 
 	expect((await storedProfile(sql))?.display_name).toBe('Mia Lee');
 });
 
+test('text typed while a save answers and the page refreshes stays, and is saved @mobile', async ({
+	page,
+	sql,
+	api
+}) => {
+	const task = await createTask(sql, { title: `Refresh ${uid()}`, day: await today(sql) });
+	const scope = await openSettings(page, 'profile');
+	const name = scope.getByLabel('Name', { exact: true });
+
+	// The first save is on its way while the next name is typed.
+	let answer!: () => void;
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route(
+		(url) => url.search.includes('/profile'),
+		async (route) => {
+			await held;
+			await route.continue();
+		},
+		{ times: 1 }
+	);
+	await name.fill('Anna');
+	const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/profile'));
+	const answered = page.waitForResponse(
+		(r) => r.request().method() === 'POST' && r.url().includes('/profile')
+	);
+	await name.press('Enter');
+	await sent;
+	await name.fill('Berta');
+	answer();
+	await answered;
+
+	// A timer started elsewhere makes the page load its data again: it names the first one.
+	await timerCmd(api, { action: 'start', taskId: task.id });
+	await expect(avatarFace(page)).toHaveText('A');
+	await expect(name).toHaveValue('Berta');
+	await expect(name).toBeFocused();
+
+	await name.blur();
+	await expect.poll(async () => (await storedProfile(sql))?.display_name).toBe('Berta');
+	await expect(avatarFace(page)).toHaveText('B');
+	await expect(name).toHaveValue('Berta');
+});
+
 /** Temporarily no paired device → `/setup` is the first-device setup with "Your name". */
 async function withoutDevices(sql: Sql, fn: () => Promise<void>) {
 	const revoked =
