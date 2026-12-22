@@ -77,10 +77,22 @@ jobs:
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
+        # The Ubuntu mirrors sometimes trickle or stall for half an hour. Only the downloads get
+        # a time limit and retries (apt resumes partial files): killing an install would leave
+        # dpkg half-configured.
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file
+          retry() {
+            for attempt in 1 2 3; do
+              if sudo timeout 8m apt-get -o Acquire::http::Timeout=30 "$@"; then return; fi
+              echo "::warning::apt-get failed or timed out (attempt $attempt of 3)"
+            done
+            return 1
+          }
+          install=(install -y --no-install-recommends libwebkit2gtk-4.1-dev
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file)
+          retry update
+          retry "${install[@]}" --download-only
+          sudo apt-get "${install[@]}"
 
       - name: Rust target
         run: rustup target add ${{ matrix.target }}
