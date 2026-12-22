@@ -8,7 +8,7 @@
  */
 import './load.ts';
 import { broken, canon, exists, forall, iff, implies, orders, same, type Rule } from './math.ts';
-import { merged, type Actor, type openDb } from './db.ts';
+import { WANTS_TIMER, merged, type Actor, type openDb } from './db.ts';
 import type { World } from './explore.ts';
 
 const timer = await import('#lib/server/timer.ts');
@@ -347,7 +347,7 @@ export const SERVER_SETUPS: ServerSetup[] = [
 
 /** A page with an open timer stream: the real route on one end, the real store on the other. */
 function openPage() {
-	const store = new TimerStore({ now: 0, timer: null, settings: {} as never }, {} as never);
+	const store = new TimerStore({ rev: 0, now: 0, timer: null, settings: {} as never }, {} as never);
 	const abort = new AbortController();
 	void Promise.resolve(
 		stream.GET({
@@ -479,7 +479,14 @@ export function serverWorld(db: Db, setup: ServerSetup): () => Promise<World> {
 	return async () => {
 		const world = await open(setup.ops);
 		return {
-			enabled: () => world.actors.filter((a) => !a.outcome && !a.blocked).map((a) => a.name),
+			enabled: () => {
+				const ready = world.actors.filter((a) => !a.outcome && !a.blocked);
+				// Waiting in vain for the timer's lock changes nothing: it is not their turn yet.
+				const taken = world.actors.some((a) => a.holdsTimer);
+				const next = ready.filter((a) => !(taken && a.label() === WANTS_TIMER));
+				// Unless nobody else can go on: then it is a deadlock, and Postgres has to say so.
+				return (next.length > 0 ? next : ready).map((a) => a.name);
+			},
 			step: world.step,
 			describe: (name) => {
 				const i = world.actors.findIndex((a) => a.name === name);

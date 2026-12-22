@@ -148,16 +148,6 @@ export const BUGS: readonly Bug[] = [
 		where: /a refresh/
 	},
 	{
-		id: 'session-not-locked',
-		story: 'The active session is read without a lock: a pause brings a stopped timer back.',
-		file: TIMER,
-		find: ".where(ne(sessions.state, 'completed'))\n\t\t.for('update');",
-		replace: ".where(ne(sessions.state, 'completed'));",
-		world: 'server',
-		rule: 'server.serial',
-		where: /a focus timer on a: pause ∥ stop/
-	},
-	{
 		id: 'logged-twice',
 		story: 'Two taps on "Log as planned" are not told apart any more.',
 		file: 'src/lib/server/sessions.ts',
@@ -189,14 +179,35 @@ export const BUGS: readonly Bug[] = [
 		where: /open Plan ∥ add a repeating task/
 	},
 	{
-		id: 'second-start-crashes',
-		story: 'Two starts at once: the second is a server error, not "a timer is running".',
-		file: TIMER,
-		find: '/one_active_idx/.test(',
-		replace: '/one_active_index/.test(',
+		id: 'idle-timer-not-locked',
+		story: 'Only the rows of a running timer are locked: with none, a start slips in between.',
+		file: 'src/lib/server/locks.ts',
+		find: 'select pg_advisory_xact_lock(1818845797, 1)',
+		replace: 'select 1',
 		world: 'server',
-		rule: 'server.works',
-		where: /no timer: start b ∥ start b/
+		rule: 'server.pomodoro',
+		where: /start a pomodoro on b ∥ check b/
+	},
+	{
+		id: 'old-snapshot-wins',
+		story: 'A page takes any snapshot that arrives, also one read before the one it shows.',
+		file: 'src/lib/timer-store.svelte.ts',
+		find: 'if (snap.rev < prev.rev) return;',
+		replace: '',
+		world: 'server',
+		rule: 'server.shown',
+		where: /no timer: start b ∥ a page connects/
+	},
+	{
+		id: 'old-snapshot-published',
+		story: 'Snapshots are numbered when they are sent, not when they are read.',
+		file: TIMER,
+		find: 'if (changed) publishTimer(snapshot);\n\treturn snapshot;\n}\n\n/** Read the fresh',
+		replace:
+			'if (changed) publishTimer(snapshot);\n\treturn { ...snapshot, rev: nextTimerRev() };\n}\n\n/** Read the fresh',
+		world: 'server',
+		rule: 'server.shown',
+		where: /no timer: start b ∥ stop/
 	},
 	{
 		id: 'round-not-closed',

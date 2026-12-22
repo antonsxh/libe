@@ -284,6 +284,8 @@ export interface ActiveTimer {
 
 /** Everything a client needs to render the timer. `now` = server clock when generated. */
 export interface TimerSnapshot {
+	/** Which of two snapshots is newer (`nextTimerRev`); `now` only says when one was sent. */
+	rev: number;
 	now: number;
 	timer: ActiveTimer | null;
 	settings: PomodoroSettings;

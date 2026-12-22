@@ -33,6 +33,10 @@ const connect = (url: string) => {
 	return client;
 };
 
+const TIMER_LOCK = 'the timer#';
+/** The label of an actor about to lock the timer (`lockTimer`). */
+export const WANTS_TIMER = 'lock the timer';
+
 /* ── What a statement touches ──────────────────────────────────────────────────────── */
 
 /** Rows that go along when a row of the key is deleted (`on delete cascade`). */
@@ -73,6 +77,7 @@ export function touchOf(sql: string, rows: number, tx: boolean) {
 	}
 	if (/\bfor update\b/i.test(sql) && rows > 0)
 		for (const [, t] of sql.matchAll(/\bfrom\s+"(\w+)"/gi)) writes.add(`${t}#`);
+	if (/\bpg_advisory_xact_lock\b/.test(sql)) writes.add(TIMER_LOCK);
 	for (const t of dirty) {
 		writes.add(`${t}#`);
 		if (!tx) writes.add(t);
@@ -133,6 +138,11 @@ export class Actor {
 
 	label(): string {
 		return this.#gates[0]?.label ?? '';
+	}
+
+	/** Has it locked the timer in its open transaction? */
+	get holdsTimer(): boolean {
+		return this.#locked.has(TIMER_LOCK);
 	}
 
 	async #gate(label: string): Promise<void> {
@@ -214,6 +224,7 @@ export class Actor {
 
 /** `select … from "sessions" … for update` → `lock sessions`. */
 function short(sql: string): string {
+	if (/pg_advisory_xact_lock/.test(sql)) return WANTS_TIMER;
 	const table = sql.match(/\b(?:from|into|update)\s+"(\w+)"/i)?.[1] ?? '?';
 	const verb = sql.match(/^\s*(\w+)/)![1].toLowerCase();
 	return `${verb === 'select' ? (/for update/i.test(sql) ? 'lock' : 'read') : verb} ${table}`;

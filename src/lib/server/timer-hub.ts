@@ -29,7 +29,21 @@ export function subscribeTimer(listener: Listener): () => void {
 	};
 }
 
+let rev = Date.now();
+let published = 0;
+
+/**
+ * The next snapshot's `rev`: snapshots are read one after another (`lockTimer`), so the higher
+ * one is the newer one, whenever it is sent. Starts at the boot time, like the data sequence.
+ */
+export function nextTimerRev(): number {
+	return (rev = Math.max(rev + 1, Date.now()));
+}
+
 export function publishTimer(snapshot: TimerSnapshot): void {
+	// Read before one that is already out.
+	if (snapshot.rev < published) return;
+	published = snapshot.rev;
 	for (const listener of listeners) {
 		try {
 			listener(snapshot);

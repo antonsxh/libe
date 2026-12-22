@@ -127,7 +127,7 @@ export class TimerStore {
 	apply(snap: TimerSnapshot, receivedAt = Date.now()): void {
 		untrack(() => {
 			const prev = this.snapshot;
-			if (snap.now < prev.now) return;
+			if (snap.rev < prev.rev) return;
 			const key = (s: TimerSnapshot) => `${s.timer?.task.id ?? ''}|${s.timer?.session?.id ?? ''}`;
 			const changedSession = key(prev) !== key(snap);
 			this.snapshot = snap;
