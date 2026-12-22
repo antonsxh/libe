@@ -4,6 +4,7 @@
 	import { untrack } from 'svelte';
 	import { dev } from '$app/env';
 	import { refreshAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { TimerStore, setTimerStore } from '#lib/timer-store.svelte.ts';
 	import { setI18n, useI18n } from '#lib/i18n/context.svelte.ts';
 	import { removeServiceWorker, syncAppBadge } from '#lib/push-client.ts';
@@ -55,6 +56,8 @@
 
 	// Fresh layout data (refreshAll after mutations) → newer snapshot.
 	$effect(() => timer.apply(data.timer));
+	// Home and the Calendar show stored calendar events at once; newer ones follow by themselves.
+	$effect(() => timer.followFeeds(page.data.feedSeq ?? Infinity));
 	// SSE subscription + local tick, once for the whole app — only for a paired device
 	// (the pairing pages have no timer to follow). A boolean, so `refreshAll` (new `device`
 	// object) doesn't tear the stream down and reconnect.

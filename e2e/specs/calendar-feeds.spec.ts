@@ -2,8 +2,8 @@
  * Subscribed calendars (#46): Settings → Calendars adds an ICS feed by its link (checked on
  * the server before anything is stored), the Calendar shows its events — timed ones in the
  * grid at their wall-clock time, all-day ones under the day — and a feed can be hidden again.
- * The server keeps the last good copy: a stale feed is fetched again when the Calendar opens,
- * a feed that is down keeps showing what it had.
+ * The server keeps the last good copy: pages show it at once, a stale feed is fetched again in
+ * the background and its news reach the open page; a feed that is down keeps showing what it had.
  *
  * Feeds come from a local fake calendar host (`fake-ics.ts`); subscriptions are global state,
  * so every test removes them again.
@@ -142,7 +142,7 @@ test('a stale feed is fetched again when the Calendar opens; while it is down th
 	];
 	const [first, second] = [`Seminar ${id}`, `Seminar moved ${id}`];
 	const url = host.feed(ics(null, event(first)));
-	// Subscribed, but never fetched yet: the Calendar's load fetches it.
+	// Subscribed, but never fetched yet: opening the Calendar fetches it.
 	await sql`insert into calendar_feeds (name, url, color) values (${`Feed ${id}`}, ${url}, 'teal')`;
 	const age = (min: number) =>
 		sql`update calendar_feeds set checked_at = now() - make_interval(mins => ${min}) where url = ${url}`;
@@ -171,4 +171,42 @@ test('a stale feed is fetched again when the Calendar opens; while it is down th
 	await expect(feedEvent(page, second)).toBeVisible();
 	await expect(feedEvent(page, first)).toHaveCount(0);
 	expect((await feedRow(sql, url))?.error).toBeNull();
+});
+
+test('a slow feed holds nothing up: the stored copy shows, new events reach the open page', async ({
+	page,
+	sql
+}) => {
+	const day = await today(sql);
+	const id = uid();
+	const event = (title: string) =>
+		ics(null, [
+			`UID:slow-${id}`,
+			`DTSTART;TZID=Europe/Berlin:${icsDay(day)}T140000`,
+			`DTEND;TZID=Europe/Berlin:${icsDay(day)}T150000`,
+			`SUMMARY:${title}`
+		]);
+	const titles = [`Stored ${id}`, `Moved ${id}`, `Moved again ${id}`];
+	const url = host.feed(event(titles[0]));
+	await sql`insert into calendar_feeds (name, url, color) values (${`Feed ${id}`}, ${url}, 'teal')`;
+	await gotoLive(page, '/calendar');
+	await expect(feedEvent(page, titles[0])).toBeVisible();
+
+	const onHome = (title: string) => page.locator('[data-feed-event]').filter({ hasText: title });
+	for (const [i, path, shown] of [
+		[1, '/calendar', feedEvent],
+		[2, '/', (_: Page, title: string) => onHome(title)]
+	] as const) {
+		host.set(url, event(titles[i]));
+		const answer = host.hold(url);
+		await sql`update calendar_feeds set checked_at = now() - interval '20 minutes' where url = ${url}`;
+		await gotoLive(page, path);
+		// The feed was asked and hasn't answered yet.
+		await expect.poll(() => host.hits(url)).toBe(i + 1);
+		await expect(shown(page, titles[i - 1])).toBeVisible();
+		answer();
+		// No reload, no tap.
+		await expect(shown(page, titles[i])).toBeVisible();
+		await expect(shown(page, titles[i - 1])).toHaveCount(0);
+	}
 });

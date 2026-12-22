@@ -13,12 +13,14 @@ type Answer = { status: number; type: string; body: string };
 export class FakeCalendarHost {
 	#answers = new Map<string, Answer>();
 	#hits = new Map<string, number>();
+	#held = new Map<string, Promise<void>>();
 	#server: Server | null = null;
 
 	async start(): Promise<void> {
-		this.#server = createServer((req, res) => {
+		this.#server = createServer(async (req, res) => {
 			const path = new URL(req.url ?? '/', FAKE_ICS_ORIGIN).pathname;
 			this.#hits.set(path, (this.#hits.get(path) ?? 0) + 1);
+			await this.#held.get(path);
 			const answer = this.#answers.get(path) ?? { status: 404, type: 'text/plain', body: '' };
 			res.writeHead(answer.status, { 'content-type': answer.type }).end(answer.body);
 		});
@@ -44,6 +46,17 @@ export class FakeCalendarHost {
 	/** Changes what `url` answers from now on. */
 	set(url: string, body: string, { status = 200, type = 'text/calendar' } = {}): void {
 		this.#answers.set(new URL(url).pathname, { status, type, body });
+	}
+
+	/** `url` doesn't answer until the returned function is called. */
+	hold(url: string): () => void {
+		const path = new URL(url).pathname;
+		let release = () => {};
+		this.#held.set(path, new Promise((resolve) => (release = resolve)));
+		return () => {
+			this.#held.delete(path);
+			release();
+		};
 	}
 
 	hits(url: string): number {

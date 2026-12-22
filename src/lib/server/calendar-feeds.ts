@@ -9,6 +9,7 @@
  * (`safeFetch`, `server/outbound.ts`), a timeout and a size cap. The last good copy stays in
  * the row, so a feed that is briefly down keeps showing its events.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { asc, eq, sql } from 'drizzle-orm';
 import { LIBE_CALENDAR_ALLOW_PRIVATE } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
@@ -26,11 +27,10 @@ import type { ISODay } from '#lib/dates.ts';
 import type { QuestColor } from '#lib/quest-colors.ts';
 import type { ErrorCode } from '#lib/i18n/index.ts';
 import { jobFailed, jobOk } from '#lib/server/job-health.ts';
+import { publishFeeds } from '#lib/server/timer-hub.ts';
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
-/** How long the Calendar's load waits for stale feeds before it shows the stored copy. */
-const LOAD_WAIT_MS = 1_500;
 
 export interface CalendarFeed {
 	id: string;
@@ -169,7 +169,11 @@ const parsed = new Map<string, { syncedAt: number; events: IcsEvent[] }>();
 /** Running refreshes (one per feed at a time). */
 const inflight = new Map<string, Promise<ErrorCode | null>>();
 
-/** Fetches a feed again and stores the result; returns the error code, or null on success. */
+/**
+ * Fetches a feed again and stores the result; returns the error code, or null on success. Open
+ * pages hear about it when the events are others than before (hosts stamp every download, so the
+ * text alone says nothing).
+ */
 export function refreshFeed(id: string, url: string): Promise<ErrorCode | null> {
 	let run = inflight.get(id);
 	if (run) return run;
@@ -187,7 +191,9 @@ export function refreshFeed(id: string, url: string): Promise<ErrorCode | null> 
 			.update(calendarFeeds)
 			.set({ body: fetched.body, syncedAt: now, checkedAt: now, error: null })
 			.where(eq(calendarFeeds.id, id));
+		const before = parsed.get(id)?.events;
 		parsed.set(id, { syncedAt: now.getTime(), events: fetched.events });
+		if (!before || !isDeepStrictEqual(before, fetched.events)) publishFeeds();
 		return null;
 	})()
 		.then((result) => {
@@ -216,9 +222,10 @@ export async function refreshFeedById(
 }
 
 /**
- * Events of the shown subscriptions that overlap the days `from`‥`to` in `timeZone`. Stale
- * feeds (last attempt older than {@link CALENDAR_TTL_MS}) are fetched again first, waiting at
- * most {@link LOAD_WAIT_MS} — a slow feed shows its stored copy and is fresh next time.
+ * Events of the shown subscriptions that overlap the days `from`‥`to` in `timeZone`, from the
+ * stored copies: a page never waits for somebody else's server. Stale feeds (last attempt older
+ * than {@link CALENDAR_TTL_MS}) are fetched again in the background; if that brings other events,
+ * open pages get them through the live stream (`publishFeeds`).
  */
 export async function listFeedEvents(
 	from: ISODay,
@@ -228,13 +235,6 @@ export async function listFeedEvents(
 ): Promise<FeedEvent[]> {
 	const feeds = (await listFeeds()).filter((f) => f.enabled);
 	if (feeds.length === 0) return [];
-	const stale = feeds.filter((f) => !f.checkedAt || now - f.checkedAt.getTime() >= CALENDAR_TTL_MS);
-	if (stale.length > 0)
-		await Promise.race([
-			Promise.all(stale.map((f) => refreshFeed(f.id, f.url))),
-			new Promise((resolve) => setTimeout(resolve, LOAD_WAIT_MS))
-		]);
-
 	const out: FeedEvent[] = [];
 	for (const feed of feeds) {
 		const events = await feedEvents(feed);
@@ -254,6 +254,10 @@ export async function listFeedEvents(
 			);
 		}
 	}
+	// After reading the stored copies, so that `refreshFeed` can compare with them.
+	for (const f of feeds)
+		if (!f.checkedAt || now - f.checkedAt.getTime() >= CALENDAR_TTL_MS)
+			void refreshFeed(f.id, f.url);
 	return out;
 }
 

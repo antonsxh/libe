@@ -14,6 +14,7 @@ import {
 	sharedTaskActions
 } from '#lib/server/task-actions.ts';
 import { listFeedEvents } from '#lib/server/calendar-feeds.ts';
+import { feedSeq } from '#lib/server/timer-hub.ts';
 import { serverTimeZone } from '#lib/server/calendar.ts';
 import { listDayBlocks } from '#lib/server/blocks.ts';
 import { sharedBlockActions } from '#lib/server/block-actions.ts';
@@ -29,6 +30,8 @@ import { OVERDUE_ALL_PARAM, OVERDUE_LOAD } from '#lib/overdue.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, locals }) => {
+	// Before the first query, like the data sequence: these feed events are at least that new.
+	const feeds = feedSeq();
 	// Before the first query: mutations up to here are in this data (`server/data-seq.ts`).
 	const seq = dataSeq();
 	const day = todayISO();
@@ -128,6 +131,8 @@ export const load = (async ({ url, locals }) => {
 		blocks,
 		/** Today's events of the subscribed calendars (read-only in the daily plan). */
 		feedEvents,
+		/** Their copy: the page reloads its data when the stream names a newer one. */
+		feedSeq: feeds,
 		timeZone: serverTimeZone()
 	};
 }) satisfies PageServerLoad;

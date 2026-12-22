@@ -1,5 +1,6 @@
 /**
- * In-process pub/sub for timer snapshots (SSE fan-out, push scheduler) and pomodoro phase ends.
+ * In-process pub/sub for timer snapshots (SSE fan-out, push scheduler), new copies of the
+ * subscribed calendars and pomodoro phase ends.
  *
  * libe runs as a single server process, so a module-level listener set is enough: every
  * mutation publishes the fresh snapshot to all open `/api/timer/stream` connections. With
@@ -36,6 +37,31 @@ export function publishTimer(snapshot: TimerSnapshot): void {
 			// A broken connection must not stop the others; its stream cleans up on abort.
 		}
 	}
+}
+
+// ─── Subscribed calendars ───────────────────────────────────────────────────
+
+/**
+ * Which copy of the subscribed calendars the server has: rises when a refresh in the background
+ * brought other events. A page load reads it before its queries (`data.feedSeq`), the stream
+ * sends it on connect and on every change, so a page that shows an older copy loads its data
+ * again. Starts at the boot time, like the data sequence (`data-seq.ts`).
+ */
+let feeds = Date.now();
+const feedListeners = new Set<(seq: number) => void>();
+
+export const feedSeq = (): number => feeds;
+
+export function subscribeFeeds(listener: (seq: number) => void): () => void {
+	feedListeners.add(listener);
+	return () => {
+		feedListeners.delete(listener);
+	};
+}
+
+export function publishFeeds(): void {
+	feeds = Math.max(feeds + 1, Date.now());
+	for (const listener of feedListeners) listener(feeds);
 }
 
 // ─── Phase ends (Web Push) ──────────────────────────────────────────────────
