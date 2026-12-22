@@ -68,6 +68,8 @@ services:
       backup-before-start:
         condition: service_completed_successfully
     restart: unless-stopped
+    # As PID 1 the shell would ignore SIGTERM, and `docker compose down` waited out its 10 s.
+    init: true
     entrypoint: ['sh', '-c', *backup-script, 'sh']
 
   app:
