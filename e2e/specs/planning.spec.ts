@@ -3,6 +3,7 @@
  * subscribed calendar events in Home's daily plan, and "Add task" in the command palette.
  * Follow-ups (#72): dragging planned blocks in the Calendar grid and "Log as planned".
  */
+import { TIME_ZONE } from '../support/env.ts';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, actionDone, gotoLive, reloadLive } from '../support/fixtures.ts';
 import {
@@ -95,8 +96,8 @@ test.describe('subscribed calendar events on Home', () => {
 				`Feed ${id}`,
 				[
 					`UID:meet-${id}`,
-					`DTSTART;TZID=Europe/Berlin:${icsDay(day)}T100000`,
-					`DTEND;TZID=Europe/Berlin:${icsDay(day)}T113000`,
+					`DTSTART;TZID=${TIME_ZONE}:${icsDay(day)}T100000`,
+					`DTEND;TZID=${TIME_ZONE}:${icsDay(day)}T113000`,
 					`SUMMARY:${meeting}`
 				],
 				[`UID:hol-${id}`, `DTSTART;VALUE=DATE:${icsDay(day)}`, `SUMMARY:${holiday}`]
@@ -389,7 +390,7 @@ test('"Log as planned" logs the block once; a future block offers nothing @mobil
 	const past = await plannedBlock(sql, monday, 600, 645);
 	const sessions = (taskId: string) => sql`
 		select source, duration_min,
-			to_char(started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as at
+			to_char(started_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD HH24:MI') as at
 		from sessions where task_id = ${taskId}`;
 	await gotoLive(page, `/calendar?week=${monday}&day=${monday}&plan=1`);
 	const dialog = page.getByRole('dialog', { name: 'Edit time block' });

@@ -8,6 +8,7 @@
  * Feeds come from a local fake calendar host (`fake-ics.ts`); subscriptions are global state,
  * so every test removes them again.
  */
+import { TIME_ZONE } from '../support/env.ts';
 import type { Page } from '@playwright/test';
 import { test, expect, actionDone, gotoLive, reloadLive } from '../support/fixtures.ts';
 import { today, uid, type Sql } from '../support/db.ts';
@@ -53,8 +54,8 @@ test('a subscribed calendar shows its events in the Calendar and can be hidden a
 			calName,
 			[
 				`UID:lecture-${id}`,
-				`DTSTART;TZID=Europe/Berlin:${icsDay(day)}T100000`,
-				`DTEND;TZID=Europe/Berlin:${icsDay(day)}T113000`,
+				`DTSTART;TZID=${TIME_ZONE}:${icsDay(day)}T100000`,
+				`DTEND;TZID=${TIME_ZONE}:${icsDay(day)}T113000`,
 				`SUMMARY:${lecture}`,
 				`LOCATION:Room ${id}`
 			],
@@ -136,8 +137,8 @@ test('a stale feed is fetched again when the Calendar opens; while it is down th
 	const id = uid();
 	const event = (title: string) => [
 		`UID:e-${id}`,
-		`DTSTART;TZID=Europe/Berlin:${icsDay(day)}T140000`,
-		`DTEND;TZID=Europe/Berlin:${icsDay(day)}T150000`,
+		`DTSTART;TZID=${TIME_ZONE}:${icsDay(day)}T140000`,
+		`DTEND;TZID=${TIME_ZONE}:${icsDay(day)}T150000`,
 		`SUMMARY:${title}`
 	];
 	const [first, second] = [`Seminar ${id}`, `Seminar moved ${id}`];
@@ -182,8 +183,8 @@ test('a slow feed holds nothing up: the stored copy shows, new events reach the 
 	const event = (title: string) =>
 		ics(null, [
 			`UID:slow-${id}`,
-			`DTSTART;TZID=Europe/Berlin:${icsDay(day)}T140000`,
-			`DTEND;TZID=Europe/Berlin:${icsDay(day)}T150000`,
+			`DTSTART;TZID=${TIME_ZONE}:${icsDay(day)}T140000`,
+			`DTEND;TZID=${TIME_ZONE}:${icsDay(day)}T150000`,
 			`SUMMARY:${title}`
 		]);
 	const titles = [`Stored ${id}`, `Moved ${id}`, `Moved again ${id}`];

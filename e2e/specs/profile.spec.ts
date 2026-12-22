@@ -26,10 +26,10 @@ import {
 	createSession,
 	createTask,
 	emptyPastWeek,
-	loggedMinutes,
+	loggedToday,
+	type Sql,
 	today,
-	uid,
-	type Sql
+	uid
 } from '../support/db.ts';
 import { BASE, SETUP_SECRET } from '../support/env.ts';
 import { choose, closeSheet, openSettings } from '../support/settings.ts';
@@ -52,14 +52,6 @@ const storedProfile = async (sql: Sql) =>
 const storedExtras = async (sql: Sql) =>
 	(await sql`select avatar_emoji, daily_goal_min from settings where id = 1`)[0] ?? null;
 
-/** Minutes logged today (completed sessions started today, server TZ) — Home's definition. */
-async function loggedToday(sql: Sql): Promise<number> {
-	const [r] = await sql`
-		select coalesce(sum(${loggedMinutes(sql)}), 0)::float8 as min from sessions s
-		where s.state = 'completed'
-			and (s.started_at at time zone 'Europe/Berlin')::date = ${await today(sql)}::date`;
-	return r.min;
-}
 /** "2 h 10 min" — the goal ring's progress wording (whole minutes, rounded down). */
 function hm(min: number): string {
 	const m = Math.floor(min);

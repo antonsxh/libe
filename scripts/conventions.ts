@@ -308,6 +308,14 @@ export const RULES: Rule[] = [
 		good: { path: 'e2e/specs/a.spec.ts', source: 'await expect(row).toBeVisible();' }
 	},
 	{
+		id: 'e2e-time-zone',
+		fix: "Use `TIME_ZONE` from '../support/env.ts': around midnight the suite runs in another zone.",
+		applies: (p) => p.startsWith('e2e/specs/'),
+		find: matches(/\bEurope\/Berlin\b/),
+		bad: { path: 'e2e/specs/a.spec.ts', source: "sql`select now() at time zone 'Europe/Berlin'`;" },
+		good: { path: 'e2e/specs/a.spec.ts', source: 'sql`select now() at time zone ${TIME_ZONE}`;' }
+	},
+	{
 		id: 'e2e-fixtures',
 		fix: "Specs import `test` from '../support/fixtures.ts' (database, API context, console guard).",
 		applies: (p) => p.startsWith('e2e/specs/'),

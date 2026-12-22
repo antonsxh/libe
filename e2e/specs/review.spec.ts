@@ -3,6 +3,7 @@
  * completed sessions (whole session on the day of `started_at`, server TZ), empty weeks,
  * closed quests.
  */
+import { TIME_ZONE } from '../support/env.ts';
 import type { Page } from '@playwright/test';
 import { test, expect, gotoLive, reloadLive } from '../support/fixtures.ts';
 import {
@@ -35,12 +36,12 @@ interface Minutes {
 /** Logged minutes per (start day, quest) of completed sessions with `from ≤ day ≤ to`. */
 async function minutes(sql: Sql, from: string, to: string): Promise<Minutes[]> {
 	const rows = await sql`
-		select to_char(s.started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD') as day,
+		select to_char(s.started_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD') as day,
 			t.quest_id as "questId",
 			sum(${loggedMinutes(sql)})::float8 as min
 		from sessions s join tasks t on t.id = s.task_id
 		where s.state = 'completed'
-			and (s.started_at at time zone 'Europe/Berlin')::date between ${from}::date and ${to}::date
+			and (s.started_at at time zone ${TIME_ZONE})::date between ${from}::date and ${to}::date
 		group by 1, 2`;
 	return rows as unknown as Minutes[];
 }

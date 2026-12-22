@@ -9,6 +9,7 @@
  * and removes its own tasks (sessions cascade) afterwards. The goal, the rest days and the
  * timer are global state — reset around every test (no goal, no rest days, no timer).
  */
+import { TIME_ZONE } from '../support/env.ts';
 import type { Page } from '@playwright/test';
 import {
 	test,
@@ -24,11 +25,11 @@ import {
 	addDays,
 	createSession,
 	createTask,
-	loggedMinutes,
+	loggedToday,
 	mondayOf,
+	type Sql,
 	today,
-	uid,
-	type Sql
+	uid
 } from '../support/db.ts';
 import { isPhone, openSettings } from '../support/settings.ts';
 
@@ -57,15 +58,6 @@ async function qualifyingDays(sql: Sql, offsets: number[]) {
 			minutes: GOAL
 		});
 	return { task, day };
-}
-
-/** Minutes logged today (completed sessions started today, server TZ) — Home's definition. */
-async function loggedToday(sql: Sql): Promise<number> {
-	const [r] = await sql`
-		select coalesce(sum(${loggedMinutes(sql)}), 0)::float8 as min from sessions s
-		where s.state = 'completed'
-			and (s.started_at at time zone 'Europe/Berlin')::date = ${await today(sql)}::date`;
-	return r.min;
 }
 
 const streakBox = (page: Page) => page.getByTestId('streak');
@@ -245,7 +237,7 @@ test('the streak cache invalidates: past session inserts, edits and cascade dele
 	const [older] = await sql`
 		select id from sessions s
 		where s.task_id = ${task.id}
-			and (s.started_at at time zone 'Europe/Berlin')::date = ${addDays(day, -2)}::date`;
+			and (s.started_at at time zone ${TIME_ZONE})::date = ${addDays(day, -2)}::date`;
 	const res = await api.patch(`/api/sessions/${older.id}`, {
 		data: {
 			taskId: task.id,

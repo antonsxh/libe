@@ -135,6 +135,15 @@ export function loggedMinutes(sql: Sql) {
 		else coalesce(s.duration_min, 0) end`;
 }
 
+/** Minutes logged today (completed sessions started today, server TZ): Home's definition. */
+export async function loggedToday(sql: Sql): Promise<number> {
+	const [r] = await sql`
+		select coalesce(sum(${loggedMinutes(sql)}), 0)::float8 as min from sessions s
+		where s.state = 'completed'
+			and (s.started_at at time zone ${TZ})::date = ${await today(sql)}::date`;
+	return r.min;
+}
+
 /** Wall-clock `HH:MM` of a timestamp in the server time zone. */
 export async function wallTime(sql: Sql, at: Date): Promise<string> {
 	const [r] = await sql`select to_char(${at}::timestamptz at time zone ${TZ}, 'HH24:MI') as t`;
