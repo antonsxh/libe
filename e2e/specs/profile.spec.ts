@@ -201,6 +201,33 @@ test('Profile name: 40 characters pass, 41 are rejected, whitespace-only clears 
 	await expect(avatar(page)).toHaveAccessibleName('Account and devices');
 });
 
+test('a name the server tidies up is saved once, and so is the next one', async ({ page, sql }) => {
+	const scope = await openSettings(page, 'profile');
+	const name = scope.getByLabel('Name', { exact: true });
+	const saves: string[] = [];
+	page.on('request', (r) => {
+		if (r.method() === 'POST' && /[?&]\/profile/.test(new URL(r.url()).search))
+			saves.push(new URLSearchParams(r.postData() ?? '').get('displayName') ?? '');
+	});
+
+	await saveName(page, scope, '  Anton   Schmidt ');
+	await expect(name).toHaveValue('Anton Schmidt');
+	// Leaving the field commits nothing new.
+	await name.focus();
+	await name.blur();
+	// The next edit still saves, also when it only leaves the field.
+	const done = actionDone(page, 'profile');
+	await name.fill(' Mia  Lee ');
+	await name.blur();
+	await done;
+	await expect(name).toHaveValue('Mia Lee');
+	await reloadLive(page);
+	await expect(name).toHaveValue('Mia Lee');
+
+	expect(saves).toEqual(['  Anton   Schmidt ', ' Mia  Lee ']);
+	expect((await storedProfile(sql))?.display_name).toBe('Mia Lee');
+});
+
 /** Temporarily no paired device → `/setup` is the first-device setup with "Your name". */
 async function withoutDevices(sql: Sql, fn: () => Promise<void>) {
 	const revoked =
