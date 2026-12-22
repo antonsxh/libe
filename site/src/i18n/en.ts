@@ -34,11 +34,9 @@ export const en = {
 			'Weekly review showing quest hours against weekly targets, daily totals, and hours per quest against its budget',
 		phoneHome: 'Home screen on iPhone with the next task and bottom tab bar',
 		phoneReview: 'Quarterly review on iPhone showing weekly hours per quest',
-		og: 'libe headline "Build your week around a few real goals." above the Home screen with the next task and Start focus button'
+		og: 'libe headline "Build your week around a few real goals." over a paper landscape with four flags'
 	},
 	hero: {
-		badge: (version: string) => `libe ${version} is out`,
-		badgeFallback: 'Desktop apps for macOS, Windows, and Linux',
 		title: 'Build your week around a few real goals.',
 		lead: 'libe is a planner and focus timer you host yourself. Pick a handful of long-term quests, drop small tasks onto your week, and time the work. Your review shows how many hours actually went into each goal.',
 		download: 'Download',
@@ -53,6 +51,32 @@ export const en = {
 		share: 'Send me the link',
 		copied: 'Link copied',
 		phoneNote: 'Set up libe on a computer first, then open it in your phone browser.'
+	},
+	/** The sample week (src/lib/week.ts holds its times and colours, in the same order). */
+	week: {
+		view: 'Show the week by',
+		byDay: 'By day',
+		byQuest: 'By quest',
+		caption: 'A sample week, 19 hours',
+		days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+		quests: ['Launch my idea', 'Run a half marathon', 'Write every week', 'Keep learning'],
+		tasks: [
+			'Map the ideas worth pursuing',
+			'Read a chapter, take notes',
+			'Easy 5 km',
+			'Sketch the onboarding flow',
+			"Draft this week's essay",
+			'Outline the landing page',
+			'Track intervals',
+			'Watch one talk',
+			'Ask three friends for feedback',
+			'Build the first prototype',
+			'Long run at an easy pace',
+			'Edit the essay'
+		],
+		hours: (h: number) => `${h} h`,
+		budget: (h: number) => `of ${h} h`,
+		alt: 'A sample week as coloured time blocks. By quest: Launch my idea 11 of 10 hours, Run a half marathon 3.5 of 4, Write every week 3 of 3, Keep learning 1.5 of 2.'
 	},
 	statement: {
 		strong: 'libe is built for one person.',
@@ -80,7 +104,6 @@ export const en = {
 		]
 	},
 	focus: {
-		label: 'Focus',
 		title: 'Start on one screen, keep up on another.',
 		text: 'Start a Pomodoro at your desk and grab your phone on the way to the kitchen. Both show the live timer, and the minutes land on the task quest when the session wraps.',
 		quest: 'Run a half marathon',
@@ -93,18 +116,15 @@ export const en = {
 	},
 	showcase: {
 		plan: {
-			label: 'Plan',
 			title: 'Seven days side by side.',
 			text: 'Move tasks between days with drag and drop, pull items from each quest backlog, and let recurring tasks show up on their scheduled days.'
 		},
 		review: {
-			label: 'Review',
 			title: 'Track where your time goes.',
 			text: 'Compare hours per quest against your set budget, and check how this week or quarter stacks up against the previous one.'
 		}
 	},
 	features: {
-		label: 'Features',
 		title: 'What is inside.',
 		items: [
 			{
@@ -150,13 +170,11 @@ export const en = {
 		]
 	},
 	phone: {
-		label: 'Phone',
 		title: 'Fits in your pocket too.',
 		text: 'The mobile layout keeps things compact and opens details when you tap. Pin it to your Home Screen for full-screen mode, notifications, and an offline fallback screen.',
 		points: ['iPhone, iPad, and Android', 'macOS, Windows, and Linux', 'English and German']
 	},
 	selfHost: {
-		label: 'Self-hosting',
 		title: 'Your server, your database.',
 		text: 'libe runs as a server paired with Postgres. Your browser, phone, and desktop app talk to that server, and your data stays in your database.',
 		points: [
@@ -190,7 +208,6 @@ export const en = {
 		github: 'View on GitHub'
 	},
 	faq: {
-		label: 'FAQ',
 		title: 'Common questions.',
 		items: [
 			{

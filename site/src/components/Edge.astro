@@ -1,0 +1,52 @@
+---
+// The upper edge of a section, cut like the paper in the landscape: two sheets, the front one in
+// the section's own colour (`--sheet`), the one behind it in `--under`. It lies over the end of
+// the section before, so its section is `position: relative` and doesn't clip upward.
+interface Props {
+	/** Another cut of the scissors, so neighbours differ. */
+	cut?: number;
+}
+const { cut = 0 } = Astro.props;
+const line = (seed: number, base: number) => {
+	const points = Array.from({ length: 49 }, (_, i) => {
+		const x = i * 30;
+		const y =
+			base +
+			7 * Math.sin(x / 210 + seed * 1.9) +
+			4 * Math.sin(x / 83 + seed * 3.1) +
+			1.2 * Math.sin(x / 29 + seed);
+		return `${x} ${y.toFixed(1)}`;
+	});
+	return `M0 60L${points.join('L')}L1440 60Z`;
+};
+---
+
+<svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
+	<path class="under" d={line(cut + 5, 16)}></path>
+	<path class="front" d={line(cut, 36)}></path>
+</svg>
+
+<style>
+	.edge {
+		position: absolute;
+		left: 0;
+		bottom: calc(100% - 1px);
+		width: 100%;
+		height: clamp(30px, 3.6vw, 60px);
+		overflow: visible;
+		clip-path: inset(-20px 0 0); /* no shadow along the straight lower side */
+		pointer-events: none;
+	}
+
+	path {
+		filter: drop-shadow(0 -2px 3px rgb(0 0 0 / 0.22));
+	}
+
+	.under {
+		fill: var(--under);
+	}
+
+	.front {
+		fill: var(--sheet);
+	}
+</style>

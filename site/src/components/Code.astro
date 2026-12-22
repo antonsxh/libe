@@ -1,26 +1,18 @@
 ---
 // A terminal block with a copy button (the script in Base.astro copies the visible text of the
-// `pre`, so channel variants hidden with `data-show` stay out). `bar` adds window dots. The button
+// `pre`, so channel variants hidden with `data-show` stay out). The button
 // sits in its own column, so a long line scrolls beside it instead of under it.
 interface Props {
 	label: string;
 	copy: string;
 	copied: string;
-	bar?: boolean;
 }
-const { label, copy, copied, bar = false } = Astro.props;
+const { label, copy, copied } = Astro.props;
 // Slot markup is indented in the page files: trim it, `pre` keeps every space.
 const body = (await Astro.slots.render('default')).trim();
 ---
 
-<div class="term">
-	{bar && (
-		<div class="dots" aria-hidden="true">
-			<span />
-			<span />
-			<span />
-		</div>
-	)}
+<div class="term night">
 	<div class="row">
 		<pre set:html={body} />
 		<button
@@ -69,19 +61,6 @@ const body = (await Astro.slots.render('default')).trim();
 </div>
 
 <style>
-	.dots {
-		display: flex;
-		gap: 7px;
-		padding: 13px 16px 0;
-	}
-
-	.dots span {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--surface-3);
-	}
-
 	.row {
 		display: flex;
 		align-items: flex-start;
