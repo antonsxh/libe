@@ -50,9 +50,12 @@ export async function logPlannedBlock(blockId: string): Promise<PlannedLogResult
 	if (!result.ok)
 		return { ok: false, status: 400, error: Object.values(result.errors).find((e) => e)! };
 	const { startedAt, endedAt, durationMin } = result;
-	const id = await createSessionIfUnlogged(
+	const logged = await createSessionIfUnlogged(
 		{ taskId: block.taskId, startedAt, endedAt, durationMin },
 		blockInstants(block)
 	);
-	return id ? { ok: true, id } : { ok: false, status: 409, error: 'blockAlreadyLogged' };
+	if (logged.ok) return logged;
+	return logged.because === 'gone'
+		? { ok: false, status: 400, error: 'blockGone' }
+		: { ok: false, status: 409, error: 'blockAlreadyLogged' };
 }
