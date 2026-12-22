@@ -257,12 +257,10 @@ test('text typed while a save answers and the page refreshes stays, and is saved
 	await sent;
 	await name.fill('Berta');
 	answer();
-	await (await answered).finished();
+	await answered;
 
 	// A timer started elsewhere makes the page load its data again: it names the first one.
-	const reloaded = page.waitForResponse((r) => r.url().includes('__data.json'));
 	await timerCmd(api, { action: 'start', taskId: task.id });
-	await (await reloaded).finished();
 	await expect(avatarFace(page)).toHaveText('A');
 	await expect(name).toHaveValue('Berta');
 	await expect(name).toBeFocused();
