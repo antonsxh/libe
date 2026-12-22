@@ -121,6 +121,13 @@ export const OPS = {
 	'open Plan': () => recurrence.ensureOccurrences(TODAY, TOMORROW, TODAY),
 	'delete the repeating task': () =>
 		refusedIf((r) => !r.deleted, tasks.deleteTaskGuarded(T.again, false)),
+	'add a repeating task': () =>
+		recurrence.createRepeatingTask(
+			{ kind: 'other' },
+			{ title: 'daily', durationMin: null },
+			TODAY,
+			'FREQ=DAILY'
+		),
 	'stop repeating': () => refusedIf((ok) => !ok, recurrence.stopRepeating(T.again)),
 	'log b as planned': () => {
 		const span = { start: new RealDate(NOON - 60 * MIN), end: new RealDate(NOON - 30 * MIN) };
@@ -140,8 +147,7 @@ interface Stored {
 	lists: Record<string, string[]>;
 	sessions: { task: string; state: string; source: string; min: number | null }[];
 	run: { task: string; phase: string; round: number; started: boolean } | null;
-	series: { end: string | null; skipped: string[] } | null;
-	occurrences: string[];
+	series: { title: string; end: string | null; skipped: string[]; occurrences: string[] }[];
 }
 
 const LOOK = `select
@@ -154,9 +160,9 @@ const LOOK = `select
 	(select json_build_object('task', t.title, 'phase', r.phase, 'round', r.round,
 		'started', r.phase_started_at is not null)
 		from pomodoro_runs r join tasks t on t.id = r.task_id where r.ended_at is null) as run,
-	(select json_build_object('end', end_day, 'skipped', skipped_days) from task_series) as series,
-	(select coalesce(json_agg(occurrence_day order by occurrence_day), '[]') from tasks
-		where series_id is not null) as occurrences`;
+	(select coalesce(json_agg(json_build_object('title', title, 'end', end_day, 'skipped', skipped_days,
+		'occurrences', (select coalesce(json_agg(occurrence_day order by occurrence_day), '[]')
+			from tasks where series_id = task_series.id)) order by title), '[]') from task_series) as series`;
 
 async function look(db: Db): Promise<Stored> {
 	const [row] = await db.sql.unsafe(LOOK);
@@ -232,12 +238,11 @@ export const SERVER_RULES: Rule<ServerState>[] = [
 	{
 		id: 'server.repeat',
 		when: 'finally',
-		says: '∀ d ∈ occurrences: d ∉ series.skipped ∧ (series.end = ∅ ∨ d ≤ series.end)',
+		says: '∀ r ∈ series ∀ d ∈ r.occurrences: d ∉ r.skipped ∧ (r.end = ∅ ∨ d ≤ r.end)',
 		means: 'A deleted occurrence and a stopped series stay gone.',
-		holds: ({ stored: { series, occurrences } }) =>
-			forall(
-				occurrences,
-				(d) => !series!.skipped.includes(d) && (series!.end === null || d <= series!.end)
+		holds: ({ stored }) =>
+			forall(stored.series, (r) =>
+				forall(r.occurrences, (d) => !r.skipped.includes(d) && (r.end === null || d <= r.end))
 			)
 	},
 	{
@@ -296,6 +301,7 @@ export const SERVER_SETUPS: ServerSetup[] = [
 		['open Plan', 'open Plan'],
 		['open Plan', 'delete the repeating task'],
 		['open Plan', 'stop repeating'],
+		['open Plan', 'add a repeating task'],
 		['delete the repeating task', 'stop repeating']
 	),
 	// The timer: the pairs that differ in what they lock (all of them would take minutes).

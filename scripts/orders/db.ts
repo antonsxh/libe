@@ -96,6 +96,7 @@ export class Actor {
 
 	#gates: { label: string; open: () => void }[] = [];
 	#running = 0;
+	#open = false;
 	#dirty = new Set<string>();
 	#locked = new Set<string>();
 	#pid = 0;
@@ -139,6 +140,9 @@ export class Actor {
 	}
 
 	async query(sql: string, params: unknown[], values: boolean, tx = false): Promise<unknown> {
+		// In the app it would run on another connection: outside the transaction, and possibly
+		// waiting forever for it.
+		if (this.#open && !tx) throw new Error(`"${short(sql)}" beside its own open transaction`);
 		await this.#gate(short(sql));
 		try {
 			const query = this.#client.unsafe(sql, params as never[]);
@@ -158,6 +162,7 @@ export class Actor {
 
 	async transaction<T>(run: (client: unknown) => Promise<T>): Promise<T> {
 		await this.#client.unsafe('begin');
+		this.#open = true;
 		let result: T;
 		try {
 			result = await run(fakeClient(true));
@@ -173,6 +178,7 @@ export class Actor {
 		await this.#gate(how);
 		try {
 			await this.#client.unsafe(how);
+			this.#open = false;
 			for (const w of this.#locked) this.touch.writes.add(w);
 			if (how === 'commit') for (const t of this.#dirty) this.touch.writes.add(t);
 			this.#dirty.clear();

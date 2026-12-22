@@ -40,19 +40,6 @@ export const KNOWN: readonly Known[] = [
 			'Home gets its done rows last; unchecking one leaves it below the open rows (`place` keeps its index), and it jumps to its real place when the data arrives.'
 	},
 	{
-		id: 'deleted-occurrence-returns',
-		rule: 'server.serial',
-		where: /open Plan ∥ (delete the repeating task|stop repeating)/,
-		story: 'See `occurrence-returns`.'
-	},
-	{
-		id: 'occurrence-returns',
-		rule: 'server.repeat',
-		where: /open Plan ∥ (delete the repeating task|stop repeating)/,
-		story:
-			'`ensureOccurrences` reads the series, then inserts what is missing, without a lock. A delete or "Stop repeating" in between is undone: the occurrence is back for good.'
-	},
-	{
 		id: 'logged-time-deleted',
 		rule: 'server.time',
 		where: /delete b/,

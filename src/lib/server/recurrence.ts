@@ -57,33 +57,29 @@ export async function createRepeatingTask(
 	rule: string,
 	position: ListPosition = 'bottom'
 ): Promise<Task> {
-	const [series] = await db
-		.insert(taskSeries)
-		.values({
-			kind: target.kind,
-			questId: target.kind === 'quest' ? target.questId : null,
-			title: input.title,
-			durationMin: input.durationMin,
-			recurrenceRule: rule,
-			startDay: day
-		})
-		.returning();
-	return createTask(target, { ...input, day, seriesId: series.id, occurrenceDay: day }, position);
+	// One transaction: a page opened in between would create the first occurrence itself.
+	return db.transaction(async (tx) => {
+		const [series] = await tx
+			.insert(taskSeries)
+			.values({
+				kind: target.kind,
+				questId: target.kind === 'quest' ? target.questId : null,
+				title: input.title,
+				durationMin: input.durationMin,
+				recurrenceRule: rule,
+				startDay: day
+			})
+			.returning();
+		const occurrence = { ...input, day, seriesId: series.id, occurrenceDay: day };
+		return createTask(target, occurrence, position, tx);
+	});
 }
 
-/**
- * Create the missing occurrences of every running series in `from‥to` (clipped to start at
- * today), appended to the end of their day's list (quest work / Other) in series order.
- * Safe to run concurrently (`on conflict do nothing`); cheap when nothing is missing.
- */
-export async function ensureOccurrences(
-	from: string,
-	to: string,
-	today = todayISO()
-): Promise<void> {
-	const start = from < today ? today : from;
-	if (to < start) return;
-	const series = await db
+type Executor = Pick<typeof db, 'select'>;
+
+/** The occurrences in `start‥to` that running series should have and don't, in series order. */
+async function missingOccurrences(q: Executor, start: string, to: string) {
+	const series = await q
 		.select({
 			id: taskSeries.id,
 			kind: taskSeries.kind,
@@ -105,13 +101,11 @@ export async function ensureOccurrences(
 			)
 		)
 		.orderBy(taskSeries.createdAt, taskSeries.id);
-	if (series.length === 0) return;
-
 	const wanted = series.flatMap((s) =>
 		occurrencesBetween(s, start, to).map((day) => ({ series: s, day }))
 	);
-	if (wanted.length === 0) return;
-	const existing = await db
+	if (wanted.length === 0) return [];
+	const existing = await q
 		.select({ seriesId: tasks.seriesId, day: tasks.occurrenceDay })
 		.from(tasks)
 		.where(
@@ -125,37 +119,65 @@ export async function ensureOccurrences(
 			)
 		);
 	const have = new Set(existing.map((e) => `${e.seriesId}|${e.day}`));
-	const missing = wanted.filter((w) => !have.has(`${w.series.id}|${w.day}`));
-	if (missing.length === 0) return;
+	return wanted.filter((w) => !have.has(`${w.series.id}|${w.day}`));
+}
 
-	const days = [...new Set(missing.map((m) => m.day))];
-	const bounds = await db
-		.select({ day: tasks.day, kind: tasks.kind, max: sql<number | null>`max(${tasks.order})` })
-		.from(tasks)
-		.where(inArray(tasks.day, days))
-		.groupBy(tasks.day, tasks.kind);
-	const rows = days.flatMap((day) => {
-		const onDay = missing.filter((m) => m.day === day);
-		const maxOf = (kind: 'quest' | 'other') => {
-			const b = bounds.find((x) => x.day === day && x.kind === kind);
-			return b?.max === null || b?.max === undefined ? null : Number(b.max);
-		};
-		const orders = appendOrders(
-			onDay.map((m) => ({ id: m.series.id, kind: m.series.kind })),
-			{ quest: maxOf('quest'), other: maxOf('other') }
-		);
-		return onDay.map((m) => ({
-			kind: m.series.kind,
-			questId: m.series.questId,
-			title: m.series.title,
-			durationMin: m.series.durationMin,
-			day,
-			seriesId: m.series.id,
-			occurrenceDay: day,
-			order: orders.get(m.series.id) ?? 0
-		}));
+/**
+ * Create the missing occurrences of every running series in `from‥to` (clipped to start at
+ * today), appended to the end of their day's list (quest work / Other) in series order.
+ * Cheap when nothing is missing. Otherwise it locks the series and looks again: an occurrence
+ * deleted or a series stopped since the first look must not come back.
+ */
+export async function ensureOccurrences(
+	from: string,
+	to: string,
+	today = todayISO()
+): Promise<void> {
+	const start = from < today ? today : from;
+	if (to < start) return;
+	const seen = await missingOccurrences(db, start, to);
+	if (seen.length === 0) return;
+	const ids = [...new Set(seen.map((m) => m.series.id))];
+	await db.transaction(async (tx) => {
+		const locked = await tx
+			.select({ id: taskSeries.id })
+			.from(taskSeries)
+			.where(inArray(taskSeries.id, ids))
+			.orderBy(taskSeries.id)
+			.for('update');
+		const mine = new Set(locked.map((s) => s.id));
+		const missing = (await missingOccurrences(tx, start, to)).filter((m) => mine.has(m.series.id));
+		if (missing.length === 0) return;
+
+		const days = [...new Set(missing.map((m) => m.day))];
+		const bounds = await tx
+			.select({ day: tasks.day, kind: tasks.kind, max: sql<number | null>`max(${tasks.order})` })
+			.from(tasks)
+			.where(inArray(tasks.day, days))
+			.groupBy(tasks.day, tasks.kind);
+		const rows = days.flatMap((day) => {
+			const onDay = missing.filter((m) => m.day === day);
+			const maxOf = (kind: 'quest' | 'other') => {
+				const b = bounds.find((x) => x.day === day && x.kind === kind);
+				return b?.max === null || b?.max === undefined ? null : Number(b.max);
+			};
+			const orders = appendOrders(
+				onDay.map((m) => ({ id: m.series.id, kind: m.series.kind })),
+				{ quest: maxOf('quest'), other: maxOf('other') }
+			);
+			return onDay.map((m) => ({
+				kind: m.series.kind,
+				questId: m.series.questId,
+				title: m.series.title,
+				durationMin: m.series.durationMin,
+				day,
+				seriesId: m.series.id,
+				occurrenceDay: day,
+				order: orders.get(m.series.id) ?? 0
+			}));
+		});
+		await tx.insert(tasks).values(rows).onConflictDoNothing();
 	});
-	await db.insert(tasks).values(rows).onConflictDoNothing();
 }
 
 /**

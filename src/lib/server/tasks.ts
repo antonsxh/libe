@@ -332,11 +332,12 @@ export async function listQuestScheduled(
 export async function createTask(
 	target: TaskTarget,
 	input: TaskInput,
-	position: ListPosition = 'bottom'
+	position: ListPosition = 'bottom',
+	tx: Pick<typeof db, 'select' | 'insert'> = db
 ): Promise<Task> {
 	const day = input.day ?? null;
 	const questId = target.kind === 'quest' ? target.questId : null;
-	const [bound] = await db
+	const [bound] = await tx
 		.select({
 			bound:
 				position === 'top'
@@ -346,7 +347,7 @@ export async function createTask(
 		.from(tasks)
 		.where(inListCondition({ kind: target.kind, questId, day }));
 	const order = position === 'top' ? orderAtTop(bound?.bound) : orderAtBottom(bound?.bound);
-	const [task] = await db
+	const [task] = await tx
 		.insert(tasks)
 		.values({
 			kind: target.kind,
