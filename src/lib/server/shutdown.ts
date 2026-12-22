@@ -14,21 +14,30 @@ import { stopWebhookScheduler } from '#lib/server/webhook-scheduler.ts';
 import { log } from '#lib/server/log.ts';
 
 /**
- * How long background work (a webhook or push being sent) and running queries may take to finish.
- * Together they stay below the 10 s after which Docker kills the container.
+ * The whole stop: below the 10 s after which Docker kills the container, whatever still hangs
+ * (adapter-node alone would wait up to 30 s for a request).
  */
-const JOBS_MS = 5_000;
+const DEADLINE_MS = 9_000;
+/** How long running queries may take to finish. */
 const DB_SEC = 3;
 
 /** Once per process, from `hooks.server.ts` `init` (production only: Vite stops dev itself). */
 export function handleShutdown(): void {
-	process.once('SIGTERM', closeAllDeviceStreams);
-	process.once('SIGINT', closeAllDeviceStreams);
+	let stopping = false;
+	const onSignal = () => {
+		if (stopping) return;
+		stopping = true;
+		closeAllDeviceStreams();
+		setTimeout(() => {
+			log.warn('stopped before everything was finished', { afterMs: DEADLINE_MS });
+			process.exit(1);
+		}, DEADLINE_MS).unref();
+	};
+	process.on('SIGTERM', onSignal);
+	process.on('SIGINT', onSignal);
 	process.once('sveltekit:shutdown', async () => {
-		await Promise.race([
-			Promise.all([stopPushScheduler(), stopWebhookScheduler()]),
-			new Promise((resolve) => setTimeout(resolve, JOBS_MS).unref())
-		]);
+		// A webhook or push being sent is finished first.
+		await Promise.all([stopPushScheduler(), stopWebhookScheduler()]);
 		await closeDb(DB_SEC).catch((err) => log.error('closing the database failed', { err }));
 		// Whatever is still open (a calendar being fetched) has no database to write to anymore.
 		process.exit(0);
