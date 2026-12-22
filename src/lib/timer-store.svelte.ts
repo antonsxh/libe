@@ -95,6 +95,9 @@ export class TimerStore {
 	/** Task whose "Edit task" dialog is open (`EditTaskDialog`, rendered by the root layout). */
 	editTarget = $state<TaskRef | null>(null);
 
+	/** The server's copy of the subscribed calendars (`event: feeds`; see `followFeeds`). */
+	feedSeq = $state(0);
+
 	serverNow = $derived(this.clientNow + this.offset);
 	timer = $derived(this.snapshot.timer);
 	settings = $derived(this.snapshot.settings);
@@ -134,6 +137,14 @@ export class TimerStore {
 		});
 	}
 
+	/**
+	 * A page shows the subscribed calendars as of `shown` (`data.feedSeq`): once the server has
+	 * fetched other events, load the page data again.
+	 */
+	followFeeds(shown: number) {
+		if (this.feedSeq > shown) this.#queueRefresh();
+	}
+
 	#queueRefresh() {
 		if (this.#refreshQueued || this.#unloading || typeof window === 'undefined') return;
 		this.#refreshQueued = true;
@@ -157,7 +168,7 @@ export class TimerStore {
 		let retry: ReturnType<typeof setTimeout> | undefined;
 		let attempt = 0;
 		let stopped = false;
-		/** When the current stream was opened or last delivered an event (`timer`, `ping`). */
+		/** When the current stream was opened or last delivered an event (`timer`, `feeds`, `ping`). */
 		let heardAt = 0;
 		/** Streams in a row that stayed silent without erroring. */
 		let silent = 0;
@@ -174,6 +185,10 @@ export class TimerStore {
 				this.connected = true;
 			};
 			source.addEventListener('ping', alive);
+			source.addEventListener('feeds', (e) => {
+				alive();
+				this.feedSeq = Number((e as MessageEvent<string>).data) || 0;
+			});
 			source.addEventListener('timer', (e) => {
 				alive();
 				try {

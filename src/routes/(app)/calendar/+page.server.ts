@@ -10,6 +10,7 @@ import {
 } from '#lib/dates.ts';
 import { listWeekBlocks } from '#lib/server/blocks.ts';
 import { listFeedEvents } from '#lib/server/calendar-feeds.ts';
+import { feedSeq } from '#lib/server/timer-hub.ts';
 import { listWeekSessions, serverTimeZone } from '#lib/server/calendar.ts';
 import { listOpenQuests } from '#lib/server/quests.ts';
 import { intlLocale } from '#lib/i18n/index.ts';
@@ -17,6 +18,8 @@ import { sharedBlockActions } from '#lib/server/block-actions.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load = (async ({ url, locals }) => {
+	// Before the first query, like the data sequence: these feed events are at least that new.
+	const feeds = feedSeq();
 	const intl = intlLocale(locals.locale);
 	// `?week=YYYY-MM-DD` — any day of the desired week (normalised to its Monday);
 	// invalid or missing → the current week. `?plan=1` overlays the week's planned blocks.
@@ -52,6 +55,8 @@ export const load = (async ({ url, locals }) => {
 		sessions,
 		blocks,
 		feedEvents,
+		/** Their copy: the page reloads its data when the stream names a newer one. */
+		feedSeq: feeds,
 		showPlan,
 		/** Sum of the open quests' weekly budgets (header progress bar). */
 		budgetMin: quests_.reduce((sum, q) => sum + (q.weeklyBudgetH ?? 0) * 60, 0)
