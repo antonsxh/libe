@@ -68,7 +68,9 @@ services:
       backup-before-start:
         condition: service_completed_successfully
     restart: unless-stopped
-    # As PID 1 the shell would ignore SIGTERM, and `docker compose down` waited out its 10 s.
+    # Stops at once instead of after Docker's 10 s: the postgres image asks for SIGINT, which a
+    # shell puts off until its `sleep` ends, and as PID 1 it would ignore SIGTERM too.
+    stop_signal: SIGTERM
     init: true
     entrypoint: ['sh', '-c', *backup-script, 'sh']
 
