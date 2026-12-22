@@ -5,14 +5,13 @@ import {
 	applyMutation,
 	applyMutations,
 	inScope,
-	isTempId,
-	swapId,
 	unsettled,
 	type PendingEntry,
 	type ScopedList,
 	type TaskLike,
 	type TaskMutation
 } from './optimistic.ts';
+import { isUuid } from './ids.ts';
 import { overlayHome, overlayPlan } from './optimistic-views.ts';
 
 type T = TaskLike & { title: string };
@@ -185,18 +184,14 @@ describe('applyMutation', () => {
 	test('↑/↓ swap inside the open/done group only', () => {
 		const mixed: ScopedList<T> = {
 			scope: { day: DAY },
-			tasks: [task('a'), task('b'), task('d', { doneAt: DONE })]
+			tasks: [task('a'), task('b', { order: 1 }), task('d', { doneAt: DONE, order: 2 })]
 		};
-		expect(ids(applyMutation([mixed], { type: 'reorder', id: 'b', dir: 'up' })[0])).toEqual([
-			'b',
-			'a',
-			'd'
-		]);
-		expect(ids(applyMutation([mixed], { type: 'reorder', id: 'b', dir: 'down' })[0])).toEqual([
-			'a',
-			'b',
-			'd'
-		]);
+		expect(
+			ids(applyMutation([mixed], { type: 'reorder', id: 'b', dir: 'up', past: 'a' })[0])
+		).toEqual(['b', 'a', 'd']);
+		expect(
+			ids(applyMutation([mixed], { type: 'reorder', id: 'b', dir: 'down', past: null })[0])
+		).toEqual(['a', 'b', 'd']);
 	});
 
 	test('delete removes the task everywhere; unknown ids change nothing', () => {
@@ -245,6 +240,38 @@ describe('applyMutation', () => {
 		expect(ids(out[1])).toEqual(['x']);
 	});
 
+	test('data that already contains a change is not changed again', () => {
+		const list = (): ScopedList<T> => ({
+			scope: { day: DAY },
+			tasks: [task('a', { doneAt: DONE }), task('b', { order: 1 }), task('c', { order: 2 })]
+		});
+		const all: TaskMutation<T>[] = [
+			{ type: 'add', task: task('n'), position: 'top' },
+			{ type: 'reorder', id: 'c', dir: 'up', past: 'b' },
+			{ type: 'patch', id: 'a', patch: { doneAt: null } },
+			{ type: 'move', id: 'b', day: DAY, beforeId: 'n' },
+			{ type: 'delete', id: 'c' }
+		];
+		for (const m of all) {
+			const once = applyMutation([list()], m);
+			expect(ids(applyMutation(once, m)[0])).toEqual(ids(once[0]));
+		}
+	});
+
+	test('an unchecked row goes back to its stored place, also after ↑/↓', () => {
+		const home: ScopedList<T> = {
+			scope: { day: DAY, doneLast: true },
+			tasks: [task('b', { order: 1 }), task('c', { order: 2 }), task('a', { doneAt: DONE })]
+		};
+		const uncheck: TaskMutation<T> = { type: 'patch', id: 'a', patch: { doneAt: null } };
+		expect(ids(applyMutation([home], uncheck)[0])).toEqual(['a', 'b', 'c']);
+		const moved = applyMutations(
+			[home],
+			[{ type: 'reorder', id: 'c', dir: 'up', past: 'b' }, uncheck]
+		);
+		expect(ids(moved[0])).toEqual(['a', 'c', 'b']);
+	});
+
 	test('the input lists are never changed', () => {
 		const lists = [open(), done()];
 		applyMutations(lists, [
@@ -281,21 +308,6 @@ describe('pending entries', () => {
 	test('a running request always stays', () => {
 		expect(unsettled(entries, Number.MAX_SAFE_INTEGER).map((e) => e.key)).toEqual([3]);
 	});
-
-	test('swapId replaces a temporary id everywhere', () => {
-		const out = swapId<T>(
-			[
-				{ type: 'add', task: task('tmp-1'), position: 'bottom' },
-				{ type: 'patch', id: 'tmp-1', patch: { doneAt: DONE } },
-				{ type: 'move', id: 'a', day: DAY, beforeId: 'tmp-1' }
-			],
-			'tmp-1',
-			'real'
-		);
-		expect(out[0].type === 'add' && out[0].task.id).toBe('real');
-		expect(out[1].type === 'patch' && out[1].id).toBe('real');
-		expect(out[2].type === 'move' && out[2].beforeId).toBe('real');
-	});
 });
 
 describe('addMutation', () => {
@@ -309,7 +321,6 @@ describe('addMutation', () => {
 	test('reads the add form like the server does', () => {
 		const m = addMutation(form({ title: '  Draft  ', duration: '25', questId: 'q1' }), DAY, quests);
 		expect(m?.position).toBe('bottom');
-		expect(isTempId(m!.task.id)).toBe(true);
 		expect(m?.task).toMatchObject({
 			title: 'Draft',
 			durationMin: 25,
@@ -345,10 +356,11 @@ describe('addMutation', () => {
 		expect(addMutation(form({ title: 'x', questId: 'unknown' }), DAY, quests)).toBeNull();
 	});
 
-	test('temporary ids are unique', () => {
-		const a = addMutation(form({ title: 'x' }), DAY, quests);
-		const b = addMutation(form({ title: 'x' }), DAY, quests);
-		expect(a?.task.id).not.toBe(b?.task.id);
+	test('the form sends the id the row already has', () => {
+		const fields = form({ title: 'x' });
+		const add = addMutation(fields, DAY, quests)!;
+		expect(isUuid(add.task.id)).toBe(true);
+		expect(fields.get('id')).toBe(add.task.id);
 	});
 });
 

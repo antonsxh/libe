@@ -89,12 +89,12 @@
 	</div>
 
 	<ul class="group" data-testid="today-list" bind:this={list}>
-		{#each rows as row (pending.keyOf(row.task.id))}
+		{#each rows as row (row.task.id)}
 			<TodayRow
 				task={row.task}
 				loggedMs={byTaskMs[row.task.id] ?? 0}
-				first={row.first}
-				last={row.last}
+				above={row.above}
+				below={row.below}
 				{ontimeblock}
 			/>
 		{/each}

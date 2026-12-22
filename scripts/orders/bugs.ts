@@ -81,11 +81,31 @@ export const BUGS: readonly Bug[] = [
 		id: 'added-at-the-wrong-end',
 		story: 'A task added at the top shows at the bottom until the data arrives.',
 		file: OVERLAY,
-		find: "if (placement === 'top') next.unshift(task);",
-		replace: "if (placement === 'top') next.push(task);",
+		find: 'next.unshift({ ...task,',
+		replace: 'next.push({ ...task,',
 		world: 'taps',
 		rule: 'taps.place',
 		where: /check a, then add x at the top/
+	},
+	{
+		id: 'arrow-applied-twice',
+		story: '↑/↓ moves a row that is already past its neighbour once more.',
+		file: OVERLAY,
+		find: "if (from < 0 || past < 0 || (m.dir === 'up' ? from < past : from > past)) return list;",
+		replace: 'if (from < 0 || past < 0) return list;',
+		world: 'taps',
+		rule: 'taps.place',
+		where: /check a, then up c/
+	},
+	{
+		id: 'unchecked-row-jumps',
+		story: 'An unchecked row stays below the open ones until the data arrives.',
+		file: OVERLAY,
+		find: "placement === 'order' && !regrouped) {",
+		replace: "placement === 'order') {",
+		world: 'taps',
+		rule: 'taps.place',
+		where: /check a, then uncheck a/
 	},
 	{
 		id: 'lost-answer-not-reloaded',

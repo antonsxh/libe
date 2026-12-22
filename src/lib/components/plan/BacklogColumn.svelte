@@ -224,7 +224,7 @@
 					<span class="count tabular">{group.open.length}</span>
 				</h3>
 				<ul class="rows">
-					{#each preview.shown as task (pending.keyOf(task.id))}
+					{#each preview.shown as task (task.id)}
 						<li
 							class="row"
 							class:done={task.doneAt !== null}

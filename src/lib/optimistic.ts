@@ -6,13 +6,18 @@
  * `server/data-seq.ts` and `#lib/pending.svelte.ts`), or is dropped again when the server
  * refuses it (rollback). Nothing here is ever stored on the client.
  *
+ * Applying a mutation to data that already contains it changes nothing: a page load may read the
+ * change before its answer names the `seq`. So an add carries the task's final id, and ↑/↓ says
+ * which row to pass.
+ *
  * Every list a page shows is a {@link ScopedList}: its tasks plus the rule that says which
  * tasks belong in it (day or backlog, kind, quest, quest filter, open/done, overdue). A
  * mutation changes a task; the task then leaves every list it no longer matches and enters the
  * ones it newly matches — the same rules the server's queries use, so a checked task moves to
  * Plan's done group, a task moved to tomorrow leaves Home's "Today", and so on.
  */
-import { moveWithinGroup } from '#lib/ordering.ts';
+import { newUuid } from '#lib/ids.ts';
+import { moveWithinGroup, orderAtBottom, orderAtTop } from '#lib/ordering.ts';
 import { parseTaskDuration, validateTaskTitle } from '#lib/task-form.ts';
 import { parseRepeatPreset, presetRule } from '#lib/recurrence.ts';
 import type { TaskWithQuest } from '#lib/server/tasks.ts';
@@ -38,10 +43,10 @@ export type TaskMutation<T extends TaskLike = TaskLike> =
 	| { type: 'patch'; id: string; patch: TaskPatch<T>; doneDay?: string }
 	/** Another day (`null` = backlog): before `beforeId` when it is in the list, else at the end. */
 	| { type: 'move'; id: string; day: string | null; beforeId?: string | null }
-	/** ↑/↓ inside its list and open/done group. */
-	| { type: 'reorder'; id: string; dir: 'up' | 'down' }
+	/** ↑/↓ inside its list and open/done group; done once the row is past its neighbour `past`. */
+	| { type: 'reorder'; id: string; dir: 'up' | 'down'; past: string | null }
 	| { type: 'delete'; id: string }
-	/** A new task (a temporary id until the server answers) at the top or bottom of its list. */
+	/** A new task (with the id the form sends) at the top or bottom of its list. */
 	| { type: 'add'; task: T; position: 'top' | 'bottom' };
 
 /** Which tasks a list holds — every given field must match (see {@link inScope}). */
@@ -57,6 +62,8 @@ export interface ListScope {
 	done?: boolean;
 	/** Overdue list: open tasks planned before this day. */
 	overdueBefore?: string;
+	/** The done rows come after the open ones (Home's today), each group by its `order`. */
+	doneLast?: boolean;
 	/** Never takes in a task (e.g. a hidden done group) — rows can still change or leave. */
 	closed?: boolean;
 }
@@ -95,24 +102,39 @@ function findTask<T extends TaskLike>(lists: readonly ScopedList<T>[], id: strin
 /** Where a changed task goes in a list that newly takes it in. */
 type Placement = 'order' | 'top' | 'bottom' | { before: string | null };
 
-function insert<T extends TaskLike>(tasks: T[], task: T, placement: Placement): T[] {
+const isOpen = (t: TaskLike) => t.doneAt === null;
+
+/** `task` in the list, with the `order` the server gives it there (or one that sorts the same). */
+function insert<T extends TaskLike>(
+	{ scope, tasks }: ScopedList<T>,
+	task: T,
+	placement: Placement
+): T[] {
 	const next = tasks.slice();
-	if (placement === 'top') next.unshift(task);
-	else if (placement === 'bottom') next.push(task);
-	else if (placement === 'order') {
+	const orders = tasks.map((t) => t.order);
+	if (placement === 'order') {
 		// Its stored place (a check keeps `order`): before the first row sorted after it.
-		const at = next.findIndex((t) => t.order > task.order);
-		next.splice(at < 0 ? next.length : at, 0, task);
-	} else {
-		const at = placement.before === null ? -1 : next.findIndex((t) => t.id === placement.before);
-		next.splice(at < 0 ? next.length : at, 0, task);
+		const peer = (t: T) => !scope.doneLast || isOpen(t) === isOpen(task);
+		let at = next.findIndex((t) => peer(t) && t.order > task.order);
+		if (at < 0) at = isOpen(task) && scope.doneLast ? next.findLastIndex(isOpen) + 1 : next.length;
+		next.splice(at, 0, task);
+		return next;
 	}
+	if (placement === 'top') {
+		next.unshift({ ...task, order: orderAtTop(orders.length ? Math.min(...orders) : null) });
+		return next;
+	}
+	const before = placement === 'bottom' ? null : placement.before;
+	const at = before === null ? -1 : next.findIndex((t) => t.id === before);
+	if (at >= 0) next.splice(at, 0, { ...task, order: next[at].order - 0.5 });
+	else next.push({ ...task, order: orderAtBottom(orders.length ? Math.max(...orders) : null) });
 	return next;
 }
 
 /**
  * Put `task` (changed) into every list it matches and take it out of every other one. A list
- * that already holds it keeps its place (`order` placement) or re-inserts it (a move).
+ * that already holds it keeps its place (`order` placement, unless it was checked or unchecked)
+ * or re-inserts it (a move).
  */
 function place<T extends TaskLike>(
 	lists: readonly ScopedList<T>[],
@@ -123,16 +145,17 @@ function place<T extends TaskLike>(
 		const at = list.tasks.findIndex((t) => t.id === task.id);
 		const fits = inScope(list.scope, task);
 		if (at >= 0 && !fits) return { ...list, tasks: list.tasks.filter((t) => t.id !== task.id) };
-		if (at >= 0 && placement === 'order') {
+		const regrouped = !!list.scope.doneLast && isOpen(list.tasks[at] ?? task) !== isOpen(task);
+		if (at >= 0 && placement === 'order' && !regrouped) {
 			const tasks = list.tasks.slice();
 			tasks[at] = task;
 			return { ...list, tasks };
 		}
 		if (at >= 0) {
 			const rest = list.tasks.filter((t) => t.id !== task.id);
-			return { ...list, tasks: insert(rest, task, placement) };
+			return { ...list, tasks: insert({ ...list, tasks: rest }, task, placement) };
 		}
-		if (fits && !list.scope.closed) return { ...list, tasks: insert(list.tasks, task, placement) };
+		if (fits && !list.scope.closed) return { ...list, tasks: insert(list, task, placement) };
 		return list;
 	});
 }
@@ -174,14 +197,18 @@ export function applyMutation<T extends TaskLike>(
 		}
 		case 'reorder':
 			return lists.map((list) => {
-				if (!list.tasks.some((t) => t.id === m.id)) return list;
-				const next = moveWithinGroup(
-					list.tasks,
-					m.id,
-					m.dir,
-					(a, b) => (a.doneAt === null) === (b.doneAt === null)
-				);
-				return next ? { ...list, tasks: next } : list;
+				const from = list.tasks.findIndex((t) => t.id === m.id);
+				const past = list.tasks.findIndex((t) => t.id === m.past);
+				// Not here, or already past it.
+				if (from < 0 || past < 0 || (m.dir === 'up' ? from < past : from > past)) return list;
+				const group = (a: T, b: T) => isOpen(a) === isOpen(b);
+				const next = moveWithinGroup(list.tasks, m.id, m.dir, group);
+				if (!next) return list;
+				// The two rows swap their `order`, too.
+				const to = next.findIndex((t) => t.id === m.id);
+				next[to] = { ...next[to], order: list.tasks[to].order };
+				next[from] = { ...next[from], order: list.tasks[from].order };
+				return { ...list, tasks: next };
 			});
 	}
 }
@@ -194,27 +221,6 @@ export function applyMutations<T extends TaskLike>(
 	let next = lists.slice();
 	for (const m of mutations) next = applyMutation(next, m);
 	return next;
-}
-
-/** Mark for a temporary id of an optimistically added task (never a UUID). */
-export const TEMP_ID_PREFIX = 'tmp-';
-
-export function isTempId(id: string): boolean {
-	return id.startsWith(TEMP_ID_PREFIX);
-}
-
-/** Replace a temporary id in the mutations once the server named the real one. */
-export function swapId<T extends TaskLike>(
-	mutations: readonly TaskMutation<T>[],
-	tempId: string,
-	realId: string
-): TaskMutation<T>[] {
-	return mutations.map((m) => {
-		if (m.type === 'add')
-			return m.task.id === tempId ? { ...m, task: { ...m.task, id: realId } } : m;
-		const swapped = 'beforeId' in m && m.beforeId === tempId ? { ...m, beforeId: realId } : m;
-		return swapped.id === tempId ? { ...swapped, id: realId } : swapped;
-	});
 }
 
 /**
@@ -249,8 +255,6 @@ export function unsettled<T extends TaskLike>(
 	return entries.filter((e) => e.seq === null || e.seq > dataSeq);
 }
 
-let tempCounter = 0;
-
 /** A quest the add row's picker offers. */
 export interface QuestChoice {
 	id: string;
@@ -261,9 +265,9 @@ export interface QuestChoice {
 /**
  * The optimistic row of an add form (`TaskAddForm`): the posted fields read like the server's
  * `addTaskAction` reads them — title, minutes, repeat, `questId` (`'other'`/empty = Other),
- * `pos` — into a task with a temporary id on `day` (`null` = the backlog). `null` when the
- * input would be refused (the form then waits for the server's error as before) or the quest
- * is unknown here.
+ * `pos` — into a task on `day` (`null` = the backlog). Its id goes along in the form, so the
+ * stored task is recognised in fresh data. `null` when the input would be refused (the form
+ * then waits for the server's error as before) or the quest is unknown here.
  */
 export function addMutation(
 	form: FormData,
@@ -281,8 +285,10 @@ export function addMutation(
 	if (!other && !quest) return null;
 	const rule = day ? presetRule(repeat, day) : null;
 	const position = form.get('pos') === 'top' ? 'top' : 'bottom';
+	const id = newUuid();
+	form.set('id', id);
 	const task: TaskWithQuest = {
-		id: `${TEMP_ID_PREFIX}${++tempCounter}`,
+		id,
 		kind: quest ? 'quest' : 'other',
 		questId: quest?.id ?? null,
 		questName: quest?.name ?? null,
@@ -294,7 +300,7 @@ export function addMutation(
 		seriesId: null,
 		occurrenceDay: null,
 		doneAt: null,
-		order: position === 'top' ? Number.MIN_SAFE_INTEGER : Number.MAX_SAFE_INTEGER,
+		order: 0, // set where it is inserted
 		createdAt: now,
 		repeat: rule && day ? { rule, startDay: day } : null,
 		hasTime: false

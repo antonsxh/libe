@@ -40,8 +40,8 @@ export function overlayHome<T extends TaskLike>(
 	if (mutations.length === 0) return data;
 	// Today's lists take done rows in here even with `?hideDone=1`: they are counted, then hidden.
 	const scopes: ListScope[] = [
-		{ day: data.day, kind: 'quest', questIds: data.questFilter },
-		{ day: data.day, kind: 'other' },
+		{ day: data.day, kind: 'quest', questIds: data.questFilter, doneLast: true },
+		{ day: data.day, kind: 'other', doneLast: true },
 		{ day: null, kind: 'quest' },
 		{ day: null, kind: 'other' },
 		{ overdueBefore: data.day }

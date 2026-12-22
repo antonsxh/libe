@@ -14,9 +14,8 @@ import type { World } from './explore.ts';
 import type { TaskMutation } from '#lib/optimistic.ts';
 
 const { enhanceOptimistic, PendingStore } = await import('#lib/pending.svelte.ts');
-const { isTempId } = await import('#lib/optimistic.ts');
 const { overlayHome } = await import('#lib/optimistic-views.ts');
-const { dropIntoList, moveWithinGroup, orderAtBottom, orderAtTop } =
+const { dropIntoList, mergeDayLists, moveWithinGroup, orderAtBottom, orderAtTop } =
 	await import('#lib/ordering.ts');
 
 const TODAY = '2026-12-03';
@@ -327,8 +326,15 @@ export function tapsWorld(setup: TapsSetup): () => World {
 						doneDay: TODAY
 					};
 				case 'up':
-				case 'down':
-					return { type: 'reorder', id, dir: tap.do };
+				case 'down': {
+					const row = mergeDayLists(screen().questTasks, []).find((r) => r.task.id === id)!;
+					return {
+						type: 'reorder',
+						id,
+						dir: tap.do,
+						past: tap.do === 'up' ? row.above : row.below
+					};
+				}
 				case 'delete':
 					return { type: 'delete', id };
 				case 'move':
@@ -338,24 +344,24 @@ export function tapsWorld(setup: TapsSetup): () => World {
 						type: 'add',
 						position: tap.at,
 						task: {
-							id: `tmp-${tap.task}`,
+							id: `id-${tap.task}`,
 							title: tap.task,
 							kind: 'quest',
 							questId: 'q',
 							day: TODAY,
 							doneAt: null,
-							order: tap.at === 'top' ? Number.MIN_SAFE_INTEGER : Number.MAX_SAFE_INTEGER
+							order: 0
 						}
 					};
 			}
 		};
-		/** A row is there and has its real id (rows with a temporary one take no taps). */
+		/** A row is there and stored (`isNew` ones take no taps). */
 		const tappable = (tap: Tap) => {
 			if (tap.do === 'add') return true;
 			const needed = [tap.task, ...(tap.do === 'move' && tap.before ? [tap.before] : [])];
 			return forall(needed, (title) => {
 				const id = idOf(title);
-				return id !== undefined && !isTempId(id);
+				return id !== undefined && !store.isNew(id);
 			});
 		};
 
@@ -451,8 +457,7 @@ export function tapsWorld(setup: TapsSetup): () => World {
 						refusals++;
 						r.answer!({ type: 'error' });
 					} else {
-						const id = r.tap.do === 'add' ? { id: `id-${r.tap.task}` } : {};
-						r.answer!({ type: 'success', data: { seq: r.seq, ...id } });
+						r.answer!({ type: 'success', data: { seq: r.seq } });
 					}
 				} else {
 					const l = loads[i];
@@ -509,6 +514,11 @@ function possible(taps: readonly Tap[]): boolean {
 		if (tap.do === 'add') return !on(tap.task);
 		if (tap.do === 'check') return on(tap.task) && !page.done.includes(tap.task);
 		if (tap.do === 'uncheck') return page.done.includes(tap.task);
+		if (tap.do === 'up' || tap.do === 'down') {
+			// The arrow is off at the edge of the row's group.
+			const group = [page.open, page.done].find((g) => g.includes(tap.task));
+			return group !== undefined && group.at(tap.do === 'up' ? 0 : -1) !== tap.task;
+		}
 		return on(tap.task) && (tap.do !== 'move' || !tap.before || on(tap.before));
 	});
 }

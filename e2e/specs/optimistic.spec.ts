@@ -87,8 +87,10 @@ test('Home: check, add and Backlog show before the server answers, then persist 
 	await expect
 		.poll(async () => (await sql`select day from tasks where title = ${`Added ${id}`}`).length)
 		.toBe(1);
-	// The added row got its real id (no temporary one left on the page).
-	await expect(row(list, `Added ${id}`)).not.toHaveAttribute('data-task', /^tmp-/);
+	// The row on the page is the stored one, and takes taps now.
+	const [added] = await sql`select id from tasks where title = ${`Added ${id}`}`;
+	await expect(row(list, `Added ${id}`)).toHaveAttribute('data-task', added.id);
+	await expect(row(list, `Added ${id}`)).not.toHaveAttribute('inert');
 
 	// Backlog (⋯ menu): the row leaves Today at once.
 	const shelve = await hold(page, 'toBacklog');

@@ -19,24 +19,10 @@ export interface Known {
 
 export const KNOWN: readonly Known[] = [
 	{
-		id: 'added-row-twice',
-		rule: 'taps.once',
-		where: /\badd [xy]\b/,
-		story:
-			'A refresh that reads the list after an add was stored, but before its answer is back, shows the new row twice: the stored one and the optimistic one (`tmp-…`). Until the answer arrives.'
-	},
-	{
-		id: 'arrow-applied-twice',
+		id: 'arrow-after-refused-move',
 		rule: 'taps.place',
-		where: /\b(up|down) [a-d]\b/,
+		where: /move d .*, then down a \+ request 0 may be refused/,
 		story:
-			'The same moment with ↑/↓: the data already contains the move and the overlay moves the row once more (`reorder` is relative). Until the next data.'
-	},
-	{
-		id: 'unchecked-row-jumps',
-		rule: 'taps.place',
-		where: /\buncheck a\b/,
-		story:
-			'Home gets its done rows last; unchecking one leaves it below the open rows (`place` keeps its index), and it jumps to its real place when the data arrives.'
+			'↓ passes a row that was only there because of a move the server then refuses: the page shows the row at its old place until the answer, though the server moves it by one. Only the display, and only after a refusal; guessing here would move rows twice in the common case.'
 	}
 ];

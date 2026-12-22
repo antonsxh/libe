@@ -27,7 +27,6 @@
 	import { rowIn } from '#lib/motion.ts';
 	import { rulePreset } from '#lib/recurrence.ts';
 	import { addDays } from '#lib/dates.ts';
-	import { isTempId } from '#lib/optimistic.ts';
 	import { toggleMutation, usePending } from '#lib/pending.svelte.ts';
 
 	/**
@@ -41,14 +40,14 @@
 		task: TaskWithQuest;
 		/** Milliseconds logged to this task via completed sessions. */
 		loggedMs?: number;
-		/** ↑ disabled: first of its list and open/done group (`mergeDayLists`). */
-		first?: boolean;
-		/** ↓ disabled: last of its list and open/done group. */
-		last?: boolean;
+		/** The row ↑ passes, in its list and open/done group (`mergeDayLists`); null = it is the first. */
+		above?: string | null;
+		/** The row ↓ passes; null = it is the last. */
+		below?: string | null;
 		/** Opens the "Time-block…" dialog for this task. */
 		ontimeblock: (task: TaskWithQuest) => void;
 	};
-	let { task, loggedMs = 0, first = false, last = false, ontimeblock }: Props = $props();
+	let { task, loggedMs = 0, above = null, below = null, ontimeblock }: Props = $props();
 
 	const t = useI18n();
 	const timer = useTimer();
@@ -63,10 +62,10 @@
 	/**
 	 * Optimistic (`#lib/pending.svelte.ts`): every tap changes the list at once, the request
 	 * follows; a refused one is undone again. The check pops, the tick draws and the title is
-	 * struck on the tap. A just-added row (temporary id) is inert until the server named it.
+	 * struck on the tap. A just-added row is inert until the server has stored it.
 	 */
 	const pending = usePending();
-	const temp = $derived(isTempId(task.id));
+	const temp = $derived(pending.isNew(task.id));
 	let popping = $state(false);
 	let celebrate = $state(false);
 	const onToggle = pending.enhance(toggleMutation, {
@@ -84,7 +83,10 @@
 			{ ontap: close }
 		);
 	const reorder = (dir: 'up' | 'down', close: () => void) =>
-		pending.enhance(() => [{ type: 'reorder', id: task.id, dir }], { ontap: close });
+		pending.enhance(
+			() => [{ type: 'reorder', id: task.id, dir, past: dir === 'up' ? above : below }],
+			{ ontap: close }
+		);
 
 	/** ▶: start a focus timer for this task (or ask to stop the current one), then open Focus. */
 	async function play(e: MouseEvent) {
@@ -216,14 +218,14 @@
 				<span class="sep" aria-hidden="true"></span>
 				<form method="POST" action={formAction('moveUp')} use:enhance={reorder('up', close)}>
 					<input type="hidden" name="taskId" value={task.id} />
-					<button type="submit" class="item" role="menuitem" disabled={first}>
+					<button type="submit" class="item" role="menuitem" disabled={above === null}>
 						<ArrowUp size={14} />
 						{t.common.moveUp}
 					</button>
 				</form>
 				<form method="POST" action={formAction('moveDown')} use:enhance={reorder('down', close)}>
 					<input type="hidden" name="taskId" value={task.id} />
-					<button type="submit" class="item" role="menuitem" disabled={last}>
+					<button type="submit" class="item" role="menuitem" disabled={below === null}>
 						<ArrowDown size={14} />
 						{t.common.moveDown}
 					</button>

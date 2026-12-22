@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { isUuid } from './ids.ts';
+import { isUuid, newUuid } from './ids.ts';
 
 describe('isUuid', () => {
 	test('accepts UUIDs', () => {
@@ -16,4 +16,10 @@ describe('isUuid', () => {
 		expect(isUuid(null)).toBe(false);
 		expect(isUuid(undefined)).toBe(false);
 	});
+});
+
+test('newUuid: valid and never the same', () => {
+	const made = Array.from({ length: 50 }, newUuid);
+	expect(made.every(isUuid)).toBe(true);
+	expect(new Set(made).size).toBe(50);
 });
