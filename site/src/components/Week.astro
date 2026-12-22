@@ -1,5 +1,5 @@
 ---
-// The hero's picture: a week of logged time, wall to wall. The switch moves the same blocks from
+// A sample week of logged time, wall to wall. The switch moves the same blocks from
 // their days (one column each, by the clock) behind their quests (one row each, end to end, with
 // the budget as a mark). Radios and `:has()` do that without JavaScript; the script only plays it
 // once for a visitor who hasn't touched it.
@@ -113,6 +113,7 @@ const blocks = SESSIONS.map((s, i) => ({
 	}
 
 	.head {
+		padding-top: clamp(28px, 3vw, 44px);
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -182,7 +183,7 @@ const blocks = SESSIONS.map((s, i) => ({
 	.days span {
 		padding: 10px 12px;
 		border-left: 1px solid var(--line);
-		font: 600 1.125rem/1.2 var(--font-display);
+		font: 600 1.125rem/1.2 var(--font-sans);
 	}
 
 	.days span:first-child {
@@ -214,6 +215,7 @@ const blocks = SESSIONS.map((s, i) => ({
 		overflow: hidden;
 		border-radius: 5px;
 		background: var(--c);
+		box-shadow: var(--paper);
 		color: #0b0b0c;
 		container-type: size;
 		transition:
@@ -284,7 +286,7 @@ const blocks = SESSIONS.map((s, i) => ({
 	}
 
 	.quest strong {
-		font: 600 clamp(1.25rem, 2.2vw, 1.875rem) / 1 var(--font-display);
+		font: 600 clamp(1.25rem, 2.2vw, 1.875rem) / 1 var(--font-sans);
 		letter-spacing: -0.02em;
 	}
 

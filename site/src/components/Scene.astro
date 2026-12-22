@@ -1,0 +1,64 @@
+---
+// The paper landscape (scripts/landscape.py) behind the words on it: day or night, wide or, on
+// phones, tall. Decoration, so it has no alt text. Fills its nearest positioned ancestor.
+import { getImage } from 'astro:assets';
+import day from '../assets/landscape-day.webp';
+import dayTall from '../assets/landscape-day-tall.webp';
+import night from '../assets/landscape-night.webp';
+import nightTall from '../assets/landscape-night-tall.webp';
+
+interface Props {
+	time: 'day' | 'night';
+	/** The first thing on the page: load it before anything else. */
+	priority?: boolean;
+	class?: string;
+}
+const { time, priority = false, class: cls } = Astro.props;
+const [wide, tall] = time === 'day' ? [day, dayTall] : [night, nightTall];
+const set = async (src: ImageMetadata, widths: number[]) =>
+	(
+		await Promise.all(
+			widths.map(
+				async (width) =>
+					`${(await getImage({ src, width, format: 'webp', quality: 82 })).src} ${width}w`
+			)
+		)
+	).join(', ');
+---
+
+<picture class={cls}>
+	<source media="(max-width: 700px)" srcset={await set(tall, [540, 810, 1080])} sizes="100vw" />
+	<img
+		src={wide.src}
+		srcset={await set(wide, [1200, 1800, 2400, 2880])}
+		sizes="100vw"
+		width={wide.width}
+		height={wide.height}
+		alt=""
+		loading={priority ? 'eager' : 'lazy'}
+		fetchpriority={priority ? 'high' : 'auto'}
+		decoding="async"
+	/>
+</picture>
+
+<style>
+	picture,
+	img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	img {
+		object-fit: cover;
+		object-position: 50% 100%;
+	}
+
+	/* Tablets: the calm side of the sky, where the words are. */
+	@media (min-width: 701px) and (max-width: 1100px) {
+		img {
+			object-position: 32% 100%;
+		}
+	}
+</style>

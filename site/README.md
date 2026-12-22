@@ -14,9 +14,10 @@ bun run check    # astro check
 
 - `src/i18n/en.ts` is the copy; `de.ts` is typed against it (a missing key fails `check`). Words follow the app.
 - `src/styles/global.css` holds the site's own design tokens; the quest colours and the blue accent are the app's (`tokens.css`).
-- `src/components/Week.astro` is the hero's week; its sessions are in `src/lib/week.ts`, and `week.test.ts` checks the sums the copy names.
+- `src/assets/landscape-*.webp` is the paper landscape (day and night, wide and tall), rendered with Blender by `scripts/landscape.py`; `src/components/Scene.astro` shows it and `Edge.astro` cuts the edges between sections.
+- `src/components/Week.astro` is the sample week; its sessions are in `src/lib/week.ts`, and `week.test.ts` checks the sums the copy names.
 - Screenshots come from `docs/media/` (one source with the README).
-- `public/og.jpg` and `og-de.jpg` are the link preview images; `bun site/scripts/og.ts` (from the repository root) redraws them after the hero title or the sample week changes.
+- `public/og.jpg` and `og-de.jpg` are the link preview images; `bun site/scripts/og.ts` (from the repository root) redraws them after the hero title or the landscape changes.
 - `src/lib/releases.ts` turns release data into the installers the download page offers; its tests run with the repository's `bun run test`.
 
 ## Public address

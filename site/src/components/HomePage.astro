@@ -4,6 +4,8 @@ import Shot from './Shot.astro';
 import Code from './Code.astro';
 import Icon from './Icon.astro';
 import Week from './Week.astro';
+import Scene from './Scene.astro';
+import Edge from './Edge.astro';
 import { loadFeeds } from '../lib/feed.ts';
 import { messages, path, type Locale } from '../i18n/index.ts';
 import { REPO_URL } from '../lib/releases.ts';
@@ -34,56 +36,60 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 	title={t.meta.homeTitle}
 	description={t.meta.homeDescription}
 	jsonLd={jsonLd}
+	ground
 >
 	<section class="hero">
-		<div class="wrap intro">
+		<Scene time="day" priority />
+		<div class="wrap">
 			<h1>{t.hero.title}</h1>
-			<div>
-				<p class="lead">{t.hero.lead}</p>
-				<!-- The visitor's system decides (Base.astro sets html[data-platform] before the first
+			<p class="lead">{t.hero.lead}</p>
+			<!-- The visitor's system decides (Base.astro sets html[data-platform] before the first
 				     paint): a computer gets its download, a phone a link to open on the computer. -->
-				<div class="actions">
-					<a class="btn primary on-computer" href={dl}>
-						<span class="os" data-os="mac">
-							<Icon brand="apple" size={16} />
-							{t.hero.downloadFor.mac}
-						</span>
-						<span class="os" data-os="windows">
-							<Icon brand="windows" size={14} />
-							{t.hero.downloadFor.windows}
-						</span>
-						<span class="os" data-os="linux">
-							<Icon brand="linux" size={16} />
-							{t.hero.downloadFor.linux}
-						</span>
-						<span class="os" data-os="other">
-							{t.hero.download}
-						</span>
-					</a>
-					<button
-						class="btn primary on-phone"
-						type="button"
-						data-share={path(locale)}
-						data-share-title={t.meta.homeTitle}
-						data-copied={t.hero.copied}
-					>
-						<Icon name="arrow-up-right" size={16} />
-						<span data-share-label>{t.hero.share}</span>
-					</button>
-					<a class="btn" href="#self-host">
-						{t.hero.selfHost}
-					</a>
-				</div>
-				<p class="hero-note on-computer">
-					{stable && `libe ${stable.version}. `}
-					{t.hero.note}{' '}
-					<a class="link" href={dl}>
-						{t.hero.otherSystems}
-					</a>
-				</p>
-				<p class="hero-note on-phone">{t.hero.phoneNote}</p>
+			<div class="actions">
+				<a class="btn primary on-computer" href={dl}>
+					<span class="os" data-os="mac">
+						<Icon brand="apple" size={16} />
+						{t.hero.downloadFor.mac}
+					</span>
+					<span class="os" data-os="windows">
+						<Icon brand="windows" size={14} />
+						{t.hero.downloadFor.windows}
+					</span>
+					<span class="os" data-os="linux">
+						<Icon brand="linux" size={16} />
+						{t.hero.downloadFor.linux}
+					</span>
+					<span class="os" data-os="other">
+						{t.hero.download}
+					</span>
+				</a>
+				<button
+					class="btn primary on-phone"
+					type="button"
+					data-share={path(locale)}
+					data-share-title={t.meta.homeTitle}
+					data-copied={t.hero.copied}
+				>
+					<Icon name="arrow-up-right" size={16} />
+					<span data-share-label>{t.hero.share}</span>
+				</button>
+				<a class="btn" href="#self-host">
+					{t.hero.selfHost}
+				</a>
 			</div>
+			<p class="hero-note on-computer">
+				{stable && `libe ${stable.version}. `}
+				{t.hero.note}{' '}
+				<a class="link" href={dl}>
+					{t.hero.otherSystems}
+				</a>
+			</p>
+			<p class="hero-note on-phone">{t.hero.phoneNote}</p>
 		</div>
+	</section>
+
+	<section class="sheet">
+		<Edge />
 		<Week locale={locale} />
 	</section>
 
@@ -129,7 +135,8 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		</div>
 	</section>
 
-	<section class="night focus" id="focus">
+	<section class="sheet night focus" id="focus">
+		<Edge cut={1} />
 		<div class="wrap">
 			<div class="desk" aria-hidden="true">
 				<p class="ftask">
@@ -166,7 +173,8 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		</div>
 	</section>
 
-	<section class="tint" id="plan">
+	<section class="sheet tint" id="plan">
+		<Edge cut={2} />
 		<div class="wrap head">
 			<h2>{t.showcase.plan.title}</h2>
 			<p class="muted">{t.showcase.plan.text}</p>
@@ -191,7 +199,8 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		</figure>
 	</section>
 
-	<section class="lime" id="phone">
+	<section class="sheet lime" id="phone">
+		<Edge cut={4} />
 		<div class="wrap">
 			<div class="pcopy">
 				<h2>{t.phone.title}</h2>
@@ -226,7 +235,8 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		</div>
 	</section>
 
-	<section class="band" id="features">
+	<section class="sheet band" id="features">
+		<Edge cut={6} />
 		<div class="wrap">
 			<h2>{t.features.title}</h2>
 			<ul class="features">
@@ -311,13 +321,10 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		</div>
 	</section>
 
-	<!-- The hero's week again, empty. -->
-	<section class="clean">
-		<div class="cols" aria-hidden="true">
-			{t.week.days.map((d) => (
-				<span>{d}</span>
-			))}
-		</div>
+	<!-- The hero's landscape again, at night. -->
+	<section class="sheet night clean">
+		<Edge cut={7} />
+		<Scene time="night" />
 		<div class="wrap">
 			<h2>{t.cta.title}</h2>
 			<p>{t.cta.text}</p>
@@ -364,25 +371,53 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 </script>
 
 <style>
-	/* ── Hero ── */
-	.intro {
-		display: grid;
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-		align-items: end;
-		gap: 28px clamp(32px, 5vw, 88px);
-		padding-block: clamp(36px, 5vw, 76px) clamp(36px, 4vw, 60px);
+	/* ── Hero: words in the sky of the landscape ── */
+	.hero {
+		position: relative;
+		min-height: clamp(750px, 100svh - 68px, 1400px); /* the bar is 68px */
+		overflow: hidden;
+		background: var(--accent);
+		color: #fff;
+		--focus-ring: #fff;
 	}
 
-	h1 {
-		font-size: clamp(2.875rem, 6.6vw, 6.25rem);
-		letter-spacing: -0.04em;
-		line-height: 0.94;
+	/* Deepens the sky behind the words, so white text keeps its contrast on the paler ring. */
+	.hero::before {
+		content: '';
+		position: absolute;
+		inset: 0 40% 30% 0;
+		z-index: 1;
+		background: rgb(0 40 110 / 0.2);
+		mask:
+			linear-gradient(90deg, #000 72%, transparent) intersect,
+			linear-gradient(#000 78%, transparent);
+	}
+
+	.hero .wrap {
+		z-index: 2;
+	}
+
+	.hero .wrap,
+	.clean .wrap {
+		position: relative;
+	}
+
+	h1,
+	.clean h2 {
+		max-width: 9.2em;
+		padding-top: clamp(36px, 5.4svh, 72px);
+		font-size: clamp(2.75rem, min(6vw, 9.6svh), 6rem);
+		font-weight: 720;
+		letter-spacing: -0.045em;
+		line-height: 0.97;
 	}
 
 	.lead {
-		max-width: 34rem;
-		color: var(--text-2);
-		font-size: clamp(1.0625rem, 1.3vw, 1.1875rem);
+		max-width: 37rem;
+		margin-top: 22px;
+		font-size: clamp(1rem, 1.25vw, 1.125rem);
+		font-weight: 500;
+		text-shadow: 0 1px 3px rgb(0 40 110 / 0.45);
 		line-height: 1.5;
 	}
 
@@ -390,7 +425,27 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
-		margin-top: 28px;
+		margin-top: 26px;
+	}
+
+	/* On the brand's blue the one filled button is white. */
+	.hero .btn {
+		border-color: rgb(255 255 255 / 0.6);
+		color: #fff;
+	}
+
+	.hero .btn:hover {
+		border-color: #fff;
+	}
+
+	.hero .btn.primary {
+		border-color: transparent;
+		background: #fff;
+		color: #0b0b0c;
+	}
+
+	.hero .btn.primary:hover {
+		background: #e6f2ff;
 	}
 
 	/* Computer or phone (html[data-platform] from Base.astro; without it: a computer). */
@@ -426,11 +481,24 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 
 	.hero-note {
 		margin-top: 14px;
-		color: var(--muted);
 		font-size: 0.9375rem;
+		font-weight: 500;
+		text-shadow: 0 1px 3px rgb(0 40 110 / 0.45);
 	}
 
-	/* ── Bands ── */
+	.hero-note .link {
+		color: inherit;
+		text-decoration-color: rgb(255 255 255 / 0.6);
+	}
+
+	/* ── Sheets of paper (Edge.astro cuts their upper edge) ── */
+	.sheet {
+		--sheet: var(--bg);
+		--under: #cddcf0;
+		position: relative;
+		background: var(--sheet);
+	}
+
 	.band {
 		padding-block: var(--band);
 	}
@@ -479,6 +547,7 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		padding: 9px 12px;
 		overflow: hidden;
 		border-radius: 5px;
+		box-shadow: var(--paper);
 		color: #0b0b0c;
 		font-size: 0.875rem;
 		font-weight: 600;
@@ -509,14 +578,14 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 	}
 
 	.fig strong {
-		font: 600 clamp(3.25rem, 5.4vw, 4.75rem) / 0.9 var(--font-display);
+		font: 680 clamp(3.25rem, 5.4vw, 4.75rem) / 0.9 var(--font-sans);
 		letter-spacing: -0.04em;
 		font-variant-numeric: tabular-nums;
 	}
 
 	.fig small {
 		color: var(--muted);
-		font: 600 1.125rem/1.2 var(--font-display);
+		font: 600 1.125rem/1.2 var(--font-sans);
 	}
 
 	.slot,
@@ -603,7 +672,7 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 	/* ── Focus: lights off, one clock ── */
 	.focus {
 		--fleft: 75;
-		overflow: hidden;
+		--under: #142a55;
 	}
 
 	.focus .wrap {
@@ -634,7 +703,7 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 
 	.clock {
 		display: block;
-		font: 600 clamp(6rem, 25vw, 23rem) / 0.86 var(--font-display);
+		font: 640 clamp(6rem, 25vw, 23rem) / 0.86 var(--font-sans);
 		letter-spacing: -0.055em;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
@@ -642,7 +711,7 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 
 	.desk .clock {
 		margin: 0.12em 0 0.16em -0.04em;
-		font-size: clamp(6rem, 27vw, 25rem);
+		font-size: clamp(6rem, 24vw, 21.75rem);
 	}
 
 	.fbar {
@@ -689,7 +758,7 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 
 	.handset .clock {
 		margin: 26px 0 22px;
-		font-size: clamp(4.25rem, 7.2vw, 6.5rem);
+		font-size: clamp(4.25rem, 6.4vw, 5.75rem);
 	}
 
 	.handset .fbar {
@@ -713,7 +782,7 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 	}
 
 	.fbtn:last-child {
-		margin-bottom: 36px;
+		margin-bottom: 88px;
 	}
 
 	@media (max-width: 800px) {
@@ -740,7 +809,8 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 
 	/* ── Plan and Review: screenshots whose ground is the band's ── */
 	.tint {
-		overflow: hidden;
+		--sheet: var(--tint);
+		--under: #c9cede;
 		padding-top: var(--band);
 		background: var(--tint);
 	}
@@ -790,6 +860,10 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		transform: translateY(-19%);
 	}
 
+	#review {
+		padding-bottom: clamp(44px, 5vw, 84px);
+	}
+
 	#review .flat {
 		--inset: 1.066;
 		aspect-ratio: 2000 / 925;
@@ -801,8 +875,8 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 
 	/* ── Phone: out and about on the running quest's colour ── */
 	.lime {
-		overflow: hidden;
-		background: var(--quest-lime);
+		--sheet: var(--quest-lime);
+		--under: #8fb82f;
 	}
 
 	.lime .wrap {
@@ -842,6 +916,7 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		align-self: end;
 		gap: clamp(12px, 2vw, 28px);
 		height: clamp(420px, 48vw, 640px);
+		overflow: hidden;
 	}
 
 	.phones figure {
@@ -984,39 +1059,14 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		line-height: 1.6;
 	}
 
-	/* ── A clean week ── */
+	/* ── The end of the day ── */
 	.clean {
-		position: relative;
-		border-top: 1px solid var(--line);
-	}
-
-	.cols {
-		position: absolute;
-		inset: 0;
-		display: grid;
-		grid-template-columns: repeat(7, 1fr);
-	}
-
-	.cols span {
-		padding: 10px 12px;
-		border-left: 1px solid var(--line);
-		background: linear-gradient(var(--line) 1px, transparent 1px) 0 41px / 100% 78px;
-		font: 600 1.125rem/1.2 var(--font-display);
-	}
-
-	.cols span:first-child {
-		border-left: 0;
-	}
-
-	.clean .wrap {
-		position: relative;
-		padding-block: clamp(110px, 13vw, 196px) var(--band);
+		--under: #1c3a70;
+		min-height: clamp(620px, 52vw, 900px);
 	}
 
 	.clean h2 {
-		font-size: clamp(2.875rem, 6.6vw, 6.25rem);
-		letter-spacing: -0.04em;
-		line-height: 0.94;
+		padding-top: clamp(56px, 7vw, 104px);
 	}
 
 	.clean p {
@@ -1024,13 +1074,7 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 		font-size: 1.125rem;
 	}
 
-	/* The outline button stands on grid lines. */
-	.clean .btn:not(.primary) {
-		background: var(--bg);
-	}
-
 	@media (max-width: 900px) {
-		.intro,
 		.head,
 		.host,
 		.faq,
@@ -1100,10 +1144,15 @@ const jsonLd = [softwareApplication(locale, t, stable), faqPage(t)];
 			gap: 28px 18px;
 		}
 
-		.cols span {
-			padding: 8px 0;
-			text-align: center;
-			font-size: 1rem;
+		/* Room for the landscape below the words. */
+		.hero {
+			min-height: 0;
+			padding-bottom: 100vw;
+		}
+
+		.clean {
+			min-height: 0;
+			padding-bottom: 100vw;
 		}
 	}
 </style>

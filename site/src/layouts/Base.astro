@@ -1,10 +1,9 @@
 ---
 import '@fontsource-variable/geist';
-import '@fontsource-variable/familjen-grotesk';
-import familjenLatin from '@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2?url';
 import geistLatin from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
+import Edge from '../components/Edge.astro';
 import LanguageMenu from '../components/LanguageMenu.astro';
 import { messages, otherLocale, path, type Locale } from '../i18n/index.ts';
 import { REPO_URL, RELEASES_URL, detectPlatform } from '../lib/releases.ts';
@@ -18,8 +17,10 @@ interface Props {
 	description: string;
 	/** schema.org data for this page (src/lib/schema.ts). */
 	jsonLd?: object[];
+	/** The page ends in the landscape: the footer is its ground, without an edge of its own. */
+	ground?: boolean;
 }
-const { locale, page, title, description, jsonLd = [] } = Astro.props;
+const { locale, page, title, description, jsonLd = [], ground = false } = Astro.props;
 const t = messages(locale);
 const other = otherLocale(locale);
 const home = path(locale);
@@ -67,9 +68,7 @@ const og = { src: absolute(locale === 'en' ? '/og.jpg' : `/og-${locale}.jpg`), a
 			<script type="application/ld+json" set:html={JSON.stringify(data)} />
 		))}
 		<script is:inline set:html={platformScript} />
-		{[familjenLatin, geistLatin].map((href) => (
-			<link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
-		))}
+		<link rel="preload" href={geistLatin} as="font" type="font/woff2" crossorigin />
 		{locale === 'en' && <script is:inline>
 			// German browsers get the German page, unless the visitor picked a language.
 			try {
@@ -143,11 +142,12 @@ const og = { src: absolute(locale === 'en' ? '/og.jpg' : `/og-${locale}.jpg`), a
 			<slot />
 		</main>
 
-		<footer>
+		<footer class="night">
+			{!ground && <Edge cut={3} />}
 			<div class="wrap foot">
 				<div class="foot-brand">
 					<Logo size={26} bare />
-					<span class="muted">{t.footer.note}</span>
+					<span>{t.footer.note}</span>
 				</div>
 				<ul>
 					<li>
@@ -237,7 +237,7 @@ const og = { src: absolute(locale === 'en' ? '/og.jpg' : `/og-${locale}.jpg`), a
 		align-items: center;
 		gap: 4px;
 		margin-left: -7px;
-		font: 600 1.5rem/1 var(--font-display);
+		font: 680 1.4375rem/1 var(--font-sans);
 		letter-spacing: -0.02em;
 	}
 
@@ -349,8 +349,11 @@ const og = { src: absolute(locale === 'en' ? '/og.jpg' : `/og-${locale}.jpg`), a
 		}
 	}
 
-	footer {
-		border-top: 1px solid var(--line);
+	footer.night {
+		--sheet: var(--ground);
+		--under: #17603a;
+		position: relative;
+		background: var(--ground);
 		padding-block: 32px calc(32px + env(safe-area-inset-bottom, 0px));
 		font-size: 0.875rem;
 	}
@@ -379,7 +382,7 @@ const og = { src: absolute(locale === 'en' ? '/og.jpg' : `/og-${locale}.jpg`), a
 	}
 
 	.foot a {
-		color: var(--muted);
+		color: var(--text-2);
 		transition: color var(--dur) var(--ease);
 	}
 

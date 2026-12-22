@@ -1,5 +1,5 @@
 /**
- * The sample week in the hero (src/components/Week.astro): twelve sessions that lie on their day
+ * The sample week on the home page (src/components/Week.astro): twelve sessions that lie on their day
  * and time, or end to end behind their quest. Titles and quest names are in the i18n files, in
  * the same order. `week.test.ts` holds the sums the copy names (19 hours, 11 of 10, …).
  */

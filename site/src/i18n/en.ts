@@ -34,7 +34,7 @@ export const en = {
 			'Weekly review showing quest hours against weekly targets, daily totals, and hours per quest against its budget',
 		phoneHome: 'Home screen on iPhone with the next task and bottom tab bar',
 		phoneReview: 'Quarterly review on iPhone showing weekly hours per quest',
-		og: 'libe headline "Build your week around a few real goals." above a week of coloured time blocks'
+		og: 'libe headline "Build your week around a few real goals." over a paper landscape with four flags'
 	},
 	hero: {
 		title: 'Build your week around a few real goals.',
@@ -52,7 +52,7 @@ export const en = {
 		copied: 'Link copied',
 		phoneNote: 'Set up libe on a computer first, then open it in your phone browser.'
 	},
-	/** The hero's sample week (src/lib/week.ts holds its times and colours, in the same order). */
+	/** The sample week (src/lib/week.ts holds its times and colours, in the same order). */
 	week: {
 		view: 'Show the week by',
 		byDay: 'By day',

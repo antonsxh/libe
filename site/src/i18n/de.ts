@@ -37,7 +37,7 @@ export const de: Messages = {
 			'Wochenrückblick mit Quest-Stunden gegen das Wochenziel, Tageswerten und Stunden pro Quest gegen das Budget',
 		phoneHome: 'Startseite auf dem iPhone mit nächster Aufgabe und unterer Tab-Leiste',
 		phoneReview: 'Quartalsrückblick auf dem iPhone mit wöchentlichen Stunden pro Quest',
-		og: 'libe Titel "Bau deine Woche um ein paar echte Ziele auf." über einer Woche aus farbigen Zeitblöcken'
+		og: 'libe Titel "Bau deine Woche um ein paar echte Ziele auf." über einer Papierlandschaft mit vier Fahnen'
 	},
 	hero: {
 		title: 'Bau deine Woche um ein paar echte Ziele auf.',

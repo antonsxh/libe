@@ -1,8 +1,8 @@
 /*
- * The site's own look around the app's colours: a white ground, the quest colours as large flat
- * fields (they always mean hours of a quest), Familjen Grotesk for titles and figures, Geist for
- * reading. Blue is the app's accent: the primary action and the running timer. `.night` turns a
- * part of the page dark (Focus, terminals, the download page on Nightly).
+ * The site wears libe's brand in cut paper: the blue of the logo as the sky, the quest colours as
+ * hills and time blocks, white and black (the app's two themes) as the sheets in between, Geist
+ * throughout. The page runs from day to night. `.night` turns a part of it dark (Focus,
+ * terminals, the end of the page, the download page on Nightly).
  */
 :root {
 	color-scheme: light;
@@ -21,6 +21,7 @@
 	--accent: #0071e3;
 	--accent-hover: #0062c4;
 	--accent-text: #0062c4;
+	--ground: #0c4025; /* the landscape's front hill at night: the footer */
 	--focus-ring: #0071e3;
 	--success: #1a7f37;
 
@@ -30,7 +31,9 @@
 	--quest-orange: #ff9230;
 	--quest-green: #30d158;
 
-	--font-display: 'Familjen Grotesk Variable', 'Geist Variable', ui-sans-serif, sans-serif;
+	--paper:
+		0 1px 1px rgb(0 0 0 / 0.16), 0 3px 7px rgb(0 0 0 / 0.16); /* a strip of paper on a sheet */
+
 	--font-sans:
 		'Geist Variable', Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
@@ -130,14 +133,13 @@ h3 {
 
 h1,
 h2 {
-	font-family: var(--font-display);
-	font-weight: 600;
-	letter-spacing: -0.03em;
+	font-weight: 680;
+	letter-spacing: -0.045em;
 	line-height: 1;
 }
 
 h2 {
-	font-size: clamp(2.25rem, 5vw, 4rem);
+	font-size: clamp(2.125rem, 4.5vw, 3.625rem);
 }
 
 h3 {
