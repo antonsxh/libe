@@ -128,6 +128,26 @@ export const BUGS: readonly Bug[] = [
 		where: /hands off/
 	},
 	{
+		id: 'answer-interrupts-typing',
+		story: 'An answer is applied while someone types: the field loses its focus half-typed.',
+		file: 'src/lib/autosave.svelte.ts',
+		find: 'if (typing) waiting = apply;\n\t\t\telse await apply();',
+		replace: 'await apply();',
+		world: 'saves',
+		rule: 'saves.focus',
+		where: /./
+	},
+	{
+		id: 'data-replaces-text',
+		story: 'New page data overwrites the text someone is typing.',
+		file: 'src/lib/autosave.svelte.ts',
+		find: 'if (!field.isConnected || field.value === text) continue;',
+		replace: 'continue;',
+		world: 'saves',
+		rule: 'saves.typed',
+		where: /a refresh/
+	},
+	{
 		id: 'session-not-locked',
 		story: 'The active session is read without a lock: a pause brings a stopped timer back.',
 		file: TIMER,

@@ -40,20 +40,6 @@ export const KNOWN: readonly Known[] = [
 			'Home gets its done rows last; unchecking one leaves it below the open rows (`place` keeps its index), and it jumps to its real place when the data arrives.'
 	},
 	{
-		id: 'autosave-drops-text',
-		rule: 'saves.last',
-		where: /then (?!.*hands off)/,
-		story:
-			'Text typed while a save runs is lost if the field is left while the answer is being applied: `createAutosave` sets `edited = false` when the answer arrives, so `commit()` ignores the change.'
-	},
-	{
-		id: 'refresh-overwrites-typing',
-		rule: 'saves.typed',
-		where: /then |a refresh/,
-		story:
-			'New page data writes the stored value into a field someone is typing in (`value={…}` of a `$derived` that follows the data).'
-	},
-	{
 		id: 'deleted-occurrence-returns',
 		rule: 'server.serial',
 		where: /open Plan ∥ (delete the repeating task|stop repeating)/,

@@ -22,6 +22,8 @@ export interface SavesState {
 	/** The field's text when the person last left it. */
 	left: string;
 	stored: string;
+	/** An answer that came while someone was typing took the focus away. */
+	interrupted: boolean;
 	/** Saves on their way. */
 	inFlight: number;
 }
@@ -40,6 +42,13 @@ export const SAVES_RULES: Rule<SavesState>[] = [
 		says: '□ |inFlight| ≤ 1',
 		means: 'Saves of one form never overlap, so an old one cannot overwrite a newer one.',
 		holds: (s) => s.inFlight <= 1
+	},
+	{
+		id: 'saves.focus',
+		when: 'always',
+		says: '□ ∀ a ∈ answers: typing(arrival(a)) ⇒ ¬blurs(a)',
+		means: 'An answer that arrives while someone is typing leaves them in the field.',
+		holds: (s) => !s.interrupted
 	},
 	{
 		id: 'saves.typed',
@@ -94,13 +103,29 @@ export function savesWorld(setup: SavesSetup): () => World {
 		let refreshed = !setup.refresh;
 		/** The field's text at its last `change` (the browser fires one only for a new text). */
 		let changed = '';
+		let interrupted = false;
 		const saves: { text: string; state: 'sent' | 'stored'; answer: () => void }[] = [];
 		const loads: Load[] = [];
 		let newest: Load | null = null;
 
 		// A form with one text field, as far as the autosave looks at it.
 		const on: Record<string, (e: unknown) => void> = {};
-		const input = { tagName: 'INPUT', type: 'text', name: 'name' };
+		const input = {
+			tagName: 'INPUT',
+			type: 'text',
+			name: 'name',
+			isConnected: true,
+			selectionStart: 0,
+			setSelectionRange: () => {},
+			get value() {
+				return field;
+			},
+			set value(text: string) {
+				// A text set by a script is no change the browser tells anyone about.
+				field = changed = text;
+			},
+			dispatchEvent: (e: Event) => on[e.type]({ target: input })
+		};
 		const form = {
 			addEventListener: (type: string, listener: (e: unknown) => void) => (on[type] = listener),
 			removeEventListener: () => {},
@@ -118,6 +143,12 @@ export function savesWorld(setup: SavesSetup): () => World {
 			changed = field;
 			on.change({ target: input });
 		};
+		const leave = () => {
+			typing = null;
+			left = field;
+			change();
+			on.focusout({ target: input });
+		};
 
 		env.refreshAll = async () => {
 			const fresh = await new Promise<string | null>((show) => {
@@ -125,9 +156,8 @@ export function savesWorld(setup: SavesSetup): () => World {
 				loads.push(newest);
 			});
 			if (fresh === null) return;
-			field = fresh;
-			// Kit resets the focus after an update: a focused field is blurred.
-			if (typing !== null) change();
+			input.value = fresh;
+			save.keep(); // its `$effect` on the page's data
 		};
 
 		const save = createAutosave();
@@ -139,10 +169,27 @@ export function savesWorld(setup: SavesSetup): () => World {
 				formData: new FormData()
 			} as never) as unknown as (o: unknown) => Promise<void>;
 			await new Promise<void>((answer) => saves.push({ text, state: 'sent', answer }));
-			await callback({ result: { type: 'success' }, update: () => env.refreshAll() });
+			const during = typing;
+			await callback({
+				result: { type: 'success' },
+				update: async (o: { refreshAll?: boolean }) => {
+					if (o.refreshAll ?? true) await env.refreshAll();
+					// Kit resets the focus after an answer: a focused field is left.
+					if (typing === null) return;
+					if (typing === during) interrupted = true;
+					leave();
+				}
+			});
 		}
 
-		const state = (): SavesState => ({ field, typing, left, stored, inFlight: saves.length });
+		const state = (): SavesState => ({
+			field,
+			typing,
+			left,
+			stored,
+			interrupted,
+			inFlight: saves.length
+		});
 
 		return {
 			enabled() {
@@ -164,9 +211,7 @@ export function savesWorld(setup: SavesSetup): () => World {
 					field = typing = setup.texts[typed++];
 					on.input({ target: input });
 				} else if (event === 'leave the field') {
-					typing = null;
-					left = field;
-					change();
+					leave();
 				} else if (event.startsWith('page')) {
 					refreshed = true;
 					void env.refreshAll();

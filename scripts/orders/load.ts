@@ -54,6 +54,7 @@ plugin({
 			tick: async () => {},
 			untrack: (read: () => unknown) => read()
 		});
+		stub('$app/state', { page: { data: {} } });
 		stub('$app/navigation', { refreshAll: () => env.refreshAll() });
 
 		build.onLoad({ filter: /\.svelte\.ts$/ }, async ({ path }) => {
