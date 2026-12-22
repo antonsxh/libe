@@ -14,7 +14,8 @@ import { jobFailed, jobOk } from '#lib/server/job-health.ts';
 const INTERVAL_MS = 60_000;
 
 interface Scheduler {
-	stop(): void;
+	/** No further passes; resolves once a running one is done. */
+	stop(): Promise<void>;
 	kick(): void;
 }
 
@@ -26,11 +27,13 @@ type Global = typeof globalThis & { [KEY]?: Scheduler };
 export function startWebhookScheduler(): void {
 	if (building) return;
 	const g = globalThis as Global;
-	g[KEY]?.stop();
+	void g[KEY]?.stop();
 
 	let running: Promise<void> | null = null;
 	let again = false;
+	let stopped = false;
 	const pass = () => {
+		if (stopped) return;
 		if (running) {
 			again = true;
 			return;
@@ -50,12 +53,19 @@ export function startWebhookScheduler(): void {
 
 	const interval = setInterval(pass, INTERVAL_MS);
 	g[KEY] = {
-		stop() {
+		async stop() {
+			stopped = true;
 			clearInterval(interval);
+			await running;
 		},
 		kick: pass
 	};
 	pass();
+}
+
+/** The server stops: resolves once a running pass is done. */
+export async function stopWebhookScheduler(): Promise<void> {
+	await (globalThis as Global)[KEY]?.stop();
 }
 
 /** Run a pass now (after Settings → Labs changes); a no-op before the scheduler started. */

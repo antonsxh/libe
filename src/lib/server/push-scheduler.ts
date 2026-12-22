@@ -23,7 +23,8 @@ import { claimEvent, hasSubscriptions, sendTimerPush } from '#lib/server/push.ts
 import { jobFailed, jobOk } from '#lib/server/job-health.ts';
 
 interface Scheduler {
-	stop(): void;
+	/** No further checks; resolves once a running check and pushes being sent are done. */
+	stop(): Promise<void>;
 }
 
 // Survives module re-evaluation in dev (HMR): a reload stops the old instance first.
@@ -34,8 +35,15 @@ type Global = typeof globalThis & { [KEY]?: Scheduler };
 export function startPushScheduler(): void {
 	if (building) return;
 	const g = globalThis as Global;
-	g[KEY]?.stop();
+	void g[KEY]?.stop();
 
+	let stopped = false;
+	/** A check or a push under way: a stopping server waits for them. */
+	const running = new Set<Promise<void>>();
+	const track = (work: Promise<void>) => {
+		running.add(work);
+		void work.finally(() => running.delete(work));
+	};
 	let timeout: ReturnType<typeof setTimeout> | null = null;
 	/** Key of the event the current timeout waits for (a second due check → retry pacing). */
 	let armedKey: string | null = null;
@@ -44,7 +52,7 @@ export function startPushScheduler(): void {
 
 	const deliver = (event: PushEvent) => {
 		if (event.key === sentKey) return;
-		void (async () => {
+		const send = async () => {
 			// Claim first, even with nobody subscribed: a device that subscribes later must not
 			// get this (by then stale) event on the next timer change.
 			const claimed = await claimEvent(event.key);
@@ -52,10 +60,12 @@ export function startPushScheduler(): void {
 			if (!claimed || !(await hasSubscriptions())) return;
 			await sendTimerPush(event);
 			jobOk('push');
-		})().catch((err) => jobFailed('push', err, 'push: timer notification failed'));
+		};
+		track(send().catch((err) => jobFailed('push', err, 'push: timer notification failed')));
 	};
 
-	const check = async () => {
+	const check = () => track(checkNow());
+	const checkNow = async () => {
 		timeout = null;
 		try {
 			// Rolls a pomodoro run over (→ publishPhaseEnd + publishTimer → re-armed below).
@@ -64,13 +74,14 @@ export function startPushScheduler(): void {
 		} catch (err) {
 			// Never stops the scheduler: retry in 30 s (logged once per failure streak).
 			jobFailed('push', err, 'push: timer check failed');
-			timeout = setTimeout(check, 30_000);
+			if (!stopped) timeout = setTimeout(check, 30_000);
 		}
 	};
 
 	function arm(snapshot: TimerSnapshot): void {
 		if (timeout) clearTimeout(timeout);
 		timeout = null;
+		if (stopped) return;
 		const event = nextPushEvent(snapshot);
 		if (!event) {
 			armedKey = null;
@@ -91,13 +102,24 @@ export function startPushScheduler(): void {
 	const offTimer = subscribeTimer(arm);
 	const offPhase = subscribePhaseEnd(deliver);
 	g[KEY] = {
-		stop() {
+		async stop() {
+			stopped = true;
 			offTimer();
-			offPhase();
 			if (timeout) clearTimeout(timeout);
 			timeout = null;
+			// A check may still announce a phase end; that push is waited for as well.
+			while (running.size > 0) await Promise.all(running);
+			offPhase();
 		}
 	};
 	// Re-arm from the DB: rolls over what ended while the server was down (sent if not yet).
-	void check();
+	check();
+}
+
+/**
+ * The server stops: no further checks (the next start sends what becomes due meanwhile).
+ * Resolves once what is under way is done.
+ */
+export async function stopPushScheduler(): Promise<void> {
+	await (globalThis as Global)[KEY]?.stop();
 }

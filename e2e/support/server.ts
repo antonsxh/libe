@@ -51,7 +51,23 @@ export class AppServer {
 		throw new Error(`app server on :${this.port} did not come up:\n${this.#log.join('')}`);
 	}
 
-	/** Kill the process (like a crash: open SSE streams would delay a graceful stop). */
+	/**
+	 * Ask the process to stop, like `docker stop` does. Resolves with its exit code (null = it
+	 * had to be killed after `graceMs`).
+	 */
+	async terminate(graceMs: number): Promise<number | null> {
+		const proc = this.#proc;
+		if (!proc) throw new Error('server not running');
+		const exited = new Promise<number | null>((r) => proc.once('exit', (code) => r(code)));
+		const kill = setTimeout(() => proc.kill('SIGKILL'), graceMs);
+		proc.kill('SIGTERM');
+		const code = await exited;
+		clearTimeout(kill);
+		this.#proc = null;
+		return code;
+	}
+
+	/** Kill the process (like a crash). */
 	async stop(): Promise<void> {
 		const proc = this.#proc;
 		if (!proc) return;

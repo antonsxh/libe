@@ -15,4 +15,7 @@ if (!DATABASE_URL && !building) {
 const client = postgres(DATABASE_URL ?? 'postgres://build-time-placeholder', { max: 10 });
 
 export const db = drizzle(client, { schema });
+
+/** Server stop: let running queries finish (at most `timeoutSec`), then close the pool. */
+export const closeDb = (timeoutSec: number): Promise<void> => client.end({ timeout: timeoutSec });
 export { schema };
