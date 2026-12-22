@@ -425,7 +425,8 @@ async fn app_reconnect(app: AppHandle, state: State<'_, App>) -> Result<bool, ()
     let Some(creds) = state.creds().filter(|_| reconnect_allowed(last, now)) else {
         return Ok(false);
     };
-    match server::check(&server::fresh_client(), &creds.server, &creds.token).await {
+    let http = server::fresh_client(&app.package_info().version);
+    match server::check(&http, &creds.server, &creds.token).await {
         server::Session::Unreachable(_) => Ok(false),
         // Signed out: the restart's start takes it to the pairing page.
         server::Session::Valid | server::Session::SignedOut => {
@@ -643,7 +644,7 @@ pub fn run() {
                 allow_server_commands(app.handle(), &server_origins, &c.server);
             }
             app.manage(App {
-                http: server::client(),
+                http: server::client(&app.package_info().version),
                 last_server: Mutex::new(creds.as_ref().map(|c| c.server.clone())),
                 change_server: AtomicBool::new(false),
                 creds: Mutex::new(creds),
@@ -682,7 +683,7 @@ pub fn run() {
             let _ = window;
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(updates::context())
         .expect("error while building libe")
         .run(|app, event| {
             if let RunEvent::Exit = event {

@@ -19,6 +19,8 @@
 //! - **Nix builds** (`LIBE_DISTRIBUTION=nix` at compile time, set by `nix/libe-desktop.nix`)
 //!   never check, download or switch tracks: they live in the read-only Nix store and update
 //!   with the flake input (`channel/stable` or `channel/nightly`). Settings explains that.
+//!   They are compiled as 0.0.0 and told their version at runtime (`LIBE_VERSION`), so a
+//!   release that leaves the client alone needs no new build.
 //!
 //! Debug builds only check when `LIBE_UPDATER_FEED` (base URL holding `<track>.json`) is set;
 //! `LIBE_UPDATER_PUBKEY` replaces the public key there, and `LIBE_DISTRIBUTION` (runtime) the
@@ -70,6 +72,15 @@ impl Distribution {
     /// Whether the app checks, downloads and installs updates itself.
     pub fn updates_itself(self) -> bool {
         self == Distribution::Installer
+    }
+
+    /// The version of a Nix build: `LIBE_VERSION`, set by the package's wrapper. Everyone else
+    /// reports the compiled one (`None`), whatever the environment says.
+    fn runtime_version(self, raw: Option<&str>) -> Option<semver::Version> {
+        match self {
+            Distribution::Nix => semver::Version::parse(raw?).ok(),
+            Distribution::Installer => None,
+        }
     }
 
     /// Who updates this app instead of the app itself (`UpdateState::managed_by`).
@@ -251,6 +262,16 @@ impl Updates {
             inner.phase = phase;
         }
     }
+}
+
+/// Tauri's context with the version this build reports (`app.package_info()`).
+pub fn context() -> tauri::Context {
+    let mut context = tauri::generate_context!();
+    let raw = std::env::var("LIBE_VERSION").ok();
+    if let Some(version) = Distribution::current().runtime_version(raw.as_deref()) {
+        context.package_info_mut().version = version;
+    }
+    context
 }
 
 fn now_ms() -> u64 {
@@ -660,8 +681,19 @@ mod tests {
     }
 
     #[test]
+    fn only_nix_builds_take_their_version_from_the_environment() {
+        let nightly = "0.3.2-nightly.20261222.170";
+        let nix = |raw| Distribution::Nix.runtime_version(raw);
+        assert_eq!(nix(Some(nightly)), Some(v(nightly)));
+        assert_eq!(nix(Some("0.3.1+src.1a2b3c4")), Some(v("0.3.1+src.1a2b3c4")));
+        assert_eq!(nix(Some("latest")), None);
+        assert_eq!(nix(None), None);
+        assert_eq!(Distribution::Installer.runtime_version(Some(nightly)), None);
+    }
+
+    #[test]
     fn nix_versions_of_unreleased_commits_are_valid_and_count_as_stable() {
-        // flake.nix: `<committed version>+src.<7 characters of the source's store hash>`
+        // flake.nix: `<committed version>+src.<7 characters naming the client source>`
         for raw in ["0.2.0+src.1a2b3c4", "0.0.0+src.0z9yx8w"] {
             let version = v(raw);
             assert_eq!(version.to_string(), raw);

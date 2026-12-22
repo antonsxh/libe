@@ -479,7 +479,13 @@ const invoke = (d: WebDriver, cmd: string, args: Record<string, unknown> = {}) =
 test('a Nix build never updates itself; Settings points to the flake input instead', async () => {
 	// Same debug binary, run as a Nix build (`LIBE_DISTRIBUTION` is a compile-time marker in
 	// release builds; debug builds also read it at runtime).
-	nixDriver = await startDriver(DRIVER_PORT + 2, { ...driverEnv, LIBE_DISTRIBUTION: 'nix' });
+	// Its version comes from the package's wrapper (`LIBE_VERSION`), not from the binary.
+	const version = '9.8.7-nightly.20261222.1';
+	nixDriver = await startDriver(DRIVER_PORT + 2, {
+		...driverEnv,
+		LIBE_DISTRIBUTION: 'nix',
+		LIBE_VERSION: version
+	});
 	const d = await launch(DRIVER_PORT + 2);
 	await visible(d, 'view-pair'); // the previous test removed the credentials
 	const server = await d.findElement(By.id('server'));
@@ -499,6 +505,7 @@ test('a Nix build never updates itself; Settings points to the flake input inste
 	// never starts, the track can't change.
 	const checked = await invoke(d, 'update_check');
 	expect(checked.ok).toMatchObject({
+		version,
 		managedBy: 'nix',
 		phase: { kind: 'unavailable', code: 'nixManaged' }
 	});

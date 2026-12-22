@@ -472,8 +472,9 @@ jobs:
           nix build .#packages.${{ matrix.system }}.desktop -L
           test -x result/bin/libe
           test -f result/share/applications/libe.desktop
-          # the version Settings shows is compiled into the binary
-          grep -aqF "$VERSION" result/bin/.libe-wrapped
+          # the version Settings shows: in the wrapper (nix/libe-desktop.nix), or, for a commit
+          # from before it, compiled into the binary
+          grep -raqF "$VERSION" result/bin/
           nix path-info -Sh ./result # closure size
 
       - name: Push to Cachix
@@ -550,9 +551,7 @@ jobs:
           gh release edit "$TAG" --notes-file notes.md
 
   # Stable only: the version files on main now name the released version, so the next
-  # nightlies preview the patch after it. With them goes `nix/stable-source.json` (see flake.nix):
-  # while main's client source is exactly the released one, main builds the release's Nix
-  # derivation and CI substitutes it instead of compiling it again (~7 min).
+  # nightlies preview the patch after it.
   finalize:
     name: Bump version on main
     needs: [plan, release]
@@ -565,47 +564,20 @@ jobs:
       pushed: ${{ steps.bump.outputs.pushed }}
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      NIX_TRACK: ${{ needs.plan.outputs.nix_track }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: main
 
-      # The released commit: its source plus the version files is what the `nix` job builds.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.NIX_TRACK != ''
-        with:
-          ref: ${{ needs.plan.outputs.ref }}
-          path: released
-          persist-credentials: false
-
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: main/package.json
-
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-        if: env.NIX_TRACK != ''
-
-      # Evaluation only (the store hash of the source, like `nix-commit` + flake.nix), no build.
-      - name: Source of the release's Nix build
-        id: source
-        if: env.NIX_TRACK != ''
-        working-directory: released
-        run: |
-          if [ ! -f flake.nix ]; then
-            echo "The released commit has no flake.nix: no Nix build to reuse."
-            exit 0
-          fi
-          bun ../main/scripts/release.ts set-version "$VERSION"
-          src="$(nix eval --raw .#packages.x86_64-linux.desktop.src)"
-          echo "source=$(basename "$src" | cut -c1-32)" >> "$GITHUB_OUTPUT"
 
       - name: Commit and push
         id: bump
         working-directory: main
         env:
-          SOURCE: ${{ steps.source.outputs.source }}
           BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           current="$(jq -r .version package.json)"
@@ -614,10 +586,6 @@ jobs:
             exit 0
           fi
           bun scripts/release.ts set-version "$VERSION"
-          if [ -n "$SOURCE" ]; then
-            bun scripts/release.ts nix-stable-source "$VERSION" "$SOURCE"
-            git add nix/stable-source.json
-          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -am "chore(release): v$VERSION"
@@ -631,7 +599,7 @@ jobs:
   # The bump is a new, unchecked commit on main, and pushes with GITHUB_TOKEN start no
   # workflows: dispatch CI for it (checks it and pushes main's Nix package, see checks.yml). Its
   # completion is no `push` run, so it starts no nightly gate. It waits for the release's Nix
-  # builds: once they are in the cache, CI's Nix job substitutes the package (finalize).
+  # builds: once they are in the cache, CI's Nix job substitutes the compiled app.
   ci-main:
     name: Run CI on main
     needs: [plan, finalize, nix]

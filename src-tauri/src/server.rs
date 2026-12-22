@@ -57,9 +57,9 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The start-up check (`check`) is a tiny request; a server that takes longer is as good as down.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(8);
 
-pub fn client() -> reqwest::Client {
+pub fn client(version: &semver::Version) -> reqwest::Client {
     reqwest::Client::builder()
-        .user_agent(concat!("libe-desktop/", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("libe-desktop/{version}"))
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(Duration::from_secs(15))
         .build()
@@ -68,9 +68,9 @@ pub fn client() -> reqwest::Client {
 
 /// A client that keeps no idle connections: its check always opens a new one, so a connection
 /// that died with the network can't make a reachable server look down.
-pub fn fresh_client() -> reqwest::Client {
+pub fn fresh_client(version: &semver::Version) -> reqwest::Client {
     reqwest::Client::builder()
-        .user_agent(concat!("libe-desktop/", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("libe-desktop/{version}"))
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(Duration::from_secs(15))
         .pool_max_idle_per_host(0)

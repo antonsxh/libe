@@ -221,9 +221,9 @@ jobs:
         run: cargo test --locked
 
   # The NixOS package of the desktop app (flake.nix, docs/NIXOS.md), built exactly as releases
-  # build it. Unreleased builds are versioned by their source (`+src.<hash>`), so a commit that
-  # leaves `src-tauri/` alone has the same derivation as main and substitutes it from
-  # libe.cachix.org instead of compiling (~6 min). Only pushes to main write to the cache (PRs
+  # build it. The compiled app has no version in it (nix/source.nix), so a commit that leaves
+  # `src-tauri/` alone has the same derivation as main and substitutes it from libe.cachix.org
+  # instead of compiling (~5 min). Only pushes to main write to the cache (PRs
   # and forks never get the token); release.yml pushes the releases. As part of this file it
   # gates nightlies like every check.
   nix:
@@ -259,12 +259,33 @@ jobs:
           test -x result/bin/libe
           test -f result/share/applications/libe.desktop
           ls result/share/icons/hicolor/*/apps/libe.png
-          # the version Settings shows is compiled into the binary
+          # the version Settings shows: set by the wrapper, read by the binary
           version=$(nix eval --raw .#desktop.version)
           echo "$version"
-          grep -aqF "$version" result/bin/.libe-wrapped
-          grep -q GIO_EXTRA_MODULES result/bin/libe
+          grep -qF "$version" result/bin/libe
+          app=$(nix eval --raw .#desktop.unwrapped)
+          grep -aqF LIBE_VERSION "$app/bin/.libe-wrapped"
+          grep -q GIO_EXTRA_MODULES "$app/bin/libe"
           nix path-info -Sh ./result # closure size
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      # Otherwise every nightly would compile the app again, on both architectures.
+      - name: A new version compiles nothing
+        run: |
+          for system in x86_64-linux aarch64-linux; do
+            nix eval --raw ".#packages.$system.desktop.unwrapped.drvPath" >> before; echo >> before
+          done
+          bun scripts/release.ts set-version 99.98.97
+          nix eval --raw .#desktop.version | grep -F 99.98.97; echo
+          for system in x86_64-linux aarch64-linux; do
+            nix eval --raw ".#packages.$system.desktop.unwrapped.drvPath" >> after; echo >> after
+          done
+          git checkout -- .
+          diff before after
+          rm before after
 
       # Only the package (paths on cache.nixos.org are skipped), only from CI on main (pushes,
       # and the dispatch release.yml starts after a version bump): not for PRs, not when

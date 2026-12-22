@@ -63,7 +63,9 @@ and the session exchange is a same-origin `fetch` in the webview.
   `unavailable` with code `nixManaged`, `update_state` reports `managedBy: "nix"`, no check is
   scheduled, `update_check` does nothing and `update_set_track` fails ("Updates of this app are
   managed by Nix."). Settings → Desktop app then hides the check button and the tracks and
-  explains `nix flake update libe` / the `channel/stable` and `channel/nightly` inputs.
+  explains `nix flake update libe` / the `channel/stable` and `channel/nightly` inputs. The
+  binary is compiled as 0.0.0; the package's wrapper sets `LIBE_VERSION`, which only Nix builds
+  read (`Distribution::runtime_version`), so a release without client changes compiles nothing.
 - **Debug builds** never update unless `LIBE_UPDATER_FEED` (base URL with `<track>.json`) is set;
   `LIBE_UPDATER_PUBKEY` overrides the key and `LIBE_DISTRIBUTION=nix` (at runtime) makes it
   behave like a Nix build. `e2e/tauri/tauri.spec.ts` uses them with a local, test-signed feed
