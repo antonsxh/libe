@@ -65,6 +65,7 @@ export const RULES: readonly Rule[] = [
 	{ match: exact('vite.config.ts', 'tsconfig.json'), jobs: WEB_APP },
 	// e2e/support/db-reset.ts seeds every e2e database; the image runs migrate.ts on start.
 	{ match: exact('scripts/seed.ts'), jobs: ['e2e', 'tauri'] },
+	{ match: exact('scripts/e2e.ts'), jobs: ['e2e'] },
 	{ match: exact('scripts/migrate.ts'), jobs: ['docker'] },
 	{ match: under('e2e/tauri'), jobs: ['tauri'] },
 	{ match: under('e2e/support'), jobs: ['e2e', 'tauri'] },
@@ -98,8 +99,7 @@ export const RULES: readonly Rule[] = [
 				'scripts/icons.ts',
 				'scripts/screenshots.ts',
 				'scripts/dev-db.sh',
-				// Local runners: CI calls Playwright directly; `parallel.ts` runs `check` in `verify`.
-				'scripts/e2e.ts',
+				// Runs `check`, in `verify`.
 				'scripts/parallel.ts',
 				'compose.caddy.yaml',
 				'Caddyfile',
