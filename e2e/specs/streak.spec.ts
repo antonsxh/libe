@@ -279,8 +279,9 @@ test('a past day counts what was really logged: sessions add up, pauses do not c
 	// The day before: no end stored, so the logged length counts.
 	const open = await log(-2, '00:05', GOAL);
 	await sql`update sessions set ended_at = null where id = ${open}`;
-	// Three days ago: long enough on the clock, but ten minutes of it were a pause.
-	await log(-3, '00:05', GOAL - 10, 10);
+	// Three days ago: long enough on the clock, but half of it was a pause (a wide margin: other
+	// specs' sessions of that day count as well).
+	await log(-3, '00:05', GOAL / 2, GOAL / 2);
 
 	await gotoLive(page, '/');
 	await expect(chip(page)).toHaveText('2 days in a row');
