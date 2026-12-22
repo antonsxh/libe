@@ -112,6 +112,8 @@ test("done tasks and closed quests' tasks are never overdue; the nav dot counts 
 		questId: closed.id,
 		day: yesterday
 	});
+	// Still overdue at the end: on a Monday nothing else is, and "Home" alone has no count.
+	await createTask(sql, { title: `Left ${id}`, questId: open.id, day: yesterday });
 	for (const t of [shown, doneTask, hidden]) await first(sql, t.id);
 
 	await gotoLive(page, '/');
