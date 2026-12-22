@@ -1,4 +1,5 @@
 import { json, redirect } from '@sveltejs/kit';
+import { building, dev } from '$app/env';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import {
 	DEVICE_COOKIE,
@@ -13,6 +14,7 @@ import { authenticate, countActiveDevices } from '#lib/server/devices.ts';
 import { getRequestSettings } from '#lib/server/settings.ts';
 import { startPushScheduler } from '#lib/server/push-scheduler.ts';
 import { startWebhookScheduler } from '#lib/server/webhook-scheduler.ts';
+import { handleShutdown } from '#lib/server/shutdown.ts';
 import { i18n, negotiateLocale, resolveLocale } from '#lib/i18n/index.ts';
 import { classifyCaught, loggablePath, newErrorId } from '#lib/log-core.ts';
 import { log } from '#lib/server/log.ts';
@@ -22,11 +24,13 @@ import { preloadAsset } from '#lib/preload.ts';
 /**
  * Server start: arm the Web Push scheduler for timer phase ends (`push-scheduler.ts`) and the
  * accountability webhooks' minute check (`webhook-scheduler.ts`, Labs). Both read the DB in
- * the background — a database that isn't up yet only logs.
+ * the background — a database that isn't up yet only logs. A stopping server ends both
+ * (`shutdown.ts`).
  */
 export const init: ServerInit = () => {
 	startPushScheduler();
 	startWebhookScheduler();
+	if (!dev && !building) handleShutdown();
 };
 
 /**
