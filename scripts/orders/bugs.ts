@@ -168,14 +168,25 @@ export const BUGS: readonly Bug[] = [
 		where: /log b as planned ∥ log b as planned/
 	},
 	{
-		id: 'two-pages-one-day',
-		story: 'Two pages create the same occurrence and the second one fails.',
+		id: 'series-not-locked',
+		story: 'A page looks for missing occurrences without locking their series.',
 		file: 'src/lib/server/recurrence.ts',
-		find: 'await db.insert(tasks).values(rows).onConflictDoNothing();',
-		replace: 'await db.insert(tasks).values(rows);',
+		find: ".orderBy(taskSeries.id)\n\t\t\t.for('update');",
+		replace: '.orderBy(taskSeries.id);',
+		world: 'server',
+		rule: 'server.repeat',
+		where: /open Plan ∥ (delete the repeating task|stop repeating)/
+	},
+	{
+		id: 'first-occurrence-twice',
+		story: 'A series is visible before its first occurrence is there: an open page makes it, too.',
+		file: 'src/lib/server/recurrence.ts',
+		find: 'return db.transaction(async (tx) => {\n\t\tconst [series]',
+		replace:
+			'return (<T>(run: (tx: typeof db) => Promise<T>) => run(db))(async (tx) => {\n\t\tconst [series]',
 		world: 'server',
 		rule: 'server.works',
-		where: /open Plan ∥ open Plan/
+		where: /open Plan ∥ add a repeating task/
 	},
 	{
 		id: 'second-start-crashes',
