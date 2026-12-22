@@ -41,7 +41,12 @@ export const load = (async ({ locals, cookies, url }) => {
 				ensureOccurrencesOnce(locals, day, day, day).then(() => taskCounts(day))
 			])
 		: [
-				{ now: Date.now(), timer: null, settings: DEFAULT_POMODORO } satisfies TimerSnapshot,
+				{
+					rev: 0,
+					now: Date.now(),
+					timer: null,
+					settings: DEFAULT_POMODORO
+				} satisfies TimerSnapshot,
 				null,
 				null,
 				null

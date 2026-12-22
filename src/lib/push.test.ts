@@ -130,6 +130,7 @@ function countdown(
 	now = T0
 ): TimerSnapshot {
 	return {
+		rev: 1,
 		now,
 		settings: DEFAULT_POMODORO,
 		timer: {
@@ -153,6 +154,7 @@ function countdown(
 /** A pomodoro snapshot from a pure run clock (as the server builds it). */
 function pomodoro(run: RunClock, settings: PomodoroSettings, now: number): TimerSnapshot {
 	return {
+		rev: 1,
 		now,
 		settings,
 		timer: {
@@ -224,7 +226,7 @@ describe('nextPushEvent — countdown', () => {
 	});
 	test('stopwatch, no timer → nothing', () => {
 		expect(nextPushEvent(countdown({ durationMin: null }))).toBeNull();
-		expect(nextPushEvent({ now: T0, timer: null, settings: DEFAULT_POMODORO })).toBeNull();
+		expect(nextPushEvent({ rev: 1, now: T0, timer: null, settings: DEFAULT_POMODORO })).toBeNull();
 	});
 });
 

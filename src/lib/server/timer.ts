@@ -3,10 +3,11 @@
  *
  * State lives in the DB: the active session (`sessions.state` running|paused, at most one —
  * enforced by a partial unique index) and, in pomodoro mode, the active `pomodoro_runs` row.
- * Every operation runs in a transaction that locks those rows, first rolls a pomodoro run
- * forward to `now` (lazily, from timestamps — see `rolloverPomodoro`), then validates the
- * transition against the current state using server timestamps. After each change the fresh
- * snapshot is published to all SSE subscribers (`timer-hub.ts`).
+ * Every operation runs in a transaction that locks the timer (`lockTimer`: also when nothing is
+ * active yet, so two devices act one after another), first rolls a pomodoro run forward to
+ * `now` (lazily, from timestamps — see `rolloverPomodoro`), then validates the transition
+ * against the current state using server timestamps. After each change the fresh snapshot is
+ * published to all SSE subscribers (`timer-hub.ts`).
  *
  * Web Push hooks in through the hub: every published snapshot re-arms the push scheduler
  * (`push-scheduler.ts`), and a committed pomodoro rollover publishes its phase end
@@ -24,7 +25,8 @@ import {
 	type Session
 } from '#lib/server/db/schema.ts';
 import { getPomodoroSettings, savePomodoroSettings } from '#lib/server/settings.ts';
-import { publishPhaseEnd, publishTimer } from '#lib/server/timer-hub.ts';
+import { lockTimer } from '#lib/server/locks.ts';
+import { nextTimerRev, publishPhaseEnd, publishTimer } from '#lib/server/timer-hub.ts';
 import { lastPhaseEnd, type PushEvent } from '#lib/push.ts';
 import type { ErrorCode } from '#lib/i18n/index.ts';
 import { todayISO } from '#lib/dates.ts';
@@ -142,8 +144,9 @@ async function writeRun(
 }
 
 /**
- * Lock the active rows and roll an active pomodoro run forward to `now`: completes the focus
- * round's session at its exact end, inserts auto-started rounds and moves the run's phase.
+ * Read the active rows (the caller holds `lockTimer`) and roll an active pomodoro run forward
+ * to `now`: completes the focus round's session at its exact end, inserts auto-started rounds
+ * and moves the run's phase.
  * `ended` = the latest phase end of that rollover (for Web Push; publish it only after the
  * transaction committed).
  */
@@ -220,12 +223,13 @@ async function buildTimer(tx: Tx, rows: ActiveRows): Promise<ActiveTimer | null>
  * itself changed state (a pomodoro phase ended since the last read).
  */
 export async function getTimerSnapshot(): Promise<TimerSnapshot> {
-	const now = Date.now();
 	const { snapshot, changed, ended } = await db.transaction(async (tx) => {
+		await lockTimer(tx);
+		const now = Date.now();
 		const settings = await getPomodoroSettings(tx);
 		const rows = await materialize(tx, now, settings);
 		return {
-			snapshot: { now, timer: await buildTimer(tx, rows), settings },
+			snapshot: { rev: nextTimerRev(), now, timer: await buildTimer(tx, rows), settings },
 			changed: rows.changed,
 			ended: rows.ended
 		};
@@ -247,21 +251,14 @@ async function mutate(
 	fn: (tx: Tx, ctx: { rows: ActiveRows; now: number; settings: PomodoroSettings }) => Promise<void>
 ): Promise<TimerSnapshot> {
 	let ended: PushEvent | null = null;
-	try {
-		await db.transaction(async (tx) => {
-			const now = Date.now();
-			const settings = await getPomodoroSettings(tx);
-			const rows = await materialize(tx, now, settings);
-			await fn(tx, { rows, now, settings });
-			ended = rows.ended;
-		});
-	} catch (err) {
-		// Two concurrent starts: the partial unique index rejects the second one.
-		const e = err as { message?: string; cause?: { message?: string } } | null;
-		if (!(err instanceof TimerError) && /one_active_idx/.test(`${e?.message} ${e?.cause?.message}`))
-			throw new TimerError('conflict', 'timerConflict');
-		throw err;
-	}
+	await db.transaction(async (tx) => {
+		await lockTimer(tx);
+		const now = Date.now();
+		const settings = await getPomodoroSettings(tx);
+		const rows = await materialize(tx, now, settings);
+		await fn(tx, { rows, now, settings });
+		ended = rows.ended;
+	});
 	// A phase that ended right before a user action is still announced (committed rollover).
 	if (ended) publishPhaseEnd(ended);
 	return broadcastTimer();
@@ -420,6 +417,7 @@ export async function completeTaskDone(id: string): Promise<number | null> {
 	let changed = false;
 	let ended: PushEvent | null = null;
 	await db.transaction(async (tx) => {
+		await lockTimer(tx);
 		const now = Date.now();
 		const rows = await materialize(tx, now, await getPomodoroSettings(tx));
 		({ changed, ended } = rows);

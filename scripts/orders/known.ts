@@ -54,19 +54,6 @@ export const KNOWN: readonly Known[] = [
 			'The task is deleted between the check that it exists and the insert of its session: a foreign key error (500) instead of "task not found".'
 	},
 	{
-		id: 'orphaned-pomodoro',
-		rule: 'server.pomodoro',
-		where: /start a pomodoro on b ∥ check b/,
-		story:
-			'Without an active timer `lockActive` has no rows to lock, and it reads the run and the session in two statements. A pomodoro started between them is seen as a plain session: the session ends, the run stays and is stuck.'
-	},
-	{
-		id: 'orphaned-pomodoro-serial',
-		rule: 'server.serial',
-		where: /start a pomodoro on b ∥ check b/,
-		story: 'See `orphaned-pomodoro`.'
-	},
-	{
 		id: 'move-lost',
 		rule: 'server.serial',
 		where: /move c up ∥ (move c up|drop c before a)/,
@@ -80,12 +67,5 @@ export const KNOWN: readonly Known[] = [
 		elusive: true,
 		story:
 			'Two renumberings lock the same rows in different orders: Postgres ends one with a deadlock error (500).'
-	},
-	{
-		id: 'old-timer-shown',
-		rule: 'server.shown',
-		where: /start|switch|stop|pause|check|skip|read|connects|complete|discard/,
-		story:
-			'The stream stamps a snapshot with the time it is sent, not the time it was read. One read before a change and sent after it looks newest, and every page shows the old timer until the next event.'
 	}
 ];
