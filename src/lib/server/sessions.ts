@@ -47,10 +47,7 @@ export interface ManualSessionInput {
 	durationMin: number;
 }
 
-export async function createManualSession(
-	input: ManualSessionInput,
-	tx: Executor = db
-): Promise<string> {
+async function insertManualSession(input: ManualSessionInput, tx: Executor): Promise<string> {
 	const [row] = await tx
 		.insert(sessions)
 		.values({
@@ -63,6 +60,19 @@ export async function createManualSession(
 		})
 		.returning({ id: sessions.id });
 	return row.id;
+}
+
+/** Lock the task a session is about to be written for; false when it is gone. */
+async function lockTaskRow(tx: Executor, id: string): Promise<boolean> {
+	const rows = await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id)).for('update');
+	return rows.length > 0;
+}
+
+/** Log time by hand; null when the task was deleted meanwhile. */
+export async function createManualSession(input: ManualSessionInput): Promise<string | null> {
+	return db.transaction(async (tx) =>
+		(await lockTaskRow(tx, input.taskId)) ? insertManualSession(input, tx) : null
+	);
 }
 
 /** A completed session of the task shares at least a minute with `[start, end)`. */
@@ -84,17 +94,18 @@ export async function hasLoggedTime(
 
 /**
  * Create a manual session unless the task already has time logged within `planned` ("Log as
- * planned" must not count a block twice) → null then. The task row is locked, so two taps at
- * once log it once.
+ * planned" must not count a block twice). The task row is locked, so two taps at once log it
+ * once.
  */
 export async function createSessionIfUnlogged(
 	input: ManualSessionInput,
 	planned: { start: Date; end: Date }
-): Promise<string | null> {
+): Promise<{ ok: true; id: string } | { ok: false; because: 'logged' | 'gone' }> {
 	return db.transaction(async (tx) => {
-		await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, input.taskId)).for('update');
-		if (await hasLoggedTime(input.taskId, planned.start, planned.end, tx)) return null;
-		return createManualSession(input, tx);
+		if (!(await lockTaskRow(tx, input.taskId))) return { ok: false, because: 'gone' };
+		if (await hasLoggedTime(input.taskId, planned.start, planned.end, tx))
+			return { ok: false, because: 'logged' };
+		return { ok: true, id: await insertManualSession(input, tx) };
 	});
 }
 

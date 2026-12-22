@@ -151,11 +151,32 @@ export const BUGS: readonly Bug[] = [
 		id: 'logged-twice',
 		story: 'Two taps on "Log as planned" are not told apart any more.',
 		file: 'src/lib/server/sessions.ts',
-		find: ".where(eq(tasks.id, input.taskId)).for('update');",
-		replace: '.where(eq(tasks.id, input.taskId));',
+		find: ".where(eq(tasks.id, id)).for('update');",
+		replace: '.where(eq(tasks.id, id));',
 		world: 'server',
 		rule: 'server.serial',
 		where: /log b as planned ∥ log b as planned/
+	},
+	{
+		id: 'lists-not-locked',
+		story: 'Two moves read the list at the same time, and the second one overwrites the first.',
+		file: 'src/lib/server/locks.ts',
+		find: 'select pg_advisory_xact_lock(1818845797, 2)',
+		replace: 'select 2',
+		world: 'server',
+		rule: 'server.serial',
+		where: /move c up ∥ move a down/
+	},
+	{
+		id: 'delete-asks-too-early',
+		story: 'Deleting looks for logged time without locking the task: time logged meanwhile goes.',
+		file: 'src/lib/server/tasks.ts',
+		find: 'const task = await lockTask(tx, id);\n\t\tif (!task) return { deleted: true };',
+		replace:
+			'const [task] = await tx.select().from(tasks).where(eq(tasks.id, id));\n\t\tif (!task) return { deleted: true };',
+		world: 'server',
+		rule: 'server.time',
+		where: /delete b ∥ log b as planned/
 	},
 	{
 		id: 'series-not-locked',

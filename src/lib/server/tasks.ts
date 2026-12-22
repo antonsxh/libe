@@ -28,6 +28,7 @@ import { sessionMinutes } from '#lib/stats-core.ts';
 import { dropIntoList, moveWithinGroup, orderAtBottom, orderAtTop } from '#lib/ordering.ts';
 import { addDays } from '#lib/dates.ts';
 import { appendOrders, compareOverdue } from '#lib/overdue.ts';
+import { lockLists, lockTimer } from '#lib/server/locks.ts';
 import { broadcastTimer, completeTaskDone } from '#lib/server/timer.ts';
 
 export type MoveDirection = 'up' | 'down';
@@ -242,6 +243,7 @@ export async function rescheduleOverdue(
 	today: string
 ): Promise<number> {
 	return db.transaction(async (tx) => {
+		await lockLists(tx);
 		const rows = await tx
 			.select({ id: tasks.id, kind: tasks.kind })
 			.from(tasks)
@@ -276,6 +278,14 @@ export async function rescheduleOverdue(
 		);
 		return rows.length;
 	});
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** The task, unchanged by others until the transaction ends; undefined when it is gone. */
+async function lockTask(tx: Tx, id: string): Promise<Task | undefined> {
+	const [task] = await tx.select().from(tasks).where(eq(tasks.id, id)).for('update');
+	return task;
 }
 
 /** A task's sibling scope — see the module comment. */
@@ -369,16 +379,19 @@ export async function createTask(
  * bottom of the target list. No-op when the task is already there.
  */
 export async function moveTaskToDay(id: string, day: string | null): Promise<void> {
-	const task = await getTask(id);
-	if (!task || task.day === day) return;
-	const [max] = await db
-		.select({ max: sql<number | null>`max(${tasks.order})` })
-		.from(tasks)
-		.where(inListCondition({ kind: task.kind, questId: task.questId, day }));
-	await db
-		.update(tasks)
-		.set({ day, order: orderAtBottom(max?.max) })
-		.where(eq(tasks.id, id));
+	await db.transaction(async (tx) => {
+		await lockLists(tx);
+		const task = await lockTask(tx, id);
+		if (!task || task.day === day) return;
+		const [max] = await tx
+			.select({ max: sql<number | null>`max(${tasks.order})` })
+			.from(tasks)
+			.where(inListCondition({ kind: task.kind, questId: task.questId, day }));
+		await tx
+			.update(tasks)
+			.set({ day, order: orderAtBottom(max?.max) })
+			.where(eq(tasks.id, id));
+	});
 }
 
 /**
@@ -392,17 +405,17 @@ export async function moveTaskTo(
 	day: string | null,
 	beforeId: string | null
 ): Promise<void> {
-	const task = await getTask(id);
-	if (!task) return;
-	const siblings = await db
-		.select()
-		.from(tasks)
-		.where(inListCondition({ ...task, day }))
-		.orderBy(asc(tasks.order), asc(tasks.createdAt));
-	const next = dropIntoList(siblings, task, beforeId);
 	await db.transaction(async (tx) => {
+		await lockLists(tx);
+		const task = await lockTask(tx, id);
+		if (!task) return;
+		const siblings = await tx
+			.select()
+			.from(tasks)
+			.where(inListCondition({ ...task, day }))
+			.orderBy(asc(tasks.order), asc(tasks.createdAt));
 		await tx.update(tasks).set({ day }).where(eq(tasks.id, id));
-		await renumber(tx, next);
+		await renumber(tx, dropIntoList(siblings, task, beforeId));
 	});
 }
 
@@ -433,7 +446,7 @@ export async function updateTask(
 ): Promise<boolean> {
 	const kind: TaskKind = input.questId ? 'quest' : 'other';
 	const found = await db.transaction(async (tx) => {
-		const [task] = await tx.select().from(tasks).where(eq(tasks.id, id)).for('update');
+		const task = await lockTask(tx, id);
 		if (!task) return false;
 		// A scheduled task's list is its day's list of its kind; a backlog task's is its quest's.
 		const sameList = task.day !== null ? task.kind === kind : task.questId === input.questId;
@@ -473,12 +486,10 @@ export async function setTaskDone(id: string, done: boolean): Promise<number | n
 
 /**
  * Write `list`'s array indexes as the new `sort_order` values (0..n−1) in **one** statement,
- * touching only the rows whose value changes (was one UPDATE per row).
+ * touching only the rows whose value changes (was one UPDATE per row). The caller read the list
+ * under `lockLists`.
  */
-async function renumber(
-	tx: Pick<typeof db, 'execute'>,
-	list: readonly { id: string }[]
-): Promise<void> {
+async function renumber(tx: Tx, list: readonly { id: string }[]): Promise<void> {
 	if (list.length === 0) return;
 	const values = sql.join(
 		list.map((t, k) => sql`(${t.id}::uuid, ${k}::int)`),
@@ -494,8 +505,8 @@ async function renumber(
  * minutes of its completed sessions (at least 1 — a running session alone still counts as
  * time). Deleting a task with logged time needs an explicit `confirm=1` (`deleteTaskGuarded`).
  */
-export async function taskLoggedMin(id: string): Promise<number | null> {
-	const rows = await db
+async function taskLoggedMin(tx: Tx, id: string): Promise<number | null> {
+	const rows = await tx
 		.select({
 			state: sessions.state,
 			startedAt: sessions.startedAt,
@@ -515,24 +526,20 @@ export async function taskLoggedMin(id: string): Promise<number | null> {
 /** Result of {@link deleteTaskGuarded}: deleted, or refused because logged time would go too. */
 export type GuardedDelete = { deleted: true } | { deleted: false; loggedMin: number };
 
-/** `deleteTask`, but a task with logged time is only deleted when `confirmed`. */
-export async function deleteTaskGuarded(id: string, confirmed: boolean): Promise<GuardedDelete> {
-	if (!confirmed) {
-		const loggedMin = await taskLoggedMin(id);
-		if (loggedMin !== null) return { deleted: false, loggedMin };
-	}
-	await deleteTask(id);
-	return { deleted: true };
-}
-
 /**
- * Delete a task (cascades to blocks/sessions/pomodoro runs) and tell timer clients. An
+ * Delete a task (cascades to blocks/sessions/pomodoro runs) and tell timer clients; one with
+ * logged time only when `confirmed`. Nobody can start a timer or log time on it in between. An
  * occurrence of a repeating task is remembered as skipped, so it is never created again.
  */
-export async function deleteTask(id: string): Promise<void> {
-	await db.transaction(async (tx) => {
-		const [task] = await tx.delete(tasks).where(eq(tasks.id, id)).returning();
-		if (task?.seriesId && task.occurrenceDay)
+export async function deleteTaskGuarded(id: string, confirmed: boolean): Promise<GuardedDelete> {
+	const result = await db.transaction(async (tx): Promise<GuardedDelete> => {
+		await lockTimer(tx);
+		const task = await lockTask(tx, id);
+		if (!task) return { deleted: true };
+		const loggedMin = confirmed ? null : await taskLoggedMin(tx, id);
+		if (loggedMin !== null) return { deleted: false, loggedMin };
+		await tx.delete(tasks).where(eq(tasks.id, id));
+		if (task.seriesId && task.occurrenceDay)
 			await tx
 				.update(taskSeries)
 				.set({
@@ -544,29 +551,33 @@ export async function deleteTask(id: string): Promise<void> {
 						sql`not (${task.occurrenceDay}::date = any(${taskSeries.skippedDays}))`
 					)
 				);
+		return { deleted: true };
 	});
 	// The active timer may have belonged to this task — push the fresh state.
-	await broadcastTimer();
+	if (result.deleted) await broadcastTimer();
+	return result;
 }
 
 /** Swap the task with its neighbour in the same list. No-op at the edges. */
 export async function moveTask(id: string, dir: MoveDirection): Promise<void> {
-	const task = await getTask(id);
-	if (!task) return;
-	const siblings = await db
-		.select()
-		.from(tasks)
-		.where(inListCondition(task))
-		.orderBy(asc(tasks.order), asc(tasks.createdAt));
-	// Open and done tasks are rendered as separate groups, so only swap within the same group.
-	const next = moveWithinGroup(
-		siblings,
-		id,
-		dir,
-		(a, b) => (a.doneAt === null) === (b.doneAt === null)
-	);
-	if (!next) return;
-	// Re-number the whole list 0..n-1: swapping bare order values would no-op or
-	// create ties when the bucket's values have gaps or start below zero.
-	await renumber(db, next);
+	await db.transaction(async (tx) => {
+		await lockLists(tx);
+		const task = await lockTask(tx, id);
+		if (!task) return;
+		const siblings = await tx
+			.select()
+			.from(tasks)
+			.where(inListCondition(task))
+			.orderBy(asc(tasks.order), asc(tasks.createdAt));
+		// Open and done tasks are rendered as separate groups, so only swap within the same group.
+		const next = moveWithinGroup(
+			siblings,
+			id,
+			dir,
+			(a, b) => (a.doneAt === null) === (b.doneAt === null)
+		);
+		// Re-number the whole list 0..n-1: swapping bare order values would no-op or
+		// create ties when the bucket's values have gaps or start below zero.
+		if (next) await renumber(tx, next);
+	});
 }

@@ -5,7 +5,7 @@
  *
  * Occurrences are created lazily, when a page shows their day (`ensureOccurrences`): never for
  * a day before today (a missed day is not back-filled), never twice (the unique index), and
- * never again once deleted by hand (`skipped_days`, see `deleteTask`). A closed quest's series
+ * never again once deleted by hand (`skipped_days`, see `deleteTaskGuarded`). A closed quest's series
  * makes nothing until the quest is reopened. "Stop repeating" ends the series at an occurrence
  * and removes the later, untouched ones.
  */
@@ -20,6 +20,7 @@ import {
 	type Task
 } from '#lib/server/db/schema.ts';
 import { createTask, type ListPosition, type TaskTarget } from '#lib/server/tasks.ts';
+import { lockLists, lockTimer } from '#lib/server/locks.ts';
 import { appendOrders } from '#lib/overdue.ts';
 import { occurrencesBetween } from '#lib/recurrence.ts';
 import { todayISO } from '#lib/dates.ts';
@@ -188,6 +189,9 @@ export async function ensureOccurrences(
  */
 export async function stopRepeating(taskId: string): Promise<boolean> {
 	return db.transaction(async (tx) => {
+		// A timer started on a later occurrence meanwhile makes it one that stays.
+		await lockTimer(tx);
+		await lockLists(tx);
 		const [task] = await tx
 			.select({ seriesId: tasks.seriesId, occurrenceDay: tasks.occurrenceDay })
 			.from(tasks)

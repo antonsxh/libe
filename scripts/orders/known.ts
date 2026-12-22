@@ -38,34 +38,5 @@ export const KNOWN: readonly Known[] = [
 		where: /\buncheck a\b/,
 		story:
 			'Home gets its done rows last; unchecking one leaves it below the open rows (`place` keeps its index), and it jumps to its real place when the data arrives.'
-	},
-	{
-		id: 'logged-time-deleted',
-		rule: 'server.time',
-		where: /delete b/,
-		story:
-			'`deleteTaskGuarded` looks for logged time first and deletes in a second transaction: time logged (or a timer started) in between goes without the question.'
-	},
-	{
-		id: 'insert-for-deleted-task',
-		rule: 'server.works',
-		where: /start b ∥ delete b|delete b ∥ log b/,
-		story:
-			'The task is deleted between the check that it exists and the insert of its session: a foreign key error (500) instead of "task not found".'
-	},
-	{
-		id: 'move-lost',
-		rule: 'server.serial',
-		where: /move c up ∥ (move c up|drop c before a)/,
-		story:
-			'`moveTask` and `moveTaskTo` read the list outside the transaction that writes it: of two moves at once, one is lost.'
-	},
-	{
-		id: 'move-deadlock',
-		rule: 'server.works',
-		where: /move c up ∥ drop c before a/,
-		elusive: true,
-		story:
-			'Two renumberings lock the same rows in different orders: Postgres ends one with a deadlock error (500).'
 	}
 ];

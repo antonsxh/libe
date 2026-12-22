@@ -8,11 +8,12 @@
  */
 import './load.ts';
 import { broken, canon, exists, forall, iff, implies, orders, same, type Rule } from './math.ts';
-import { WANTS_TIMER, merged, type Actor, type openDb } from './db.ts';
+import { merged, type Actor, type openDb } from './db.ts';
 import type { World } from './explore.ts';
 
 const timer = await import('#lib/server/timer.ts');
 const tasks = await import('#lib/server/tasks.ts');
+const quests = await import('#lib/server/quests.ts');
 const recurrence = await import('#lib/server/recurrence.ts');
 const logged = await import('#lib/server/sessions.ts');
 const hub = await import('#lib/server/timer-hub.ts');
@@ -45,7 +46,15 @@ const TOMORROW = '2026-12-04';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const Q = id(1);
 const SERIES = id(2);
-const T = { a: id(11), b: id(12), c: id(13), old: id(14), older: id(15), again: id(16) };
+const T = {
+	a: id(11),
+	b: id(12),
+	c: id(13),
+	old: id(14),
+	older: id(15),
+	again: id(16),
+	later: id(17)
+};
 
 const at = (minutes: number) => `'${new RealDate(NOON + minutes * MIN).toISOString()}'`;
 const WIPE = ['sessions', 'pomodoro_runs', 'blocks', 'tasks', 'task_series', 'quests', 'settings']
@@ -78,7 +87,14 @@ const STARTS = {
 		`insert into task_series (id, kind, title, recurrence_rule, start_day)
 		values ('${SERIES}', 'other', 'again', 'FREQ=DAILY', '${TODAY}');
 		insert into tasks (id, kind, title, day, series_id, occurrence_day)
-		values ('${T.again}', 'other', 'again', '${TODAY}', '${SERIES}', '${TODAY}');`
+		values ('${T.again}', 'other', 'again', '${TODAY}', '${SERIES}', '${TODAY}');`,
+	'a repeating task, tomorrow too':
+		LISTS +
+		`insert into task_series (id, kind, title, recurrence_rule, start_day)
+		values ('${SERIES}', 'other', 'again', 'FREQ=DAILY', '${TODAY}');
+		insert into tasks (id, kind, title, day, series_id, occurrence_day)
+		values ('${T.again}', 'other', 'again', '${TODAY}', '${SERIES}', '${TODAY}'),
+		('${T.later}', 'other', 'later', '${TOMORROW}', '${SERIES}', '${TOMORROW}');`
 } as const;
 export type Start = keyof typeof STARTS;
 
@@ -110,12 +126,18 @@ export const OPS = {
 	'add x on top': () =>
 		tasks.createTask({ kind: 'quest', questId: Q }, { title: 'x', day: TODAY }, 'top'),
 	'move c up': () => tasks.moveTask(T.c, 'up'),
+	'move a down': () => tasks.moveTask(T.a, 'down'),
 	'drop c before a': () => tasks.moveTaskTo(T.c, TODAY, T.a),
 	'drop a on tomorrow': () => tasks.moveTaskTo(T.a, TOMORROW, null),
 	'send a to the backlog': () => tasks.moveTaskToDay(T.a, null),
 	'make a an Other task': () =>
 		tasks.updateTask(T.a, { title: 'a', description: '', durationMin: null, questId: null }),
 	'delete b': () => refusedIf((r) => !r.deleted, tasks.deleteTaskGuarded(T.b, false)),
+	'delete a for good': () => tasks.deleteTaskGuarded(T.a, true),
+	'delete the quest': () => quests.deleteQuest(Q),
+	'start the later one': start(T.later, 'focus'),
+	'delete the later one': () =>
+		refusedIf((r) => !r.deleted, tasks.deleteTaskGuarded(T.later, false)),
 	'all overdue to today': () => tasks.rescheduleOverdue('all', TODAY, TODAY),
 	'check old': () => tasks.setTaskDone(T.old, true),
 	'open Plan': () => recurrence.ensureOccurrences(TODAY, TOMORROW, TODAY),
@@ -132,7 +154,7 @@ export const OPS = {
 	'log b as planned': () => {
 		const span = { start: new RealDate(NOON - 60 * MIN), end: new RealDate(NOON - 30 * MIN) };
 		const input = { taskId: T.b, startedAt: span.start, endedAt: span.end, durationMin: 30 };
-		return refusedIf((r) => r === null, logged.createSessionIfUnlogged(input, span));
+		return refusedIf((r) => !r.ok, logged.createSessionIfUnlogged(input, span));
 	}
 } satisfies Record<string, () => Promise<unknown>>;
 export type Op = keyof typeof OPS;
@@ -147,7 +169,12 @@ interface Stored {
 	lists: Record<string, string[]>;
 	sessions: { task: string; state: string; source: string; min: number | null }[];
 	run: { task: string; phase: string; round: number; started: boolean } | null;
-	series: { title: string; end: string | null; skipped: string[]; occurrences: string[] }[];
+	series: {
+		title: string;
+		end: string | null;
+		skipped: string[];
+		occurrences: { day: string; touched: boolean }[];
+	}[];
 }
 
 const LOOK = `select
@@ -161,7 +188,8 @@ const LOOK = `select
 		'started', r.phase_started_at is not null)
 		from pomodoro_runs r join tasks t on t.id = r.task_id where r.ended_at is null) as run,
 	(select coalesce(json_agg(json_build_object('title', title, 'end', end_day, 'skipped', skipped_days,
-		'occurrences', (select coalesce(json_agg(occurrence_day order by occurrence_day), '[]')
+		'occurrences', (select coalesce(json_agg(json_build_object('day', occurrence_day, 'touched',
+			done_at is not null or exists (select from sessions where task_id = tasks.id)) order by occurrence_day), '[]')
 			from tasks where series_id = task_series.id)) order by title), '[]') from task_series) as series`;
 
 async function look(db: Db): Promise<Stored> {
@@ -224,25 +252,31 @@ export const SERVER_RULES: Rule<ServerState>[] = [
 	{
 		id: 'server.time',
 		when: 'finally',
-		says: '∀ o ∈ { log b, start b, switch to b }: done(o) ⇒ ∃ s ∈ sessions: s.task = b',
+		says: '∀ o ∈ { log b, start b, switch to b }: done(o) ∧ ¬done(delete the quest) ⇒ ∃ s ∈ sessions: s.task = b',
 		means: 'Logged time never disappears without the question whether it may.',
 		holds: (s) =>
 			implies(
-				exists(
-					s.ops.keys(),
-					(i) => /^(log b|start b|switch to b)/.test(s.ops[i]) && s.answers[i] === 'done'
-				),
+				!exists(s.ops.keys(), (i) => s.ops[i] === 'delete the quest' && s.answers[i] === 'done') &&
+					exists(
+						s.ops.keys(),
+						(i) => /^(log b|start b|switch to b)/.test(s.ops[i]) && s.answers[i] === 'done'
+					),
 				() => exists(s.stored.sessions, (x) => x.task === 'b')
 			)
 	},
 	{
 		id: 'server.repeat',
 		when: 'finally',
-		says: '∀ r ∈ series ∀ d ∈ r.occurrences: d ∉ r.skipped ∧ (r.end = ∅ ∨ d ≤ r.end)',
-		means: 'A deleted occurrence and a stopped series stay gone.',
+		says: '∀ r ∈ series ∀ d ∈ r.occurrences: d ∉ r.skipped ∧ (r.end = ∅ ∨ d ≤ r.end ∨ touched(d))',
+		means:
+			'A deleted occurrence and a stopped series stay gone (later ones with work in them are kept).',
 		holds: ({ stored }) =>
 			forall(stored.series, (r) =>
-				forall(r.occurrences, (d) => !r.skipped.includes(d) && (r.end === null || d <= r.end))
+				forall(
+					r.occurrences,
+					({ day, touched }) =>
+						!r.skipped.includes(day) && (r.end === null || day <= r.end || touched)
+				)
 			)
 	},
 	{
@@ -281,6 +315,7 @@ export const SERVER_SETUPS: ServerSetup[] = [
 		'add x',
 		'add x on top',
 		'move c up',
+		'move a down',
 		'drop c before a',
 		'drop a on tomorrow',
 		'send a to the backlog',
@@ -304,6 +339,12 @@ export const SERVER_SETUPS: ServerSetup[] = [
 		['open Plan', 'add a repeating task'],
 		['delete the repeating task', 'stop repeating']
 	),
+	...each(
+		'a repeating task, tomorrow too',
+		['stop repeating', 'start the later one'],
+		['stop repeating', 'delete the later one']
+	),
+	...each('no timer', ['delete the quest', 'move c up'], ['delete the quest', 'log b as planned']),
 	// The timer: the pairs that differ in what they lock (all of them would take minutes).
 	...each(
 		'no timer',
@@ -320,7 +361,9 @@ export const SERVER_SETUPS: ServerSetup[] = [
 		['pause', 'check a'],
 		['stop', 'stop'],
 		['check a', 'check a'],
-		['switch to b', 'a page connects']
+		['switch to b', 'a page connects'],
+		['complete', 'delete a for good'],
+		['complete', 'delete the quest']
 	),
 	...each(
 		'a pomodoro on a',
@@ -481,9 +524,8 @@ export function serverWorld(db: Db, setup: ServerSetup): () => Promise<World> {
 		return {
 			enabled: () => {
 				const ready = world.actors.filter((a) => !a.outcome && !a.blocked);
-				// Waiting in vain for the timer's lock changes nothing: it is not their turn yet.
-				const taken = world.actors.some((a) => a.holdsTimer);
-				const next = ready.filter((a) => !(taken && a.label() === WANTS_TIMER));
+				// Waiting in vain for a lock changes nothing: it is not their turn yet.
+				const next = ready.filter((a) => !world.actors.some((b) => a.waitsFor(b)));
 				// Unless nobody else can go on: then it is a deadlock, and Postgres has to say so.
 				return (next.length > 0 ? next : ready).map((a) => a.name);
 			},
