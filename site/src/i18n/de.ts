@@ -11,12 +11,12 @@ export const de: Messages = {
 	intl: 'de-DE',
 	language: { name: 'Deutsch', label: 'Sprache' },
 	meta: {
-		homeTitle: 'libe · Selbst gehosteter Planer und Fokus-Timer',
+		homeTitle: 'libe · Planer und Fokus-Timer für deinen eigenen Server',
 		homeDescription:
-			'Betreib libe auf deinem eigenen Server. Leg ein paar langfristige Quests fest, verteil kleine Aufgaben auf deine Woche, miss die Fokuszeit und sieh, wohin deine Stunden fließen.',
+			'Ein Planer mit Fokus-Timer für deinen eigenen Server. Wähle ein paar Quests, plane kleine Aufgaben für die Woche und sieh am Ende, wo deine Zeit bleibt.',
 		downloadTitle: 'libe herunterladen',
 		downloadDescription:
-			'Hol dir die libe Desktop-App für macOS, Windows und Linux, starte den Server per Docker oder leg libe auf dein Handy.'
+			'Lade die Desktop-App von libe für macOS, Windows und Linux herunter, starte den Server mit Docker oder nutze libe auf dem Handy.'
 	},
 	nav: {
 		skip: 'Zum Inhalt springen',
@@ -31,17 +31,17 @@ export const de: Messages = {
 		download: 'Download'
 	},
 	shots: {
-		home: 'Startseite mit heutigem Datum, nächster Aufgabe samt Fokus-Start-Button, heutigen Aufgaben mit Quests und Zeitblöcken am Abend',
-		plan: 'Plan-Ansicht mit Backlog pro Quest links und einer Aufgabenspalte für jeden Wochentag',
+		home: 'Startseite mit heutigem Datum, der nächsten Aufgabe samt Button "Fokus starten", den heutigen Aufgaben mit ihren Quests und Zeitblöcken am Abend',
+		plan: 'Ansicht "Planen" mit einem Backlog pro Quest links und einer Spalte mit Aufgaben für jeden Wochentag',
 		review:
-			'Wochenrückblick mit Quest-Stunden gegen das Wochenziel, Tageswerten und Stunden pro Quest gegen das Budget',
-		phoneHome: 'Startseite auf dem iPhone mit nächster Aufgabe und unterer Tab-Leiste',
-		phoneReview: 'Quartalsrückblick auf dem iPhone mit wöchentlichen Stunden pro Quest',
-		og: 'libe Titel "Bau deine Woche um ein paar echte Ziele auf." über einer Papierlandschaft mit vier Fahnen'
+			'Wochenrückblick mit Quest-Stunden neben dem Wochenziel, Tageswerten und den Stunden jeder Quest gegen ihr Budget',
+		phoneHome: 'Startseite auf dem iPhone mit der nächsten Aufgabe und der unteren Tab-Leiste',
+		phoneReview: 'Quartalsrückblick auf dem iPhone mit den wöchentlichen Stunden pro Quest',
+		og: 'libe Titel "Mach in deiner Woche Platz für große Ziele." über einer Papierlandschaft mit vier Fahnen'
 	},
 	hero: {
-		title: 'Bau deine Woche um ein paar echte Ziele auf.',
-		lead: 'libe ist ein Planer und Fokus-Timer, den du selbst hostest. Such dir ein paar langfristige Quests aus, leg kleine Aufgaben auf deine Woche und stopp die Zeit. Im Rückblick siehst du, wie viele Stunden du wirklich in jedes Ziel gesteckt hast.',
+		title: 'Mach in deiner Woche Platz für große Ziele.',
+		lead: 'libe ist ein Planer mit Fokus-Timer für deinen eigenen Server. Du legst ein paar langfristige Quests an, planst kleine Aufgaben für die Woche und lässt beim Arbeiten den Timer laufen. Im Rückblick siehst du dann, wie viele Stunden wirklich in jedes Ziel geflossen sind.',
 		download: 'Herunterladen',
 		downloadFor: {
 			mac: 'Für macOS laden',
@@ -49,11 +49,11 @@ export const de: Messages = {
 			linux: 'Für Linux laden'
 		},
 		selfHost: 'Selbst hosten',
-		note: 'Verbindet sich mit deinem eigenen libe-Server.',
+		note: 'Die App verbindet sich mit deinem eigenen libe-Server.',
 		otherSystems: 'Weitere Systeme',
-		share: 'Link an mich senden',
+		share: 'Link an mich schicken',
 		copied: 'Link kopiert',
-		phoneNote: 'Richte libe zuerst auf einem Computer ein und öffne es danach im Handy-Browser.'
+		phoneNote: 'Richte libe zuerst am Computer ein. Danach öffnest du es einfach im Handy-Browser.'
 	},
 	week: {
 		view: 'Woche anzeigen',
@@ -62,57 +62,57 @@ export const de: Messages = {
 		caption: 'Eine Beispielwoche, 19 Stunden',
 		days: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
 		quests: [
-			'Meine Idee starten',
+			'Meine Idee umsetzen',
 			'Einen Halbmarathon laufen',
 			'Jede Woche schreiben',
 			'Weiterlernen'
 		],
 		tasks: [
-			'Ideen sortieren, die sich lohnen',
-			'Ein Kapitel lesen, Notizen',
+			'Idee eingrenzen',
+			'Kapitel lesen, Notizen',
 			'Locker 5 km',
-			'Onboarding skizzieren',
-			'Essay der Woche entwerfen',
-			'Landingpage gliedern',
+			'Ersten Ablauf skizzieren',
+			'Text der Woche anfangen',
+			'Startseite planen',
 			'Intervalle laufen',
 			'Einen Vortrag ansehen',
-			'Drei Freunde um Feedback bitten',
+			'Drei Freunde nach Feedback fragen',
 			'Ersten Prototyp bauen',
 			'Langer Lauf, ruhiges Tempo',
-			'Essay überarbeiten'
+			'Text überarbeiten'
 		],
 		hours: (h) => `${String(h).replace('.', ',')} h`,
 		budget: (h) => `von ${h} h`,
-		alt: 'Eine Beispielwoche als farbige Zeitblöcke. Nach Quests: Meine Idee starten 11 von 10 Stunden, Einen Halbmarathon laufen 3,5 von 4, Jede Woche schreiben 3 von 3, Weiterlernen 1,5 von 2.'
+		alt: 'Eine Beispielwoche als farbige Zeitblöcke. Nach Quests: Meine Idee umsetzen 11 von 10 Stunden, Einen Halbmarathon laufen 3,5 von 4, Jede Woche schreiben 3 von 3, Weiterlernen 1,5 von 2.'
 	},
 	statement: {
-		strong: 'libe ist für eine einzelne Person gemacht.',
-		rest: 'Keine Teams, keine geteilten Boards, keine Statusrunden. Nur deine Woche und deine Stunden.'
+		strong: 'libe ist für eine Person gemacht.',
+		rest: 'Es gibt keine Teams und keine geteilten Boards. Du planst deine eigene Woche und siehst, wo deine Zeit bleibt.'
 	},
 	how: {
 		label: 'So funktioniert es',
 		steps: [
 			{
-				title: 'Ein paar Quests wählen',
-				text: 'Eine Quest ist ein längerfristiges Ziel wie "Einen Halbmarathon laufen". Du gibst ihr Farbe, Emoji und auf Wunsch ein Stundenbudget pro Woche.'
+				title: 'Ein paar Quests anlegen',
+				text: 'Eine Quest ist ein größeres Ziel, zum Beispiel "Einen Halbmarathon laufen". Gib ihr eine Farbe, ein Emoji und auf Wunsch ein Wochenbudget.'
 			},
 			{
-				title: 'Nächste Schritte anlegen',
-				text: 'Zerleg Quests in kleine Aufgaben. Plane sie auf einen bestimmten Tag der Woche oder park sie im Backlog der Quest.'
+				title: 'Nächste Schritte planen',
+				text: 'Teile deine Quests in kleine Aufgaben auf. Plane sie für einen Tag dieser Woche ein oder lass sie erst mal im Backlog liegen.'
 			},
 			{
-				title: 'Eine Aufgabe fokussiert angehen',
-				text: 'Starte Pomodoro, Countdown oder Stoppuhr für eine Aufgabe. Nach Abschluss zählen die Minuten für diese Aufgabe und ihre Quest.'
+				title: 'An einer Aufgabe dranbleiben',
+				text: 'Starte für eine Aufgabe einen Pomodoro, einen Countdown oder die Stoppuhr. Wenn du fertig bist, landen die Minuten direkt bei der Aufgabe und ihrer Quest.'
 			},
 			{
-				title: 'Im Rückblick nachsehen',
-				text: 'Vergleich die Stunden pro Quest direkt mit deinem Budget für die aktuelle Woche und das Quartal.'
+				title: 'Auf die Woche zurückschauen',
+				text: 'Im Rückblick siehst du für jede Quest, wie deine Stunden im Vergleich zum Budget stehen, für diese Woche und das Quartal.'
 			}
 		]
 	},
 	focus: {
-		title: 'Auf einem Gerät starten, auf dem nächsten weitersehen.',
-		text: 'Starte am Schreibtisch einen Pomodoro und nimm das Handy mit in die Küche. Beide zeigen den laufenden Timer, und am Ende landen die Minuten bei der Quest der Aufgabe.',
+		title: 'Auf einem Gerät starten, auf dem anderen weitermachen.',
+		text: 'Lass am Schreibtisch einen Pomodoro laufen und nimm das Handy mit in die Küche. Auf beiden siehst du denselben Timer, und wenn du fertig bist, landen die Minuten direkt bei der Aufgabe und ihrer Quest.',
 		quest: 'Einen Halbmarathon laufen',
 		questShort: 'Halbmarathon',
 		task: 'Locker 5 km. Kopfhörer zu Hause lassen.',
@@ -124,61 +124,61 @@ export const de: Messages = {
 	showcase: {
 		plan: {
 			title: 'Sieben Tage nebeneinander.',
-			text: 'Verschieb Aufgaben per Drag-and-Drop zwischen Tagen, zieh Einträge aus dem Quest-Backlog und lass wiederkehrende Aufgaben an ihren Tagen auftauchen.'
+			text: 'Zieh Aufgaben einfach auf einen anderen Tag, hol dir neue aus dem Backlog jeder Quest und lass wiederkehrende Aufgaben von selbst erscheinen.'
 		},
 		review: {
-			title: 'Sehen, wohin deine Zeit geht.',
-			text: 'Stell die Stunden jeder Quest ihrem Budget gegenüber und vergleich die laufende Woche oder das Quartal mit dem Zeitraum davor.'
+			title: 'Wo deine Stunden bleiben.',
+			text: 'Der Rückblick zeigt dir für jede Quest, wie nah du an deinem Budget bist, und vergleicht diese Woche oder das Quartal mit der Zeit davor.'
 		}
 	},
 	features: {
-		title: 'Was drin steckt.',
+		title: 'Was alles dabei ist.',
 		items: [
 			{
 				icon: 'house',
 				title: 'Start',
-				text: 'Deine nächste Aufgabe, offene Punkte für heute und eine Tages-Zeitleiste.'
+				text: 'Deine nächste Aufgabe, was heute ansteht und eine Zeitleiste für den Tag.'
 			},
 			{
 				icon: 'columns-3',
 				title: 'Planen',
-				text: 'Sieben Tagesspalten mit Drag-and-Drop, Backlogs pro Quest und Serienaufgaben.'
+				text: 'Sieben Tage als Spalten zum Verschieben, ein Backlog pro Quest und wiederkehrende Aufgaben.'
 			},
 			{
 				icon: 'timer',
 				title: 'Fokus-Timer',
-				text: 'Pomodoro, Countdown und Stoppuhr, synchron über deine gekoppelten Geräte.'
+				text: 'Pomodoro, Countdown oder Stoppuhr, live auf allen deinen gekoppelten Geräten.'
 			},
 			{
 				icon: 'calendar',
 				title: 'Kalender',
-				text: 'Erfasste Zeiten, geplante Zeitblöcke und abonnierte Kalender in einer Wochenansicht.'
+				text: 'Erfasste Zeiten, geplante Zeitblöcke und deine abonnierten Kalender in einer Woche.'
 			},
 			{
 				icon: 'chart-column',
 				title: 'Rückblick',
-				text: 'Wochen- und Quartalsstunden pro Quest im Vergleich zum vorherigen Zeitraum.'
+				text: 'Stunden pro Quest für Woche und Quartal, direkt verglichen mit der Zeit davor.'
 			},
 			{
 				icon: 'flame',
 				title: 'Tagesziel und Serie',
-				text: 'Ein Ring füllt sich mit deiner Fokuszeit, während Ruhetage die Serie halten.'
+				text: 'Ein Ring füllt sich mit deiner erfassten Zeit, und an Ruhetagen reißt deine Serie nicht ab.'
 			},
 			{
 				icon: 'command',
 				title: 'Befehlspalette',
-				text: 'Mit Strg K oder Befehl K springst du direkt zu Seiten, Quests oder Aufgaben.'
+				text: 'Mit Strg K oder Befehl K springst du direkt zu jeder Seite, Quest oder Aufgabe.'
 			},
 			{
 				icon: 'bell',
 				title: 'Benachrichtigungen',
-				text: 'Meldet das Ende einer Fokusphase und zeigt offene Tagesaufgaben am App-Symbol.'
+				text: 'Sagt dir Bescheid, wenn eine Fokusphase vorbei ist, und zeigt die offenen Aufgaben von heute am App-Symbol.'
 			}
 		]
 	},
 	phone: {
-		title: 'Auch unterwegs dabei.',
-		text: 'Auf dem Handy bleibt die Ansicht schlank und zeigt Details erst beim Tippen. Leg libe auf den Home-Bildschirm für Vollbild, Benachrichtigungen und eine Offline-Seite.',
+		title: 'Auch fürs Handy gemacht.',
+		text: 'Auf dem Handy zeigt libe weniger auf einmal und öffnet Details, wenn du darauf tippst. Auf dem Home-Bildschirm läuft es im Vollbild, schickt Benachrichtigungen und zeigt eine Offline-Seite, falls der Server mal aus ist.',
 		points: ['iPhone, iPad und Android', 'macOS, Windows und Linux', 'Deutsch und Englisch']
 	},
 	selfHost: {
@@ -188,17 +188,17 @@ export const de: Messages = {
 			{
 				icon: 'user-round-x',
 				title: 'Keine Konten',
-				text: 'Kopple weitere Geräte mit einem 6-stelligen Code von einem bereits gekoppelten Gerät.'
+				text: 'Neue Geräte koppelst du einfach per 6-stelligem Code von einem Gerät, das du schon nutzt.'
 			},
 			{
 				icon: 'lock',
 				title: 'Kein Tracking',
-				text: 'Keine Analyse-Skripte, keine Telemetrie und kein externer Cloud-Dienst.'
+				text: 'libe sammelt keine Nutzungsdaten und kommt komplett ohne Cloud-Dienst aus.'
 			},
 			{
 				icon: 'server',
 				title: 'Ein Docker-Image',
-				text: 'Für amd64 und arm64 gebaut und per Compose zusammen mit Postgres 17 startbar.'
+				text: 'Läuft auf amd64 und arm64, und Compose startet es direkt zusammen mit Postgres 17.'
 			}
 		],
 		code: [
@@ -206,11 +206,11 @@ export const de: Messages = {
 			'cp .env.example .env    # LIBE_SETUP_SECRET setzen',
 			'docker compose up -d'
 		],
-		guide: 'Anleitung zum Selbst-Hosten lesen'
+		guide: 'Anleitung zum Selbsthosten lesen'
 	},
 	cta: {
-		title: 'Mit einer freien Woche starten.',
-		text: 'Kostenlos nutzbar und auf eigener Hardware oder einem eigenen Server zu Hause.',
+		title: 'Starte mit einer frischen Woche.',
+		text: 'libe kostet nichts und läuft auf deinem eigenen Server.',
 		download: 'libe herunterladen',
 		github: 'Auf GitHub ansehen'
 	},
@@ -220,52 +220,52 @@ export const de: Messages = {
 			{
 				question: 'Gibt es eine gehostete Version?',
 				answer:
-					'Nein. Es gibt weder eine gehostete libe-Cloud noch kostenpflichtige Tarife. Du betreibst den Server selbst.'
+					'Nein, eine libe-Cloud oder bezahlte Tarife gibt es nicht. Du betreibst den Server selbst.'
 			},
 			{
-				question: 'Was brauche ich zum Betreiben?',
+				question: 'Was brauche ich dafür?',
 				answer:
-					'Einen amd64- oder arm64-Rechner mit Docker und Compose, egal ob zu Hause oder auf einem kleinen VPS. Compose startet libe zusammen mit Postgres 17. Details zu HTTPS, Updates und Backups stehen in der Anleitung.',
-				link: { to: 'guide', label: 'Anleitung zum Selbst-Hosten lesen' }
+					'Einen amd64- oder arm64-Rechner mit Docker und Compose, egal ob zu Hause oder auf einem kleinen VPS. Compose startet libe zusammen mit Postgres 17. Wie HTTPS, Updates und Backups laufen, steht in der Anleitung.',
+				link: { to: 'guide', label: 'Anleitung zum Selbsthosten lesen' }
 			},
 			{
 				question: 'Warum gibt es keine Konten?',
 				answer:
-					'Der Zugriff läuft über gekoppelte Geräte. Das erste Gerät meldet sich mit dem Secret aus der .env an, weitere Geräte koppelst du per 6-stelligem Code oder QR-Code von einem bestehenden Gerät. In den Einstellungen kannst du Geräte umbenennen oder entfernen.'
+					'Deine Geräte sind die Anmeldung. Das erste meldest du mit dem Server-Passwort aus der .env an, jedes weitere koppelst du per 6-stelligem Code oder QR-Code von einem Gerät, das schon dabei ist. In den Einstellungen kannst du Geräte jederzeit umbenennen oder entfernen.'
 			},
 			{
 				question: 'Funktioniert libe auf dem Handy?',
 				answer:
-					'Ja, im Browser. Auf iPhone oder iPad öffnest du die Server-Adresse in Safari und tippst auf Zum Home-Bildschirm, um libe im Vollbild zu nutzen und ab iOS 16.4 Benachrichtigungen zu erhalten. Dafür ist HTTPS nötig. Auf Android installierst du die App über das Browsermenü.',
+					'Ja, direkt im Browser. Auf dem iPhone oder iPad öffnest du deinen Server in Safari und tippst auf "Zum Home-Bildschirm". Dann läuft libe im Vollbild und schickt ab iOS 16.4 auch Benachrichtigungen, solange dein Server über HTTPS läuft. Auf Android installierst du es einfach über das Browsermenü.',
 				link: { to: 'iphone', label: 'Home-Bildschirm-App einrichten' }
 			},
 			{
-				question: 'Was passiert, wenn der Server aus ist?',
+				question: 'Was passiert, wenn mein Server aus ist?',
 				answer:
-					'Da dein Plan und deine Zeiten in der Datenbank des Servers liegen, kann libe ohne Verbindung nicht synchronisieren und zeigt stattdessen eine Offline-Seite.'
+					'Dein Plan und deine Zeiten liegen in der Datenbank auf deinem Server. Ohne Verbindung kann libe sie nicht laden und zeigt stattdessen eine Offline-Seite.'
 			},
 			{
 				question: 'Wie sichere ich meine Daten?',
 				answer:
-					'Alles steckt in Postgres. Ein optionales Compose-Setup erstellt Sicherungen vor dem Start und einmal täglich und behält die letzten 14 Stände. Kopier die Backups zusätzlich auf ein anderes Laufwerk oder einen anderen Rechner.',
+					'Alles liegt in Postgres. Eine optionale Compose-Datei sichert die Datenbank vor jedem Start und einmal am Tag und behält die letzten 14 Backups. Vergiss nur nicht, sie zusätzlich auf ein anderes Laufwerk oder einen anderen Rechner zu kopieren.',
 				link: { to: 'backups', label: 'Backups in der Anleitung' }
 			},
 			{
-				question: 'Können mehrere Personen denselben Server nutzen?',
+				question: 'Können mehrere Leute denselben Server nutzen?',
 				answer:
-					'Nein, libe ist für eine Person gedacht. Alle gekoppelten Geräte teilen sich denselben Stand, daher sollte jede weitere Person einen eigenen Server betreiben.'
+					'Nein, libe ist für eine einzelne Person gedacht. Alle gekoppelten Geräte sehen denselben Plan und dieselben Zeiten, also braucht jeder einen eigenen Server.'
 			},
 			{
 				question: 'Brauche ich die Desktop-App?',
 				answer:
-					'Nein, der Browser reicht. Die Desktop-App verpackt deinen Server in einem eigenen Fenster, speichert den Login im System-Schlüsselbund und kümmert sich um Updates.'
+					'Nein, der Browser reicht völlig. Die Desktop-App gibt deinem Server einfach ein eigenes Fenster, hält dich über den Schlüsselbund deines Systems angemeldet und aktualisiert sich selbst.'
 			}
 		]
 	},
 	notFound: {
 		title: 'Seite nicht gefunden · libe',
-		heading: 'Hier gibt es nichts.',
-		text: 'Prüf die Adresse auf Tippfehler oder geh zurück auf die Startseite.',
+		heading: 'Hier ist nichts.',
+		text: 'Vielleicht ist der Link veraltet oder in der Adresse steckt ein Tippfehler.',
 		home: 'Zur Startseite'
 	},
 	footer: {
@@ -285,53 +285,55 @@ export const de: Messages = {
 			label: 'Release-Kanal',
 			stable: 'Stable',
 			nightly: 'Nightly',
-			nightlyHint: 'Baut höchstens alle 6 Stunden aus main. Kann Fehler enthalten.'
+			nightlyHint: 'Kommt höchstens alle 6 Stunden frisch aus main. Kann noch Fehler haben.'
 		},
 		release: {
 			loading: 'Neuestes Release wird geladen',
-			failed: 'GitHub war nicht erreichbar. Öffne über die Buttons die Releases-Seite.',
+			failed:
+				'GitHub war gerade nicht erreichbar. Die Buttons führen dich direkt zur Releases-Seite.',
 			unknown: 'Neuestes Release auf GitHub'
 		},
 		mac: {
 			title: 'macOS',
 			arm64: 'Apple Silicon (arm64)',
-			intel: 'Intel-Mac im Einsatz?',
-			intelLink: 'x64-Build herunterladen',
-			note: 'libe ist nicht von Apple notarisiert. Mach beim ersten Start einen Rechtsklick und wähle Öffnen.'
+			intel: 'Mac mit Intel-Chip?',
+			intelLink: 'Hier gibt es den x64-Build',
+			note: 'libe ist nicht von Apple notarisiert. Klick beim ersten Start mit der rechten Maustaste auf die App und wähle "Öffnen".'
 		},
 		windows: {
 			title: 'Windows',
 			x64: 'Windows 10, 11',
-			note: 'Der Installer ist nicht signiert. Falls SmartScreen warnt, klick auf Weitere Informationen und dann auf Trotzdem ausführen.'
+			note: 'Der Installer ist nicht signiert. Falls SmartScreen sich meldet, klick auf "Weitere Informationen" und dann auf "Trotzdem ausführen".'
 		},
 		linux: {
 			title: 'Linux',
 			deb: 'Debian, Ubuntu',
 			appimage: 'x86_64',
-			arm: 'ARM nötig? Lade den arm64-Build als',
+			arm: 'Auf einem ARM-Rechner? Lade arm64 als',
 			or: 'oder'
 		},
 		phone: {
 			title: 'Handy und Browser',
 			ios: 'iPhone und iPad',
-			iosDetail: 'In Safari auf Teilen tippen und Zum Home-Bildschirm wählen',
+			iosDetail: 'In Safari auf "Teilen" tippen, dann "Zum Home-Bildschirm"',
 			android: 'Android und Desktop-Browser',
-			androidDetail: 'Über das Menü des Browsers installieren',
-			note: 'Kein Download nötig. Öffne die Adresse deines Servers im Browser und füg libe dort hinzu. iPhone und iPad setzen HTTPS voraus.'
+			androidDetail: 'Einfach über das Browsermenü installieren',
+			note: 'Du musst nichts herunterladen. Öffne einfach die Adresse deines Servers im Browser und füge libe dort hinzu. Auf iPhone und iPad braucht dein Server dafür HTTPS.'
 		},
 		docker: {
 			title: 'Server',
-			text: 'Setzt Docker mit Compose voraus. Öffne danach http://localhost:3000 und melde dich mit dem Secret aus der .env an.',
+			text: 'Du brauchst Docker mit Compose. Sobald der Server läuft, öffnest du http://localhost:3000 und meldest dich mit dem Server-Passwort aus der .env an.',
 			nightly: 'Nightly-Image nutzen',
-			guide: 'Anleitung zum Selbst-Hosten'
+			guide: 'Anleitung zum Selbsthosten'
 		},
 		nixos: {
 			title: 'NixOS',
-			text: 'Als Nix-Flake für die Desktop-App verfügbar, mit vorkompilierten Release-Paketen über libe.cachix.org.',
+			text: 'Die Desktop-App gibt es auch als Nix-Flake, mit fertigen Release-Builds auf libe.cachix.org.',
 			docs: 'NixOS-Anleitung'
 		},
-		all: 'Alle Builds liegen auf der',
+		all: 'Alle Builds findest du auf der',
 		allLink: 'GitHub-Releases-Seite',
-		noscript: 'Ohne JavaScript zeigt diese Seite das Release vom Zeitpunkt des Builds.'
+		noscript:
+			'Ohne JavaScript zeigt diese Seite das Release, das beim Bauen der Website aktuell war.'
 	}
 };
