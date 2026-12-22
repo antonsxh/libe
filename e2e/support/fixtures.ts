@@ -41,7 +41,8 @@ export class ConsoleGuard {
 }
 
 /**
- * In-flight page-data requests (`__data.json`: invalidations, link preloads) per page. A
+ * In-flight requests of SvelteKit's client per page: page data (`__data.json`: invalidations,
+ * link preloads) and form actions (`POST …?/name`, which reload the data once answered). A
  * reload that aborts one makes SvelteKit log "Failed to fetch", so `reloadLive` waits first.
  */
 const pendingData = new WeakMap<Page, Set<unknown>>();
@@ -54,7 +55,8 @@ function trackDataRequests(context: BrowserContext): void {
 		}
 	};
 	context.on('request', (r) => {
-		if (!r.url().includes('/__data.json')) return;
+		const action = r.method() === 'POST' && /[?&]\//.test(new URL(r.url()).search);
+		if (!action && !r.url().includes('/__data.json')) return;
 		try {
 			const page = r.frame().page();
 			if (!pendingData.has(page)) pendingData.set(page, new Set());
@@ -107,7 +109,8 @@ export async function live(page: Page): Promise<void> {
 }
 
 /**
- * Reload (to prove persistence) once no page data is in flight, then wait for the stream.
+ * Reload (to prove persistence) once no page data or form action is in flight, then wait for
+ * the stream.
  * The pointer is parked first: hovering a link preloads its data, and a reload aborting that
  * makes SvelteKit log "Failed to fetch".
  */

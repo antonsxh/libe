@@ -60,11 +60,23 @@ export function createAutosave(options: Options = {}) {
 	let el: HTMLFormElement | null = null;
 	/** Values of the last save (or of the form as loaded): Enter + blur save once. */
 	let last = '';
+	/** Answers being applied: the page data reloads and SvelteKit resets the focus. */
+	let applying = 0;
+	/** Something was entered since the last answer began to apply (scripts fire no `input`). */
+	let edited = false;
 
 	function now() {
 		if (!el) return;
 		if (formSignature(new FormData(el)) === last) return;
 		if (queue.request()) el.requestSubmit();
+	}
+
+	/**
+	 * A commit by the user. Applying an answer can write the server's version of a value into the
+	 * focused field ("  Anton " → "Anton") and then blurs it, which fires `change`: not an edit.
+	 */
+	function commit() {
+		if (applying === 0 || edited) now();
 	}
 
 	const enhance: SubmitFunction = ({ formData }) => {
@@ -83,9 +95,16 @@ export function createAutosave(options: Options = {}) {
 				await update();
 				return;
 			}
-			await update({ reset: false });
-			await tick();
-			if (el) last = formSignature(new FormData(el));
+			applying++;
+			edited = false;
+			try {
+				await update({ reset: false });
+				await tick();
+			} finally {
+				applying--;
+			}
+			// What the server stored is saved — unless the user entered something meanwhile.
+			if (el && !edited) last = formSignature(new FormData(el));
 			const ok = result.type === 'success';
 			indicator?.finish(ok);
 			options.onresult?.(ok);
@@ -97,17 +116,22 @@ export function createAutosave(options: Options = {}) {
 		el = node;
 		last = formSignature(new FormData(node));
 		const onchange = (e: Event) => {
-			if (!options.skip?.(e.target)) now();
+			if (!options.skip?.(e.target)) commit();
+		};
+		const oninput = () => {
+			edited = true;
 		};
 		const onkeydown = (e: KeyboardEvent) => {
 			if (e.key !== 'Enter' || !isCommitField(e.target)) return;
 			e.preventDefault();
-			now();
+			commit();
 		};
 		node.addEventListener('change', onchange);
+		node.addEventListener('input', oninput);
 		node.addEventListener('keydown', onkeydown);
 		return () => {
 			node.removeEventListener('change', onchange);
+			node.removeEventListener('input', oninput);
 			node.removeEventListener('keydown', onkeydown);
 			if (el === node) el = null;
 		};
