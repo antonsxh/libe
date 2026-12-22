@@ -9,7 +9,8 @@
 # updater off: the store is read-only, so this build updates with the flake input instead.
 {
   lib,
-  rustPlatform,
+  rust,
+  makeRustPlatform,
   cargo-tauri,
   pkg-config,
   wrapGAppsHook3,
@@ -26,6 +27,12 @@
 
 let
   tauriConf = lib.importJSON ../src-tauri/tauri.conf.json;
+
+  # The Rust project's own compiler binaries, which nixpkgs builds its `rustc` with, instead of
+  # that `rustc`: same version, but optimised (PGO), so this package compiles in a fifth to a
+  # third less time. On cache.nixos.org too, and build-time only: `$out` doesn't refer to them.
+  toolchain = { inherit (rust.packages.prebuilt) cargo rustc; };
+  rustPlatform = makeRustPlatform toolchain;
 in
 rustPlatform.buildRustPackage {
   pname = "libe-desktop";
@@ -47,7 +54,7 @@ rustPlatform.buildRustPackage {
   '';
 
   nativeBuildInputs = [
-    cargo-tauri.hook
+    (cargo-tauri.hook.override { inherit (toolchain) cargo; })
     pkg-config
     wrapGAppsHook3
   ];
