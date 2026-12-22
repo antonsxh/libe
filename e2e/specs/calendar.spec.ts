@@ -86,6 +86,29 @@ test('entries sit at their wall-clock span: overlap lanes, midnight split, pause
 	await expect(page.getByTestId('quest-total')).toHaveText('/ 4h quest');
 });
 
+test('a week shows what runs into it from before, and an entry without a stored end', async ({
+	page,
+	sql
+}) => {
+	const monday = await emptyPastWeek(sql);
+	const task = await createTask(sql, { title: `Cal edge ${uid()}` });
+	const log = (day: string, start: string, minutes: number) =>
+		createSession(sql, { taskId: task.id, day, start, minutes });
+	const sunday = addDays(monday, -1);
+	const into = await log(sunday, '23:00', 120);
+	const before = await log(sunday, '22:00', 120); // ends at midnight: not this week
+	const noEnd = await log(monday, '09:00', 45);
+	const noEndInto = await log(sunday, '23:30', 60);
+	await sql`update sessions set ended_at = null where id in (${noEnd}, ${noEndInto})`;
+
+	await gotoLive(page, `/calendar?week=${monday}`);
+	expect(await place(segments(page, into))).toMatchObject({ day: monday, t: 0, b: 60 });
+	expect(await place(segments(page, noEndInto))).toMatchObject({ day: monday, t: 0, b: 30 });
+	expect(await place(segments(page, noEnd))).toMatchObject({ day: monday, t: 540, b: 585 });
+	await expect(segments(page, before)).toHaveCount(0);
+	await sql`delete from tasks where id = ${task.id}`;
+});
+
 test('click an entry to edit its span (resets pauses) or delete it', async ({
 	page,
 	sql,

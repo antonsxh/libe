@@ -1,7 +1,7 @@
 /**
  * Calendar (weekly log) data access. Layout and totals are pure (`#lib/calendar.ts`).
  */
-import { and, asc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { quests, sessions, tasks } from '#lib/server/db/schema.ts';
 import { addDays, type ISODay } from '#lib/dates.ts';
@@ -25,7 +25,16 @@ export function serverTimeZone(): string {
 export async function listWeekSessions(monday: ISODay): Promise<CalendarSession[]> {
 	const weekStart = dayBounds(monday).start;
 	const weekEnd = dayBounds(addDays(monday, 6)).end;
-	const spanEnd = sql`coalesce(${sessions.endedAt}, ${sessions.startedAt} + make_interval(mins => coalesce(${sessions.durationMin}, 0)))`;
+	// `coalesce(ended_at, started_at + duration) > weekStart`, written so that the index on
+	// `ended_at` answers it: a week reads its own sessions, not every one before it.
+	const weekStartTs = sql`${weekStart.toISOString()}::timestamptz`;
+	const endsInWeek = or(
+		gt(sessions.endedAt, weekStart),
+		and(
+			isNull(sessions.endedAt),
+			sql`${sessions.startedAt} + make_interval(mins => coalesce(${sessions.durationMin}, 0)) > ${weekStartTs}`
+		)
+	);
 	const rows = await db
 		.select({
 			id: sessions.id,
@@ -44,13 +53,7 @@ export async function listWeekSessions(monday: ISODay): Promise<CalendarSession[
 		.from(sessions)
 		.innerJoin(tasks, eq(tasks.id, sessions.taskId))
 		.leftJoin(quests, eq(quests.id, tasks.questId))
-		.where(
-			and(
-				eq(sessions.state, 'completed'),
-				lt(sessions.startedAt, weekEnd),
-				sql`${spanEnd} > ${weekStart.toISOString()}::timestamptz`
-			)
-		)
+		.where(and(eq(sessions.state, 'completed'), lt(sessions.startedAt, weekEnd), endsInWeek))
 		.orderBy(asc(sessions.startedAt));
 
 	return rows.map((r): CalendarSession => {
