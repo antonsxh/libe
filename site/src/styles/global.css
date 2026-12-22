@@ -1,40 +1,73 @@
 /*
- * The site wears the app's look (src/lib/styles/tokens.css) in its marketing cut: a black
- * ground, elevation through lightness, hairlines instead of boxes, Geist, and one blue accent
- * that only marks the "now" (the app's own blue). Dark only — the app's default.
+ * The site's own look around the app's colours: a white ground, the quest colours as large flat
+ * fields (they always mean hours of a quest), Familjen Grotesk for titles and figures, Geist for
+ * reading. Blue is the app's accent: the primary action and the running timer. `.night` turns a
+ * part of the page dark (Focus, terminals, the download page on Nightly).
  */
 :root {
-	color-scheme: dark;
+	color-scheme: light;
 
-	--bg: #000000;
-	--surface: #0c0c0e;
-	--surface-2: #141416;
-	--surface-3: #1c1c1f;
-	--line: rgb(255 255 255 / 0.08);
-	--line-strong: rgb(255 255 255 / 0.13);
-	--text: #f5f5f7;
-	--text-2: #d2d2d7;
-	--muted: #8a8f98;
-	--faint: #5d6168;
+	--bg: #ffffff;
+	--tint: #f2f2f7; /* the app's light ground: its screenshots dissolve into it */
+	--surface: #ffffff;
+	--surface-2: #ececf1;
+	--surface-3: #e0e0e6;
+	--line: rgb(0 0 0 / 0.1);
+	--line-strong: rgb(0 0 0 / 0.2);
+	--text: #0b0b0c;
+	--text-2: #3a3a3e;
+	--muted: #5c5c62;
+	--faint: #6b6b71;
 	--accent: #0071e3;
-	--accent-text: #4da3ff;
-	--focus-ring: #409cff;
-	--success: #30d158;
+	--accent-hover: #0062c4;
+	--accent-text: #0062c4;
+	--focus-ring: #0071e3;
+	--success: #1a7f37;
 
+	/* The app's quest colours (tokens.css, dark palette). Text on them is always near-black. */
+	--quest-red: #ff4245;
+	--quest-lime: #b4e34a;
+	--quest-orange: #ff9230;
+	--quest-green: #30d158;
+
+	--font-display: 'Familjen Grotesk Variable', 'Geist Variable', ui-sans-serif, sans-serif;
 	--font-sans:
 		'Geist Variable', Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
 
-	--radius-sm: 6px;
 	--radius-md: 10px;
 	--radius-lg: 14px;
-	--radius-xl: 20px;
-	--radius-pill: 999px;
 	--hit-min: 44px;
-	--gutter: clamp(20px, 5vw, 40px);
-	--page-max: 1200px;
+	--gutter: clamp(20px, 4vw, 56px);
+	--page-max: 1320px;
+	--band: clamp(72px, 9vw, 136px);
 	--ease: cubic-bezier(0.2, 0, 0, 1);
 	--dur: 160ms;
+}
+
+.night,
+:root:has(#dl[data-channel='nightly']) {
+	color-scheme: dark;
+
+	--bg: #000000;
+	--tint: #0c0c0e;
+	--surface: #0c0c0e;
+	--surface-2: #1a1a1d;
+	--surface-3: #2a2a2e;
+	--line: rgb(255 255 255 / 0.13);
+	--line-strong: rgb(255 255 255 / 0.24);
+	--text: #f5f5f7;
+	--text-2: #d2d2d7;
+	--muted: #98989f;
+	--faint: #8a8a90;
+	--accent-text: #4da3ff;
+	--focus-ring: #409cff;
+	--success: #30d158;
+}
+
+.night {
+	background: var(--bg);
+	color: var(--text);
 }
 
 *,
@@ -55,14 +88,17 @@ body {
 	background: var(--bg);
 	color: var(--text);
 	font: 400 1rem/1.6 var(--font-sans);
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
 	text-rendering: optimizeLegibility;
 	font-feature-settings: 'ss01', 'cv11';
 }
 
 ::selection {
-	background: color-mix(in srgb, var(--accent) 45%, transparent);
+	background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Full-width decoration (the download page's sky) never scrolls the page sideways. */
+main {
+	overflow-x: clip;
 }
 
 [hidden] {
@@ -89,23 +125,26 @@ figure {
 h1,
 h2,
 h3 {
-	font-weight: 560;
-	letter-spacing: -0.03em;
-	line-height: 1.08;
 	text-wrap: balance;
 }
 
+h1,
 h2 {
-	font-size: clamp(2rem, 4.6vw, 3.25rem);
-	letter-spacing: -0.035em;
-	line-height: 1.04;
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: -0.03em;
+	line-height: 1;
+}
+
+h2 {
+	font-size: clamp(2.25rem, 5vw, 4rem);
 }
 
 h3 {
-	font-size: 1rem;
+	font-size: 1.0625rem;
+	font-weight: 600;
 	letter-spacing: -0.01em;
 	line-height: 1.35;
-	font-weight: 550;
 }
 
 p {
@@ -139,24 +178,6 @@ kbd {
 
 .muted {
 	color: var(--muted);
-}
-
-/* Small mono caption above a section title, like a figure label. */
-.label {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	color: var(--muted);
-	font: 450 0.8125rem/1 var(--font-mono);
-	letter-spacing: 0.02em;
-}
-
-.label::before {
-	content: '';
-	width: 6px;
-	height: 6px;
-	border-radius: 2px;
-	background: var(--accent);
 }
 
 /* The small arrow after a link that leaves the site. */
@@ -215,19 +236,19 @@ svg.out {
 	top: 12px;
 }
 
-/* ── Buttons: white pill = the one primary action; ghost for the rest ── */
+/* ── Buttons: one filled blue one per screen; outlines for the rest ── */
 .btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
-	min-height: var(--hit-min);
-	padding: 0 20px;
+	gap: 9px;
+	min-height: 50px;
+	padding: 0 22px;
 	border: 1px solid var(--line-strong);
-	border-radius: var(--radius-pill);
-	background: rgb(255 255 255 / 0.03);
+	border-radius: var(--radius-md);
+	background: transparent;
 	color: var(--text);
-	font: 500 0.9375rem/1 var(--font-sans);
+	font: 550 1rem/1 var(--font-sans);
 	letter-spacing: -0.01em;
 	white-space: nowrap;
 	cursor: pointer;
@@ -238,33 +259,32 @@ svg.out {
 }
 
 .btn:hover {
-	background: rgb(255 255 255 / 0.07);
-	border-color: rgb(255 255 255 / 0.2);
+	border-color: var(--text);
 }
 
 .btn:active {
-	transform: scale(0.97);
+	transform: scale(0.98);
 }
 
 .btn.primary {
-	background: var(--text);
+	background: var(--accent);
 	border-color: transparent;
-	color: #000;
+	color: #fff;
 }
 
 .btn.primary:hover {
-	background: #ffffff;
+	background: var(--accent-hover);
 }
 
 .btn.sm {
-	min-height: 34px;
-	padding: 0 14px;
-	font-size: 0.875rem;
+	min-height: 38px;
+	padding: 0 15px;
+	font-size: 0.9375rem;
 }
 
 @media (pointer: coarse) {
 	.btn.sm {
-		min-height: 40px;
+		min-height: var(--hit-min);
 	}
 }
 
@@ -272,10 +292,8 @@ svg.out {
 .term {
 	position: relative;
 	overflow: hidden;
-	border: 1px solid var(--line-strong);
 	border-radius: var(--radius-lg);
 	background: var(--surface);
-	box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset;
 }
 
 .term pre {

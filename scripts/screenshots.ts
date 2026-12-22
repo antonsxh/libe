@@ -24,7 +24,16 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const SECRET = 'screenshots-setup-secret';
 const TZ = 'Europe/Berlin';
 const OUT = new URL('../docs/media/', import.meta.url).pathname;
-const SHOTS = ['home-dark', 'home-light', 'plan', 'review', 'phone-home', 'phone-review'];
+const SHOTS = [
+	'home-dark',
+	'home-light',
+	'plan',
+	'plan-light',
+	'review',
+	'review-light',
+	'phone-home',
+	'phone-review'
+];
 
 const wanted = process.argv.slice(2);
 for (const name of wanted)
@@ -69,8 +78,8 @@ async function stageToday() {
 		(await sql`select id from tasks where title = ${title}`)[0]!.id as string;
 
 	await sql`update settings set display_name = 'Alex', avatar_color = 'teal', daily_goal_min = 120`;
-	// Nothing overdue: the seed's past weekdays move to next week, which the Plan shot shows.
-	await sql`update tasks set day = day + 7 where day < ${today} and done_at is null`;
+	// Nothing overdue, and a full next week for the Plan shot on any weekday: open tasks move there.
+	await sql`update tasks set day = day + 7 where day < ${nextWeek} and done_at is null`;
 	for (const [name, title, offset, min] of [
 		['Run a half marathon', 'Track intervals', 0, 45],
 		['Keep learning', 'Pick next month’s books', 0, 20],
@@ -132,12 +141,19 @@ try {
 	if (want('home-light'))
 		await shoot('home-light', '/', { ...desktop, colorScheme: 'light' }, 'light');
 	// The whole week next to the backlog rail needs a little more than 1440 px.
-	if (want('plan'))
-		await shoot('plan', `/plan?week=${nextWeek}`, {
-			viewport: { width: 1600, height: 1000 },
-			deviceScaleFactor: 1.8
-		});
+	const wide = { viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1.8 };
+	if (want('plan')) await shoot('plan', `/plan?week=${nextWeek}`, wide);
+	if (want('plan-light'))
+		await shoot('plan-light', `/plan?week=${nextWeek}`, { ...wide, colorScheme: 'light' }, 'light');
 	if (want('review')) await shoot('review', '/review', desktop);
+	// Last week: a whole week of hours, on whatever weekday this runs.
+	if (want('review-light'))
+		await shoot(
+			'review-light',
+			`/review?week=${addDays(nextWeek, -14)}`,
+			{ ...desktop, colorScheme: 'light' },
+			'light'
+		);
 	if (want('phone-home')) await shoot('phone-home', '/', iphone);
 	if (want('phone-review'))
 		await shoot('phone-review', '/review', iphone, 'dark', (page) =>

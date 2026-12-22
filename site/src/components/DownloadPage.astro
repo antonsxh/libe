@@ -261,7 +261,7 @@ const image = 'ghcr.io/antonsxh/libe';
 <style>
 	.col {
 		width: 100%;
-		max-width: calc(760px + 2 * var(--gutter));
+		max-width: calc(860px + 2 * var(--gutter));
 		margin-inline: auto;
 		padding: clamp(56px, 9vw, 96px) var(--gutter) 96px;
 	}
@@ -275,14 +275,14 @@ const image = 'ghcr.io/antonsxh/libe';
 	/* ── Head ── */
 	.head {
 		position: relative;
-		isolation: isolate; /* the sky below paints over the page's black */
+		isolation: isolate; /* the sky below paints over the page's ground */
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
 	}
 
-	/* Nightly: a night sky fades in behind the head, the full width of the window. */
+	/* Nightly: the page goes dark (`:root:has()` in global.css) and a night sky fades in behind the head. */
 	.head::before {
 		content: '';
 		position: absolute;
@@ -328,11 +328,9 @@ const image = 'ghcr.io/antonsxh/libe';
 	h1 {
 		display: flex;
 		align-items: center;
-		gap: 16px;
-		font-size: clamp(1.75rem, 4vw, 2.75rem);
-		font-weight: 500;
-		letter-spacing: -0.035em;
-		line-height: 1.15;
+		gap: 0.3em;
+		font-size: clamp(2.25rem, 6.4vw, 4.75rem);
+		letter-spacing: -0.04em;
 	}
 
 	h1 :global(svg) {
@@ -348,8 +346,8 @@ const image = 'ghcr.io/antonsxh/libe';
 		margin-top: 24px;
 		padding: 3px;
 		border: 1px solid var(--line-strong);
-		border-radius: var(--radius-pill);
-		background: rgb(255 255 255 / 0.03);
+		border-radius: var(--radius-md);
+		background: var(--surface-2);
 		transition:
 			border-color 0.45s ease,
 			background 0.45s ease;
@@ -362,8 +360,9 @@ const image = 'ghcr.io/antonsxh/libe';
 		bottom: 3px;
 		left: 3px;
 		width: calc(50% - 3px);
-		border-radius: var(--radius-pill);
-		background: rgb(255 255 255 / 0.12);
+		border-radius: 7px;
+		background: var(--surface);
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
 		transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
 
@@ -373,6 +372,7 @@ const image = 'ghcr.io/antonsxh/libe';
 	}
 
 	#dl[data-channel='nightly'] .switch::before {
+		background: var(--surface-3);
 		transform: translateX(100%);
 	}
 
@@ -381,10 +381,10 @@ const image = 'ghcr.io/antonsxh/libe';
 		width: 5.5rem;
 		padding: 7px 0;
 		border: 0;
-		border-radius: var(--radius-pill);
+		border-radius: var(--radius-md);
 		background: transparent;
 		color: var(--muted);
-		font: 450 0.8125rem/1.3 var(--font-sans);
+		font: 450 0.9375rem/1.3 var(--font-sans);
 		cursor: pointer;
 		transition: color 0.25s ease;
 	}
@@ -411,7 +411,7 @@ const image = 'ghcr.io/antonsxh/libe';
 		gap: 4px 10px;
 		margin-top: 16px;
 		color: var(--faint);
-		font-size: 0.8rem;
+		font-size: 0.875rem;
 		line-height: 1.5;
 	}
 
@@ -421,7 +421,7 @@ const image = 'ghcr.io/antonsxh/libe';
 	}
 
 	#dl[data-channel='nightly'] .release a {
-		color: color-mix(in srgb, var(--accent-text) 70%, #fff);
+		color: var(--accent-text);
 	}
 
 	.release a:hover {
@@ -443,7 +443,7 @@ const image = 'ghcr.io/antonsxh/libe';
 	.hint {
 		margin-top: 6px;
 		color: var(--faint);
-		font-size: 0.8125rem;
+		font-size: 0.875rem;
 	}
 
 	/* ── Groups: always macOS, Windows, Linux, phone, server, NixOS ── */
@@ -451,7 +451,7 @@ const image = 'ghcr.io/antonsxh/libe';
 		display: flex;
 		flex-direction: column;
 		gap: 40px;
-		max-width: 720px;
+		max-width: 820px;
 		margin: clamp(48px, 7vw, 72px) auto 0;
 	}
 
@@ -459,32 +459,18 @@ const image = 'ghcr.io/antonsxh/libe';
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding-bottom: 8px;
+		padding-bottom: 12px;
 		border-bottom: 1px solid var(--line);
-		font-size: 1.1rem;
-		font-weight: 500;
-		letter-spacing: -0.01em;
+		font-size: 1.625rem;
+		letter-spacing: -0.02em;
 	}
 
 	.group h2 :global(svg) {
-		color: var(--muted);
-	}
-
-	/* Commands as compact pills, tinted like the "now". */
-	.group > :global(.term) {
-		width: fit-content;
-		max-width: 100%;
-		margin-top: 12px;
-		border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-		border-radius: var(--radius-md);
-		background: color-mix(in srgb, var(--accent) 7%, transparent);
-		box-shadow: none;
-	}
-
-	.group > :global(.term pre) {
-		padding: 0.6rem 0.9rem;
 		color: var(--text);
-		font-size: 0.85rem;
+	}
+
+	.group > :global(.term) {
+		margin-top: 12px;
 	}
 
 	.tiles {
@@ -508,7 +494,7 @@ const image = 'ghcr.io/antonsxh/libe';
 		padding: 0.85rem 1rem;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
-		background: rgb(255 255 255 / 0.02);
+		background: var(--surface);
 		transition:
 			background 0.45s ease,
 			border-color 0.45s ease,
@@ -516,9 +502,7 @@ const image = 'ghcr.io/antonsxh/libe';
 	}
 
 	.tile:hover {
-		background: rgb(255 255 255 / 0.06);
-		border-color: rgb(255 255 255 / 0.15);
-		transform: translateY(-1px);
+		border-color: var(--text);
 	}
 
 	.tile:active {
@@ -568,21 +552,21 @@ const image = 'ghcr.io/antonsxh/libe';
 
 	.tile small {
 		color: var(--faint);
-		font-size: 0.8rem;
+		font-size: 0.875rem;
 		transition: color 0.45s ease;
 	}
 
 	.note {
 		margin-top: 8px;
 		color: var(--faint);
-		font-size: 0.8rem;
+		font-size: 0.875rem;
 		line-height: 1.6;
 	}
 
 	.note :global(.link),
 	.all :global(.link) {
 		color: var(--muted);
-		text-decoration-color: rgb(161 161 170 / 0.4);
+		text-decoration-color: var(--line-strong);
 	}
 
 	.note :global(.link:hover),
@@ -594,7 +578,7 @@ const image = 'ghcr.io/antonsxh/libe';
 	.all {
 		margin-top: 48px;
 		color: var(--faint);
-		font-size: 0.825rem;
+		font-size: 0.875rem;
 		text-align: center;
 	}
 </style>

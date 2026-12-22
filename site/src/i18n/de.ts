@@ -37,13 +37,11 @@ export const de: Messages = {
 			'Wochenrückblick mit Quest-Stunden gegen das Wochenziel, Tageswerten und Stunden pro Quest gegen das Budget',
 		phoneHome: 'Startseite auf dem iPhone mit nächster Aufgabe und unterer Tab-Leiste',
 		phoneReview: 'Quartalsrückblick auf dem iPhone mit wöchentlichen Stunden pro Quest',
-		og: 'libe Titel "Bau deine Woche um ein paar echte Ziele auf." über der Startseite mit nächster Aufgabe und Fokus-Start-Button'
+		og: 'libe Titel "Bau deine Woche um ein paar echte Ziele auf." über einer Woche aus farbigen Zeitblöcken'
 	},
 	hero: {
-		badge: (version) => `libe ${version} ist da`,
-		badgeFallback: 'Desktop-Apps für macOS, Windows und Linux',
 		title: 'Bau deine Woche um ein paar echte Ziele auf.',
-		lead: 'libe ist ein Planer und Fokus-Timer, den du selbst hostest. Such dir ein paar langfristige Quests aus, leg kleine Aufgaben auf deine Woche und stopp die Zeit. Im Rückblick siehst du, wie viele Stunden wirklich in jedes Ziel gesteckt hast.',
+		lead: 'libe ist ein Planer und Fokus-Timer, den du selbst hostest. Such dir ein paar langfristige Quests aus, leg kleine Aufgaben auf deine Woche und stopp die Zeit. Im Rückblick siehst du, wie viele Stunden du wirklich in jedes Ziel gesteckt hast.',
 		download: 'Herunterladen',
 		downloadFor: {
 			mac: 'Für macOS laden',
@@ -56,6 +54,36 @@ export const de: Messages = {
 		share: 'Link an mich senden',
 		copied: 'Link kopiert',
 		phoneNote: 'Richte libe zuerst auf einem Computer ein und öffne es danach im Handy-Browser.'
+	},
+	week: {
+		view: 'Woche anzeigen',
+		byDay: 'Nach Tagen',
+		byQuest: 'Nach Quests',
+		caption: 'Eine Beispielwoche, 19 Stunden',
+		days: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+		quests: [
+			'Meine Idee starten',
+			'Einen Halbmarathon laufen',
+			'Jede Woche schreiben',
+			'Weiterlernen'
+		],
+		tasks: [
+			'Ideen sortieren, die sich lohnen',
+			'Ein Kapitel lesen, Notizen',
+			'Locker 5 km',
+			'Onboarding skizzieren',
+			'Essay der Woche entwerfen',
+			'Landingpage gliedern',
+			'Intervalle laufen',
+			'Einen Vortrag ansehen',
+			'Drei Freunde um Feedback bitten',
+			'Ersten Prototyp bauen',
+			'Langer Lauf, ruhiges Tempo',
+			'Essay überarbeiten'
+		],
+		hours: (h) => `${String(h).replace('.', ',')} h`,
+		budget: (h) => `von ${h} h`,
+		alt: 'Eine Beispielwoche als farbige Zeitblöcke. Nach Quests: Meine Idee starten 11 von 10 Stunden, Einen Halbmarathon laufen 3,5 von 4, Jede Woche schreiben 3 von 3, Weiterlernen 1,5 von 2.'
 	},
 	statement: {
 		strong: 'libe ist für eine einzelne Person gemacht.',
@@ -83,7 +111,6 @@ export const de: Messages = {
 		]
 	},
 	focus: {
-		label: 'Fokus',
 		title: 'Auf einem Gerät starten, auf dem nächsten weitersehen.',
 		text: 'Starte am Schreibtisch einen Pomodoro und nimm das Handy mit in die Küche. Beide zeigen den laufenden Timer, und am Ende landen die Minuten bei der Quest der Aufgabe.',
 		quest: 'Einen Halbmarathon laufen',
@@ -96,18 +123,15 @@ export const de: Messages = {
 	},
 	showcase: {
 		plan: {
-			label: 'Planen',
 			title: 'Sieben Tage nebeneinander.',
 			text: 'Verschieb Aufgaben per Drag-and-Drop zwischen Tagen, zieh Einträge aus dem Quest-Backlog und lass wiederkehrende Aufgaben an ihren Tagen auftauchen.'
 		},
 		review: {
-			label: 'Rückblick',
 			title: 'Sehen, wohin deine Zeit geht.',
 			text: 'Stell die Stunden jeder Quest ihrem Budget gegenüber und vergleich die laufende Woche oder das Quartal mit dem Zeitraum davor.'
 		}
 	},
 	features: {
-		label: 'Funktionen',
 		title: 'Was drin steckt.',
 		items: [
 			{
@@ -153,13 +177,11 @@ export const de: Messages = {
 		]
 	},
 	phone: {
-		label: 'Handy',
 		title: 'Auch unterwegs dabei.',
 		text: 'Auf dem Handy bleibt die Ansicht schlank und zeigt Details erst beim Tippen. Leg libe auf den Home-Bildschirm für Vollbild, Benachrichtigungen und eine Offline-Seite.',
 		points: ['iPhone, iPad und Android', 'macOS, Windows und Linux', 'Deutsch und Englisch']
 	},
 	selfHost: {
-		label: 'Selbst hosten',
 		title: 'Dein Server, deine Datenbank.',
 		text: 'libe läuft als Server mit Postgres im Hintergrund. Browser, Handy und Desktop-App verbinden sich dorthin, und deine Daten bleiben in deiner Datenbank.',
 		points: [
@@ -193,7 +215,6 @@ export const de: Messages = {
 		github: 'Auf GitHub ansehen'
 	},
 	faq: {
-		label: 'FAQ',
 		title: 'Häufige Fragen.',
 		items: [
 			{
