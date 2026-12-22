@@ -265,6 +265,27 @@ test('the streak cache invalidates: past session inserts, edits and cascade dele
 	await expect(chip(page)).toHaveText('No streak yet');
 });
 
+test('a past day counts what was really logged: sessions add up, pauses do not count', async ({
+	page,
+	sql
+}) => {
+	const day = await today(sql);
+	const task = await createTask(sql, { title: `${PREFIX} ${uid()}` });
+	const log = (offset: number, start: string, minutes: number, pausedMin = 0) =>
+		createSession(sql, { taskId: task.id, day: addDays(day, offset), start, minutes, pausedMin });
+	// Yesterday: two halves; the second runs past midnight and still counts for its start day.
+	await log(-1, '00:05', GOAL / 2);
+	await log(-1, '18:00', GOAL / 2);
+	// The day before: no end stored, so the logged length counts.
+	const open = await log(-2, '00:05', GOAL);
+	await sql`update sessions set ended_at = null where id = ${open}`;
+	// Three days ago: long enough on the clock, but ten minutes of it were a pause.
+	await log(-3, '00:05', GOAL - 10, 10);
+
+	await gotoLive(page, '/');
+	await expect(chip(page)).toHaveText('2 days in a row');
+});
+
 test('pausing a running timer does not bump the sessions version; completing does', async ({
 	page,
 	sql,

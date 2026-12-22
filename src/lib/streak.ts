@@ -4,8 +4,8 @@
  * - A **streak day** is a day whose logged minutes reach the threshold: the daily goal when one
  *   is set (`settings.daily_goal_min`), otherwise {@link STREAK_FALLBACK_MIN}. Logged minutes
  *   per day have exactly the definition of `todayLog()` / Home's "today": completed sessions
- *   attributed to the day of their `started_at` in the server timezone (`loggedMinutesByDay`
- *   in `#lib/stats-core.ts`). Every past day is judged with the *current* threshold — there is
+ *   attributed to the day of their `started_at` in the server timezone (summed per day in
+ *   `server/streak.ts`). Every past day is judged with the *current* threshold — there is
  *   no goal history, so changing the goal re-evaluates the whole streak.
  * - **Rest days** (`settings.streak_rest_days`, a weekday bitmask, bit 0 = Monday … bit 6 =
  *   Sunday, at most {@link MAX_REST_DAYS}): a rest day below the threshold neither breaks nor

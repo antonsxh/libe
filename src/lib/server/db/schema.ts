@@ -152,6 +152,8 @@ export const blocks = pgTable(
 	},
 	(t) => [
 		index('blocks_day_idx').on(t.day),
+		// The foreign key: deleting tasks (or a quest with thousands) looks up each one's blocks.
+		index('blocks_task_idx').on(t.taskId),
 		check(
 			'blocks_range_chk',
 			sql`${t.startMin} >= 0 AND ${t.endMin} <= 1440 AND ${t.startMin} < ${t.endMin}`
@@ -186,6 +188,8 @@ export const sessions = pgTable(
 	(t) => [
 		index('sessions_task_idx').on(t.taskId),
 		index('sessions_started_idx').on(t.startedAt),
+		// A calendar week reads what ends after its Monday (`listWeekSessions`).
+		index('sessions_ended_idx').on(t.endedAt),
 		check('sessions_paused_chk', sql`${t.pausedMs} >= 0`),
 		// At most one active (running/paused) session across the whole app.
 		uniqueIndex('sessions_one_active_idx')
@@ -223,6 +227,8 @@ export const pomodoroRuns = pgTable(
 		uniqueIndex('pomodoro_runs_one_active_idx')
 			.on(sql`(${t.endedAt} IS NULL)`)
 			.where(sql`${t.endedAt} IS NULL`),
+		// The foreign key, like `blocks_task_idx`.
+		index('pomodoro_runs_task_idx').on(t.taskId),
 		check('pomodoro_runs_round_chk', sql`${t.round} >= 1`),
 		check('pomodoro_runs_phase_min_chk', sql`${t.phaseMin} > 0`)
 	]
