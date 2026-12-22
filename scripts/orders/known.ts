@@ -10,6 +10,11 @@ export interface Known {
 	where: RegExp;
 	/** What a person sees, and why it happens. */
 	story: string;
+	/**
+	 * Depends on something the checker doesn't steer (the order in which one statement locks its
+	 * rows, i.e. the query plan): not finding it doesn't mean it is fixed.
+	 */
+	elusive?: true;
 }
 
 export const KNOWN: readonly Known[] = [
@@ -99,6 +104,7 @@ export const KNOWN: readonly Known[] = [
 		id: 'move-deadlock',
 		rule: 'server.works',
 		where: /move c up ∥ drop c before a/,
+		elusive: true,
 		story:
 			'Two renumberings lock the same rows in different orders: Postgres ends one with a deadlock error (500).'
 	},

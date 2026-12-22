@@ -220,7 +220,7 @@ async function main(): Promise<number> {
 
 	if (!only && !oneBug)
 		for (const k of KNOWN)
-			if ((!world || k.rule.startsWith(`${world}.`)) && !seenKnown.has(k.id))
+			if (!k.elusive && (!world || k.rule.startsWith(`${world}.`)) && !seenKnown.has(k.id))
 				problems.push(
 					`${green('fixed?')} ${k.id} is not found any more: delete its entry in known.ts, so that ${k.rule} guards it.`
 				);
