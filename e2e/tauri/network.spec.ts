@@ -13,7 +13,7 @@
  * throwaway certificate through `LIBE_TAURI_TEST_CERT` (webview) and `SSL_CERT_FILE` (Rust).
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import http2 from 'node:http2';
 import net from 'node:net';
@@ -24,7 +24,7 @@ import { COOKIE, OUTPUT, ROOT, SETUP_SECRET } from '../support/env.ts';
 import { bearer, issueCode } from '../support/auth.ts';
 import { AppServer } from '../support/server.ts';
 
-const BIN = `${ROOT}src-tauri/target/debug/libe`;
+const BUILT = `${ROOT}src-tauri/target/debug/libe`;
 const DB = 'libe_e2e_tnet';
 const SERVER_PORT = 3132;
 /** What the app connects to (through `Link`). */
@@ -42,6 +42,11 @@ const SILENT_MS = 6_000;
 /** `CHECK_TIMEOUT` in src-tauri/src/server.rs: how long the app tries an unreachable server. */
 const APP_CHECK_MS = 8_000;
 const STATE = `${OUTPUT}/tauri-network/`;
+/**
+ * A copy of the app: this spec finds and kills its processes by path (`pgrep -f`), and
+ * tauri.spec.ts, which runs at the same time, does the same with `BUILT`.
+ */
+const BIN = `${STATE}bin/libe-network`;
 const TLS_DIR = `${STATE}tls/`;
 
 /** Paths of the requests that reached the server through `Link`. */
@@ -150,10 +155,12 @@ let admin = '';
 test.beforeAll(() => {
 	test.skip(!process.env.DISPLAY, 'needs an X display — run via `bun run test:tauri` (xvfb-run)');
 	expect(
-		existsSync(BIN),
-		`${BIN} — build it with \`bun run tauri build --debug --no-bundle\``
+		existsSync(BUILT),
+		`${BUILT} — build it with \`bun run tauri build --debug --no-bundle\``
 	).toBe(true);
 	rmSync(STATE, { recursive: true, force: true });
+	mkdirSync(`${STATE}bin`, { recursive: true });
+	copyFileSync(BUILT, BIN);
 	makeCertificate();
 });
 

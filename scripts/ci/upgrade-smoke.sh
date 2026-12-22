@@ -48,7 +48,7 @@ cleanup() {
     dc logs --no-color --tail 200 || true
     echo "::endgroup::"
   fi
-  dc down -v --remove-orphans || true
+  dc down -v --remove-orphans --timeout 1 || true # everything is thrown away: no 10 s grace
   # backup containers run as root
   sudo rm -rf "$work" 2>/dev/null || rm -rf "$work" || true
   exit "$status"

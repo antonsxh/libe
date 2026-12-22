@@ -8,9 +8,11 @@
  *   bun scripts/e2e.ts --project=desktop                      # = bun run test:e2e
  *   bun scripts/e2e.ts --shards=1 e2e/specs/plan.spec.ts      # one shard, one file
  *   bun scripts/e2e.ts --no-build -g "overdue" --project=desktop
+ *   bun scripts/e2e.ts --no-build --shards=2 --part=1/4        # CI: shards 1 and 2 of 8
  *
  * `--shards=N` (or `E2E_SHARDS=N`; default: a quarter of the CPUs this process may use, at most
- * 4, so the machine stays usable — the shards also run at low priority), `--no-build`; every
+ * 4, so the machine stays usable — the shards also run at low priority), `--no-build`,
+ * `--part=i/n` (this machine is one of n, each with `--shards` of its own: checks.yml); every
  * other argument goes to `playwright test`. Exit code 1 when any shard failed. A shard's full
  * log is its folder's `run.log`, its HTML report `report/`.
  */
@@ -23,7 +25,7 @@ import { PG_ADMIN_URL, ROOT } from '../e2e/support/env.ts';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-const passThrough = args.filter((a) => !/^--(shards|no-build)(=|$)/.test(a));
+const passThrough = args.filter((a) => !/^--(shards|no-build|part)(=|$)/.test(a));
 
 /** CPUs this process may use: the cgroup quota (containers) if lower than the core count. */
 export function cpuBudget(cores = availableParallelism(), cpuMax = readCpuMax()): number {
@@ -42,6 +44,21 @@ function readCpuMax(): string | null {
  * shards take half the budget (`--shards` for more), not every CPU of a shared machine.
  */
 export const defaultShards = (cpus: number) => Math.max(1, Math.min(4, Math.floor(cpus / 4)));
+
+/**
+ * The shards this machine runs, and how many there are in all: `perMachine` each on `n`
+ * machines, of which this is the `i`th (`--part=i/n`; without it, the only one).
+ */
+export function shardPlan(perMachine: number, part = '1/1'): { mine: number[]; total: number } {
+	const [i, n] = (part.match(/^(\d+)\/(\d+)$/) ?? []).slice(1).map(Number);
+	if (!Number.isInteger(perMachine) || perMachine < 1)
+		throw new Error('--shards must be a positive integer');
+	if (!i || !n || i > n) throw new Error(`--part must be i/n with 1 <= i <= n, not "${part}"`);
+	return {
+		mine: Array.from({ length: perMachine }, (_, k) => (i - 1) * perMachine + k + 1),
+		total: n * perMachine
+	};
+}
 
 /** At low priority (`nice`, where there is one): other work on the machine goes first. */
 function lowPriority(cmd: string, cmdArgs: string[]): [string, string[]] {
@@ -79,9 +96,10 @@ const exited = (proc: ChildProcess) =>
 
 async function main(): Promise<number> {
 	const shardsArg = flag('shards')?.split('=')[1] ?? process.env.E2E_SHARDS;
-	const shards = shardsArg ? Number(shardsArg) : defaultShards(cpuBudget());
-	if (!Number.isInteger(shards) || shards < 1)
-		throw new Error(`--shards must be a positive integer`);
+	const { mine, total } = shardPlan(
+		shardsArg ? Number(shardsArg) : defaultShards(cpuBudget()),
+		flag('part')?.split('=')[1]
+	);
 
 	const admin = postgres(PG_ADMIN_URL, { max: 1, onnotice: () => {}, connect_timeout: 5 });
 	try {
@@ -116,7 +134,7 @@ async function main(): Promise<number> {
 			await admin.unsafe(`drop database if exists "${datname}"`).catch(() => {});
 	}
 
-	const dbs = Array.from({ length: shards }, (_, i) => `libe_e2e_p${process.pid}s${i + 1}`);
+	const dbs = mine.map((n) => `libe_e2e_p${process.pid}s${n}`);
 	const procs: ChildProcess[] = [];
 	const cleanup = async () => {
 		for (const p of procs) if (p.exitCode === null) p.kill('SIGKILL');
@@ -132,11 +150,11 @@ async function main(): Promise<number> {
 
 	const t0 = Date.now();
 	console.log(
-		`[e2e] ${shards} shard${shards === 1 ? '' : 's'} in parallel: ${passThrough.join(' ') || 'every project'}`
+		`[e2e] shard ${mine.join(' + ')} of ${total}: ${passThrough.join(' ') || 'every project'}`
 	);
 	const results = await Promise.all(
 		dbs.map(async (db, i) => {
-			const n = i + 1;
+			const n = mine[i]!;
 			const out = `${ROOT}e2e/.output/shards/${n}`;
 			rmSync(out, { recursive: true, force: true });
 			mkdirSync(out, { recursive: true });
@@ -149,7 +167,7 @@ async function main(): Promise<number> {
 					'test',
 					'-c',
 					'e2e/playwright.config.ts',
-					`--shard=${n}/${shards}`,
+					`--shard=${n}/${total}`,
 					...passThrough
 				]),
 				{
@@ -183,6 +201,9 @@ async function main(): Promise<number> {
 
 	let failed = false;
 	for (const r of results) {
+		// The CI log keeps every test and its time; locally the log file does.
+		if (process.env.GITHUB_ACTIONS)
+			console.log(`::group::Shard ${r.n}/${total}: every test\n${r.text}\n::endgroup::`);
 		const summary = r.text
 			.split('\n')
 			.filter(

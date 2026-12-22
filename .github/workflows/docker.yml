@@ -45,7 +45,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U libe -d libe"
-          --health-interval 5s --health-timeout 3s --health-retries 20
+          --health-interval 1s --health-timeout 3s --health-retries 60
     env:
       IMAGE: ghcr.io/${{ github.repository }}
       # Keep the run's artifact list to installers/digests (the build summary stays).

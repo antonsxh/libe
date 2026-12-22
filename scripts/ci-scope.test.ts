@@ -43,6 +43,7 @@ describe('ciScope', () => {
 	test('e2e files run their suite', () => {
 		expect(scope('e2e/specs/home.spec.ts')).toEqual(only('e2e'));
 		expect(scope('e2e/playwright.config.ts')).toEqual(only('e2e'));
+		expect(scope('scripts/e2e.ts')).toEqual(only('e2e'));
 		expect(scope('e2e/tauri/tauri.spec.ts')).toEqual(only('tauri'));
 		expect(scope('e2e/support/db.ts')).toEqual(only('e2e', 'tauri'));
 		expect(scope('scripts/seed.ts')).toEqual(only('e2e', 'tauri'));

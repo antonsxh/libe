@@ -51,20 +51,20 @@ jobs:
       - run: bun run test
       - run: bun run build
 
-  # Desktop and iPhone/iPad, split by spec file into shards: the suite runs on one worker (one
-  # database, at most one active timer) and took 5–6½ min in a single job. Each shard is the
-  # same setup as before (own Postgres, server, global setup) running a fifth of the files:
-  # ~5½ min of tests in all + ~45 s of setup per shard. Five keeps a shard under the Docker and
-  # Tauri jobs (~2–2½ min), which then set the run's length; more would only add setup.
+  # Desktop and iPhone/iPad, ~5½ min of tests on one worker (one database, at most one active
+  # timer), split by spec file into eight shards. Each runner has four CPUs, a shard needs about
+  # two: `scripts/e2e.ts` runs two side by side, each with its own database, server and ports, so
+  # the ~45 s of setup per runner are paid four times, not eight. The longest spec file
+  # (home.spec) limits a shard; more of them would gain little.
   e2e:
-    name: E2E desktop + iPhone/iPad (${{ matrix.shard }}/5)
+    name: E2E desktop + iPhone/iPad (${{ matrix.part }}/4)
     if: inputs.e2e
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4]
     services:
       # The suite expects the dev Postgres (`bun run db:dev`): libe/libe on :54330, allowed to
       # create its own `libe_e2e*` databases.
@@ -78,7 +78,7 @@ jobs:
           - 54330:5432
         options: >-
           --health-cmd "pg_isready -U libe -d libe"
-          --health-interval 5s --health-timeout 3s --health-retries 20
+          --health-interval 1s --health-timeout 3s --health-retries 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,15 +111,14 @@ jobs:
 
       - name: Run e2e
         run: >-
-          bunx playwright test -c e2e/playwright.config.ts
+          bun scripts/e2e.ts --no-build --shards=2 --part=${{ matrix.part }}/${{ strategy.job-total }}
           --project=desktop --project=mobile-iphone --project=mobile-ipad
-          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload report and traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-output-${{ matrix.shard }}
+          name: e2e-output-${{ matrix.part }}
           path: e2e/.output/
           # `.output` is a hidden directory: without this nothing was ever uploaded.
           include-hidden-files: true
@@ -144,7 +143,7 @@ jobs:
           - 54330:5432
         options: >-
           --health-cmd "pg_isready -U libe -d libe"
-          --health-interval 5s --health-timeout 3s --health-retries 20
+          --health-interval 1s --health-timeout 3s --health-retries 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
