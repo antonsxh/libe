@@ -1,0 +1,198 @@
+/**
+ * Bugs placed on purpose, one at a time: does the checker notice? Each is a small, plausible
+ * edit of the real code (a forgotten lock, a missing refresh) that a review could miss. The run
+ * fails when one gets through, and when a rule has no bug (and no real finding, `known.ts`) that
+ * breaks it: a rule nothing breaks proves nothing.
+ *
+ * The text in `find` must be in the file exactly once. When the code changes and it isn't any
+ * more, `bun run test` says so: write the bug down again for the new code.
+ */
+export interface Bug {
+	id: string;
+	/** What was "forgotten". */
+	story: string;
+	file: string;
+	find: string;
+	replace: string;
+	world: 'taps' | 'saves' | 'server';
+	/** The rule that must notice. */
+	rule: string;
+	/** Setups to look in (by name). */
+	where: RegExp;
+}
+
+const PENDING = 'src/lib/pending.svelte.ts';
+const OVERLAY = 'src/lib/optimistic.ts';
+const QUEUE = 'src/lib/autosave.ts';
+const TIMER = 'src/lib/server/timer.ts';
+
+export const BUGS: readonly Bug[] = [
+	{
+		id: 'requests-overtake',
+		story: 'Requests no longer wait for the one before.',
+		file: PENDING,
+		find: 'const { ready, done } = pending.turn();\n\t\tawait ready;',
+		replace: 'const { done } = pending.turn();',
+		world: 'taps',
+		rule: 'taps.intent',
+		where: /check a, then uncheck a \+ request 0/
+	},
+	{
+		id: 'confirmed-is-shown',
+		story: 'A confirmed change leaves the overlay at once, before data with it is on screen.',
+		file: OVERLAY,
+		find: '.filter((e) => e.seq === null || dataSeq === undefined || e.seq > dataSeq)',
+		replace: '.filter((e) => e.seq === null)',
+		world: 'taps',
+		rule: 'taps.instant',
+		where: /check a, then delete b/
+	},
+	{
+		id: 'old-data-settles',
+		story: 'Any fresh data drops every confirmed change, also data read before it.',
+		file: OVERLAY,
+		find: 'return entries.filter((e) => e.seq === null || e.seq > dataSeq);',
+		replace: 'return entries.filter((e) => e.seq === null);',
+		world: 'taps',
+		rule: 'taps.instant',
+		where: /check a, then add x at the top \+ a refresh/
+	},
+	{
+		id: 'never-settles',
+		story: 'Off by one: data with the same stamp does not count as containing the change.',
+		file: OVERLAY,
+		find: 'return entries.filter((e) => e.seq === null || e.seq > dataSeq);',
+		replace: 'return entries.filter((e) => e.seq === null || e.seq >= dataSeq);',
+		world: 'taps',
+		rule: 'taps.clean',
+		where: /check a, then delete b/
+	},
+	{
+		id: 'left-in-old-list',
+		story: 'A moved task stays in the list it left.',
+		file: OVERLAY,
+		find: 'if (at >= 0 && !fits) return { ...list, tasks: list.tasks.filter((t) => t.id !== task.id) };',
+		replace: 'if (at >= 0 && !fits) return list;',
+		world: 'taps',
+		rule: 'taps.once',
+		where: /move b to backlog, then check a/
+	},
+	{
+		id: 'added-at-the-wrong-end',
+		story: 'A task added at the top shows at the bottom until the data arrives.',
+		file: OVERLAY,
+		find: "if (placement === 'top') next.unshift(task);",
+		replace: "if (placement === 'top') next.push(task);",
+		world: 'taps',
+		rule: 'taps.place',
+		where: /check a, then add x at the top/
+	},
+	{
+		id: 'lost-answer-not-reloaded',
+		story: 'After a lost answer the change is undone on the page, though the server has it.',
+		file: PENDING,
+		find: 'if (!pending.busy) await refreshAll().catch(() => {});',
+		replace: '',
+		world: 'taps',
+		rule: 'taps.converge',
+		where: /^check a \+ a refresh \+ answer 0 may get lost/
+	},
+	{
+		id: 'undone-silently',
+		story: 'A refused change disappears without a word.',
+		file: PENDING,
+		find: '\t\t\tpending.say(opts.notice);\n\t\t\tif (!pending.busy)',
+		replace: '\t\t\tif (!pending.busy)',
+		world: 'taps',
+		rule: 'taps.told',
+		where: /request 0 may be refused/
+	},
+	{
+		id: 'saves-overlap',
+		story: 'A change during a save is sent at once instead of after it.',
+		file: QUEUE,
+		find: 'if (this.#inFlight) {\n\t\t\tthis.#again = true;\n\t\t\treturn false;\n\t\t}',
+		replace: '',
+		world: 'saves',
+		rule: 'saves.one',
+		where: /./
+	},
+	{
+		id: 'second-change-forgotten',
+		story: 'A change during a save is neither sent nor remembered.',
+		file: QUEUE,
+		find: '\t\t\tthis.#again = true;\n',
+		replace: '',
+		world: 'saves',
+		rule: 'saves.last',
+		where: /hands off/
+	},
+	{
+		id: 'session-not-locked',
+		story: 'The active session is read without a lock: a pause brings a stopped timer back.',
+		file: TIMER,
+		find: ".where(ne(sessions.state, 'completed'))\n\t\t.for('update');",
+		replace: ".where(ne(sessions.state, 'completed'));",
+		world: 'server',
+		rule: 'server.serial',
+		where: /a focus timer on a: pause ∥ stop/
+	},
+	{
+		id: 'logged-twice',
+		story: 'Two taps on "Log as planned" are not told apart any more.',
+		file: 'src/lib/server/sessions.ts',
+		find: ".where(eq(tasks.id, input.taskId)).for('update');",
+		replace: '.where(eq(tasks.id, input.taskId));',
+		world: 'server',
+		rule: 'server.serial',
+		where: /log b as planned ∥ log b as planned/
+	},
+	{
+		id: 'two-pages-one-day',
+		story: 'Two pages create the same occurrence and the second one fails.',
+		file: 'src/lib/server/recurrence.ts',
+		find: 'await db.insert(tasks).values(rows).onConflictDoNothing();',
+		replace: 'await db.insert(tasks).values(rows);',
+		world: 'server',
+		rule: 'server.works',
+		where: /open Plan ∥ open Plan/
+	},
+	{
+		id: 'second-start-crashes',
+		story: 'Two starts at once: the second is a server error, not "a timer is running".',
+		file: TIMER,
+		find: '/one_active_idx/.test(',
+		replace: '/one_active_index/.test(',
+		world: 'server',
+		rule: 'server.works',
+		where: /no timer: start b ∥ start b/
+	},
+	{
+		id: 'round-not-closed',
+		story: 'When a round is over the run moves on, but its session keeps running.',
+		file: TIMER,
+		find: 'if (result.completedCurrentAt !== null && rows.session) {',
+		replace: 'if (result.completedCurrentAt === null && rows.session) {',
+		world: 'server',
+		rule: 'server.pomodoro',
+		where: /round is over: read the timer ∥ read the timer/
+	},
+	{
+		id: 'check-not-told',
+		story: 'Checking a task stops its timer, but no page hears of it.',
+		file: TIMER,
+		find: 'if (changed || stoppedMin !== null) await broadcastTimer();',
+		replace: 'if (changed) await broadcastTimer();',
+		world: 'server',
+		rule: 'server.told',
+		where: /a focus timer on a: check a ∥ check a/
+	}
+];
+
+/** `source` with the bug in it. */
+export function patched(bug: Bug, source: string): string {
+	const times = source.split(bug.find).length - 1;
+	if (times !== 1)
+		throw new Error(`bug "${bug.id}": its \`find\` text is ${times}× in ${bug.file}, not once`);
+	return source.replace(bug.find, () => bug.replace);
+}

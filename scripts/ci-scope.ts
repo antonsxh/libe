@@ -1,6 +1,6 @@
 /**
  * Which of CI's slow jobs a run needs, from the files it changes (`ci.yml`, job `changes`).
- * Typecheck, lint, unit tests and the build (`verify`) always run.
+ * Typecheck, lint, unit tests, the build (`verify`) and the order checks (`orders`) always run.
  *
  * Every changed file is matched against RULES (first match wins) and adds the jobs it can
  * affect. A file no rule knows runs everything — a new kind of file costs CI time, never a
@@ -89,7 +89,7 @@ export const RULES: readonly Rule[] = [
 	// .github/dependabot.yml, which only GitHub itself reads.
 	{
 		match: (p) =>
-			under('docs', 'assets', '.github', '.vscode')(p) ||
+			under('docs', 'assets', '.github', '.vscode', 'scripts/orders')(p) ||
 			exact(
 				'scripts/release.ts',
 				'scripts/conventions.ts',

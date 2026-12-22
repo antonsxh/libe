@@ -67,6 +67,7 @@ bun run lint       # prettier (bun run format fixes it)
 bun run test       # unit tests
 bun run build      # production build
 bun run test:e2e   # Playwright e2e, desktop (builds; needs `bun run db:dev` running)
+bun run test:orders # the rules in every order (needs `bun run db:dev` running)
 ```
 
 `test:e2e` builds once and runs its shards side by side at low priority, each with its own
@@ -83,6 +84,11 @@ Tests:
 - New behaviour gets an **e2e test** in `e2e/specs/`. The suite is meant to stay small and
   trustworthy: assert behaviour after a server round-trip and create your own data with `uid()`.
 - A bug fix should come with a test that fails without the fix.
+- Code that depends on **what happens first** (a transaction, the optimistic overlay, autosave)
+  is covered by `scripts/orders/`: rules written as formulas (`bun run test:orders --rules`), a
+  checker that runs the real code through every order of a few events, and bugs placed on
+  purpose (`bugs.ts`) that it has to notice. New behaviour there: add a setup or a rule, and a
+  bug that breaks the rule. Real findings that aren't fixed yet are listed in `known.ts`.
 
 ## Pull requests
 
