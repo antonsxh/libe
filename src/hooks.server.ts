@@ -18,6 +18,7 @@ import { handleShutdown } from '#lib/server/shutdown.ts';
 import { i18n, negotiateLocale, resolveLocale } from '#lib/i18n/index.ts';
 import { classifyCaught, loggablePath, newErrorId } from '#lib/log-core.ts';
 import { log } from '#lib/server/log.ts';
+import { compressResponse } from '#lib/server/compress.ts';
 import { THEME_COOKIE, parseTheme, themeMetaHtml } from '#lib/theme.ts';
 import { preloadAsset } from '#lib/preload.ts';
 
@@ -73,6 +74,8 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
  * Appearance (R3): the `libe_theme` cookie (dark | light | auto, missing/invalid = dark) is read
  * for **every** document — public pages too — and written into `app.html` by `transformPageChunk`
  * (`data-theme` + the `theme-color`/`color-scheme` metas), so the first paint is right.
+ *
+ * Pages and data leave the server compressed (`server/compress.ts`).
  */
 export const handle: Handle = async ({ event, resolve }) => {
 	const { url, cookies, request } = event;
@@ -125,7 +128,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const lang = event.locals.locale;
 	const theme = parseTheme(event.cookies.get(THEME_COOKIE));
-	return resolve(event, {
+	const response = await resolve(event, {
 		preload: preloadAsset,
 		transformPageChunk: ({ html }) =>
 			html
@@ -133,4 +136,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 				.replace('%libe.theme%', theme)
 				.replace('%lang%', lang)
 	});
+	return event.isSubRequest ? response : compressResponse(request, response);
 };
