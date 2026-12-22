@@ -241,4 +241,56 @@ SUMMARY:Physics`);
 		const text = cal('UID:1\nDTSTART:20261129T220000Z\nDTEND:20261130T020000Z\nRRULE:FREQ=WEEKLY');
 		expect(berlin(expand(text, '2026-11-30', '2026-12-05'))).toEqual(['2026-11-29 23:00']);
 	});
+
+	test('events far outside the range cost no time zone conversion', () => {
+		const old = Array.from(
+			{ length: 2000 },
+			(_, i) =>
+				`UID:${i}\nDTSTART;TZID=America/Santiago:20240${1 + (i % 9)}10T0915${10 + (i % 50)}\nDURATION:PT1H`
+		);
+		const { events } = parseIcs(
+			cal(...old, 'UID:now\nDTSTART;TZID=America/Santiago:20261130T091500\nDURATION:PT1H')
+		);
+		const Real = Intl.DateTimeFormat;
+		const realParts = Real.prototype.formatToParts;
+		let constructed = 0;
+		let conversions = 0;
+		class Counting extends Real {
+			constructor(...args: ConstructorParameters<typeof Real>) {
+				super(...args);
+				constructed += 1;
+			}
+		}
+		const intl = Intl as unknown as { DateTimeFormat: typeof Real };
+		intl.DateTimeFormat = Counting as unknown as typeof Real;
+		Real.prototype.formatToParts = function (...args) {
+			conversions += 1;
+			return realParts.apply(this, args);
+		};
+		try {
+			const day = expandEvents(events, '2026-11-30', '2026-11-30', TZ);
+			expect(day.map((o) => o.uid)).toEqual(['now']);
+		} finally {
+			intl.DateTimeFormat = Real;
+			Real.prototype.formatToParts = realParts;
+		}
+		// One formatter per zone at most, and a handful of conversions for the one event shown.
+		expect(constructed).toBeLessThanOrEqual(2);
+		expect(conversions).toBeLessThan(20);
+	});
+
+	test('one-off events that reach the range only through their length or zone are kept', () => {
+		const text = cal(
+			'UID:long\nDTSTART:20261110T080000Z\nDURATION:P25D',
+			'UID:days\nDTSTART;VALUE=DATE:20261101\nDTEND;VALUE=DATE:20261201',
+			// 30 November, 22:30 on the date line's far side is 1 December, 11:30 in Berlin.
+			'UID:zone\nDTSTART;TZID=Etc/GMT+12:20261130T223000\nDURATION:PT1H',
+			// Two days apart on paper: 2 December, 00:30 here is 1 December, 11:30 in Berlin.
+			'UID:early\nDTSTART;TZID=Pacific/Kiritimati:20261202T003000\nDURATION:PT1H',
+			'UID:past\nDTSTART:20261130T080000Z\nDURATION:PT1H'
+		);
+		const uids = (day: string) => expand(text, day, day).map((o) => o.uid);
+		expect(uids('2026-12-01').sort()).toEqual(['early', 'long', 'zone']);
+		expect(uids('2026-11-30').sort()).toEqual(['days', 'long', 'past']);
+	});
 });
