@@ -47,7 +47,25 @@ export const FAKE_ICS_ORIGIN = `http://127.0.0.1:${FAKE_ICS_PORT}`;
  */
 export const FAKE_WEBHOOK_PORT = Number(process.env.E2E_FAKE_WEBHOOK_PORT ?? 3131);
 export const FAKE_WEBHOOK_ORIGIN = `http://127.0.0.1:${FAKE_WEBHOOK_PORT}`;
-export const TIME_ZONE = 'Europe/Berlin';
+
+/**
+ * The time zone of the servers, the browsers and the seed. Berlin, except around its midnight:
+ * tests shift timers back by up to an hour and expect the time to count for today, so a run
+ * between 22:00 and 02:00 lives in Tokyo, where it is morning.
+ */
+export function testTimeZone(now: Date): string {
+	const hour = Number(
+		new Intl.DateTimeFormat('en-GB', {
+			hour: '2-digit',
+			hourCycle: 'h23',
+			timeZone: 'Europe/Berlin'
+		}).format(now)
+	);
+	return hour >= 22 || hour < 2 ? 'Asia/Tokyo' : 'Europe/Berlin';
+}
+/** Decided once per run: the workers inherit it from the process that read the config. */
+export const TIME_ZONE = (process.env.E2E_TIME_ZONE ??= testTimeZone(new Date()));
+
 export const COOKIE = 'libe_device';
 
 /** Where global setup stores the paired device (storageState + raw token). */

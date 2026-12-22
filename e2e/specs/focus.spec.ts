@@ -3,6 +3,7 @@
  * live propagation over SSE, overtime, pomodoro rollover (DB time shifts instead of waiting),
  * pomodoro settings, "Log time…".
  */
+import { TIME_ZONE } from '../support/env.ts';
 import type { Page } from '@playwright/test';
 import { test, expect, gotoLive, actionDone, discardTimer, timerCmd } from '../support/fixtures.ts';
 import { addDays, createQuest, createTask, today, uid, wallTime, type Sql } from '../support/db.ts';
@@ -497,7 +498,7 @@ test('"Log time…" validates on the server, logs a manual session and deletes i
 	await sql`update sessions set started_at = now() - interval '40 minutes' where state = 'running'`;
 	const [{ started_at }] = await active(sql);
 	const [{ d }] =
-		await sql`select to_char(${started_at}::timestamptz at time zone 'Europe/Berlin', 'YYYY-MM-DD') as d`;
+		await sql`select to_char(${started_at}::timestamptz at time zone ${TIME_ZONE}, 'YYYY-MM-DD') as d`;
 	await dialog.getByLabel('Date').fill(d);
 	await dialog
 		.getByLabel('Start', { exact: true })
@@ -518,7 +519,7 @@ test('"Log time…" validates on the server, logs a manual session and deletes i
 	await expect(sessions.locator('li')).toHaveText([/10:00 – 10:45\s*45 min\s*Manual/]);
 	const [logged] = await sql`
 		select id, source, duration_min,
-			to_char(started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as start,
+			to_char(started_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD HH24:MI') as start,
 			extract(epoch from ended_at - started_at)::int as secs
 		from sessions where task_id = ${task.id}`;
 	expect(logged).toMatchObject({

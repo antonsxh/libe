@@ -3,6 +3,7 @@
  * midnight split, pauses not cut out), day/week totals, edit/delete/log through the dialog,
  * the live entry, the now line, the plan overlay.
  */
+import { TIME_ZONE } from '../support/env.ts';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, gotoLive, discardTimer, reloadLive, timerCmd } from '../support/fixtures.ts';
 import {
@@ -184,7 +185,7 @@ test('click an empty slot to log time there (rounded down to 15 min, 30 min long
 	await expect(dialog).toBeHidden();
 
 	const [row] = await sql`
-		select id, source, to_char(started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as start,
+		select id, source, to_char(started_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD HH24:MI') as start,
 			extract(epoch from ended_at - started_at)::int as secs
 		from sessions where task_id = ${task.id}`;
 	expect(row).toMatchObject({ source: 'manual', start: `${thu} 13:15`, secs: 1800 });
@@ -218,7 +219,7 @@ test('an empty week shows one sentence and "Log time", which logs a session and 
 	await expect(dialog).toBeHidden();
 
 	const [row] = await sql`
-		select id, to_char(started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as start,
+		select id, to_char(started_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD HH24:MI') as start,
 			extract(epoch from ended_at - started_at)::int as secs
 		from sessions where task_id = ${task.id}`;
 	expect(row).toMatchObject({ start: `${monday} 09:00`, secs: 1800 });

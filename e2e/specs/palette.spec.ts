@@ -13,7 +13,7 @@ import {
 	expectNoHorizontalScroll
 } from '../support/fixtures.ts';
 import { addDays, createQuest, createTask, mondayOf, today, uid } from '../support/db.ts';
-import { BASE } from '../support/env.ts';
+import { BASE, TIME_ZONE } from '../support/env.ts';
 
 const trigger = (page: Page) => page.getByRole('button', { name: 'Search or jump…' });
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Command palette' });
@@ -232,7 +232,7 @@ test('without a timer, "Log time…" asks for the task and logs it @mobile', asy
 	const task = await createTask(sql, { title: `Palette log ${uid()}`, day });
 	const logged = () => sql`
 		select source, duration_min,
-			to_char(started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as at
+			to_char(started_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD HH24:MI') as at
 		from sessions where task_id = ${task.id}`;
 	await gotoLive(page, '/quests');
 

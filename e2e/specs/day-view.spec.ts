@@ -3,6 +3,7 @@
  * days (across week boundaries), Plan's backlog sheet and Calendar's one-day grid. iPad and
  * desktop keep the week board / grid → skipped there.
  */
+import { TIME_ZONE } from '../support/env.ts';
 import type { Page } from '@playwright/test';
 import { test, expect, gotoLive, reloadLive, actionDone } from '../support/fixtures.ts';
 import {
@@ -246,7 +247,7 @@ test('Calendar: the day view shows one day; tapping an empty slot logs a session
 	await expect(dialog).toBeHidden();
 
 	const [row] = await sql`
-		select id, to_char(started_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as start
+		select id, to_char(started_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD HH24:MI') as start
 		from sessions where task_id = ${task.id}`;
 	expect(row.start).toBe(`${thu} 13:15`);
 	await reloadLive(page);

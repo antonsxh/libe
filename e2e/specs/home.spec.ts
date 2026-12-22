@@ -4,6 +4,7 @@
  * actions, the Backlog sheet, hideDone + quest filter, time blocks (compact timeline and the
  * phone's daily-plan sheet), logged time. O1: Home without open quests (no "Pick a quest.").
  */
+import { TIME_ZONE } from '../support/env.ts';
 import type { Locator, Page } from '@playwright/test';
 import {
 	test,
@@ -535,11 +536,11 @@ test('logged time shows on the card and in the header totals', async ({ page, sq
 	const monday = mondayOf(day);
 	const [{ todayMin, weekMin }] = await sql`
 		select
-			coalesce(sum(${loggedMinutes(sql)}) filter (where (s.started_at at time zone 'Europe/Berlin')::date = ${day}::date), 0)::float8 as "todayMin",
+			coalesce(sum(${loggedMinutes(sql)}) filter (where (s.started_at at time zone ${TIME_ZONE})::date = ${day}::date), 0)::float8 as "todayMin",
 			coalesce(sum(${loggedMinutes(sql)}), 0)::float8 as "weekMin"
 		from sessions s
 		where s.state = 'completed'
-			and (s.started_at at time zone 'Europe/Berlin')::date between ${monday}::date and ${addDays(monday, 6)}::date`;
+			and (s.started_at at time zone ${TIME_ZONE})::date between ${monday}::date and ${addDays(monday, 6)}::date`;
 	const hours = (min: number) => `${Math.round((Math.round(min) / 60) * 10) / 10}h`;
 
 	await gotoLive(page, '/');
@@ -789,8 +790,8 @@ test('phone: the daily plan is a row with a summary; its sheet shows the day and
 	// is planned today or the day's last half hour has begun.
 	const [{ others, nowMin }] = await sql`
 		select (select count(*)::int from blocks where day = ${day} and task_id <> ${task.id}) as others,
-			extract(hour from now() at time zone 'Europe/Berlin')::int * 60
-				+ extract(minute from now() at time zone 'Europe/Berlin')::int as "nowMin"`;
+			extract(hour from now() at time zone ${TIME_ZONE})::int * 60
+				+ extract(minute from now() at time zone ${TIME_ZONE})::int as "nowMin"`;
 	if (others === 0 && nowMin < 1410) await expect(row).toContainText(task.title);
 	await row.click();
 	const sheet = page.getByRole('dialog', { name: 'Daily plan' });
