@@ -32,48 +32,31 @@
       forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
       # The files the client build reads (nix/source.nix).
-      src = import ./nix/source.nix { inherit lib; };
+      source = import ./nix/source.nix { inherit lib; };
 
       # Release commits (`channel/*`, written by release.yml) carry `nix/release.json` and the
       # release version in their version files. Any other commit reports the committed version
-      # (the last stable release) plus the first 7 characters of the source's store hash, e.g.
-      # `0.2.0+src.1a2b3c4`. Not the git revision: then every commit would be a new derivation,
-      # and the cache (CI pushes main's builds) could never serve a commit that leaves
-      # `src-tauri/` alone.
-      #
-      # One exception: the version bump a stable release commits to main also writes
-      # `nix/stable-source.json` (the released version and the store hash of the source its Nix
-      # commit built). While the source is exactly that one, main builds the release's
-      # derivation (plain version, no `+src`) and substitutes it from the cache instead of
-      # compiling the same code again under another name. Any change to the source ends it.
-      committed = (lib.importJSON ./src-tauri/tauri.conf.json).version;
+      # (the last stable release) plus 7 characters that name the client source, e.g.
+      # `0.2.0+src.1a2b3c4`. Either way the version is only in the wrapper: the compiled app is
+      # the same derivation, and comes from the cache, as long as `src-tauri/` doesn't change.
       release =
         if builtins.pathExists ./nix/release.json then lib.importJSON ./nix/release.json else null;
-      stable =
-        if builtins.pathExists ./nix/stable-source.json then
-          lib.importJSON ./nix/stable-source.json
-        else
-          null;
-      sourceName = builtins.unsafeDiscardStringContext (baseNameOf "${src}");
-      sourceId = builtins.substring 0 32 sourceName;
-      sourceHash = builtins.substring 0 7 sourceName;
-      isStableSource = stable != null && stable.source == sourceId && stable.version == committed;
       version =
-        if release != null then
-          if release.version == committed then
-            release.version
-          else
-            throw "nix/release.json names ${release.version}, but tauri.conf.json has ${committed}"
-        else if isStableSource then
-          committed
+        if release == null then
+          "${source.version}+src.${source.id}"
+        else if release.version == source.version then
+          release.version
         else
-          "${committed}+src.${sourceHash}";
+          throw "nix/release.json names ${release.version}, but tauri.conf.json has ${source.version}";
     in
     {
       packages = forAllSystems (
         pkgs:
         let
-          desktop = pkgs.callPackage ./nix/libe-desktop.nix { inherit src version; };
+          desktop = pkgs.callPackage ./nix/libe-desktop.nix {
+            unwrapped = pkgs.callPackage ./nix/libe-desktop-unwrapped.nix { inherit source; };
+            inherit version;
+          };
         in
         {
           inherit desktop;

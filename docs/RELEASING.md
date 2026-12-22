@@ -10,7 +10,7 @@ candidates, stable promotes a nightly that people already ran, previews test the
 | ------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `.github/workflows/ci.yml`      | pull requests, pushes to `main`                         | `checks.yml` + `docker.yml` (build and smoke test, no push)                                                                                                  |
 | `.github/workflows/release.yml` | green CI on `main`, schedule, manual dispatch, `v*` tag | plan → checks + desktop + docker + Nix build in parallel → tag image → GitHub release → website image, (stable) version bump on `main`; Cachix → `channel/*` |
-| `.github/workflows/checks.yml`  | called by both                                          | typecheck, lint, unit tests, build · e2e desktop + iPhone/iPad (3 shards) · Tauri clippy + e2e (Xvfb) + `cargo test` · Nix flake check + build               |
+| `.github/workflows/checks.yml`  | called by both                                          | typecheck, lint, unit tests, build · e2e desktop + iPhone/iPad (8 shards) · Tauri clippy + e2e (Xvfb) + `cargo test` · Nix flake check + build               |
 | `.github/workflows/docker.yml`  | called by both                                          | native amd64 + arm64 image builds, smoke test against Postgres 17, optional push by digest                                                                   |
 | `.github/workflows/desktop.yml` | called by `release.yml`                                 | Tauri installers: Linux x64/arm64 (`.deb`, `.AppImage`), macOS arm64/x64 (`.dmg`), Windows x64 (NSIS)                                                        |
 | `scripts/release.ts`            | used by the workflows                                   | `plan` (channel, commit, version, tags), `set-version <v>`, `updater-manifest <dir>`, `nix-commit`, `nix-publish`; tests in `scripts/release.test.ts`        |
@@ -153,16 +153,19 @@ apps that already installed it only move on with the next, newer release.
 (`nixos-26.11`, …) once it is out.
 
 - **CI** (`checks.yml`, job "Nix flake"): `nix flake check` (evaluates every output, builds the
-  package) and an inspection of the result, on x86_64 only. Unreleased builds are versioned
-  `+src.<hash of the client source>`, so commits that leave `src-tauri/` alone share main's
-  derivation and substitute it from `libe.cachix.org` instead of compiling. Only pushes to
+  package) and an inspection of the result, on x86_64 only. The package has two parts: the
+  compiled app (`nix/libe-desktop-unwrapped.nix`), built as version 0.0.0, and a small wrapper
+  (`nix/libe-desktop.nix`) that tells it its version in `LIBE_VERSION`. Commits and releases
+  that leave `src-tauri/` alone therefore share one compiled app and substitute it from
+  `libe.cachix.org`; CI checks that a new version doesn't change it. Unreleased builds report
+  `+src.<hash of the client source>`. Only pushes to
   `main` push the package there (`ci.yml` passes `CACHIX_AUTH_TOKEN`, the push step checks the
   event); PRs, forks and release checks never get the token. Like every check it gates the
   nightlies (`checksDecision`).
 - **Releases** (`release.yml`, nightly and plain stable only — `nixTrack`): right after `plan`,
   in parallel with the checks and the desktop and image builds, `nix` recreates the release's **Nix commit** on top of the released
   commit (`release.ts nix-commit`: `set-version` + `nix/release.json`, author/dates from the
-  released commit, so every job gets the same SHA), builds it natively on `ubuntu-24.04` and
+  released commit, so every job gets the same SHA), builds it (compiling only when the client changed) natively on `ubuntu-24.04` and
   `ubuntu-24.04-arm` and pushes the result's closure with `cachix push libe` (paths that are on
   `cache.nixos.org` are skipped by Cachix). Once the GitHub release is published and both
   builds are cached, `nix-channel` recreates the commit, checks
