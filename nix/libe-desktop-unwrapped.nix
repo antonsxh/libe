@@ -11,6 +11,7 @@
 # updater off: the store is read-only, so this build updates with the flake input instead.
 {
   lib,
+  stdenv,
   rust,
   makeRustPlatform,
   cargo-tauri,
@@ -69,11 +70,32 @@ rustPlatform.buildRustPackage {
     dbus
   ];
 
-  env.LIBE_DISTRIBUTION = "nix";
+  env = {
+    LIBE_DISTRIBUTION = "nix";
+  }
+  # Upstream's rustc links with its own LLD on x86_64, past the nixpkgs linker wrapper that
+  # writes the RPATH: the app then stops at "libgdk-3.so.0: cannot open shared object file".
+  // lib.optionalAttrs stdenv.hostPlatform.isx86_64 {
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-Clinker-features=-lld";
+  };
 
   # The unit tests run in CI (`cargo test`, checks.yml). Here they would rebuild every
   # dependency: the release profile uses `panic = "abort"`, test builds need unwinding.
   doCheck = false;
+
+  # The sandbox has no system libraries, so this fails on a binary that can't load on NixOS.
+  # Releases build this too, so such a build never reaches the binary cache.
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    binary=$out/bin/libe
+    if [ -e $out/bin/.libe-wrapped ]; then binary=$out/bin/.libe-wrapped; fi
+    libraries=$(${lib.getBin stdenv.cc.libc}/bin/ldd $binary)
+    if grep "not found" <<< "$libraries"; then
+      exit 1
+    fi
+    runHook postInstallCheck
+  '';
 
   meta = {
     description = "Desktop app for a self-hosted libe server, without its version";
