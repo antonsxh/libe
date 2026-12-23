@@ -1,6 +1,6 @@
 [package]
 name = "libe"
-version = "0.3.3"
+version = "0.3.4-nightly.20261225.243"
 description = "libe desktop app — a thin client for a self-hosted libe server"
 edition = "2021"
 rust-version = "1.80"
