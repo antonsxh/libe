@@ -180,13 +180,10 @@ test('a slow feed holds nothing up: the stored copy shows, new events reach the 
 }) => {
 	const day = await today(sql);
 	const id = uid();
+	// All day: Home's timeline drops a timed event an hour after it ends, so one would be missing
+	// there in the evening.
 	const event = (title: string) =>
-		ics(null, [
-			`UID:slow-${id}`,
-			`DTSTART;TZID=${TIME_ZONE}:${icsDay(day)}T140000`,
-			`DTEND;TZID=${TIME_ZONE}:${icsDay(day)}T150000`,
-			`SUMMARY:${title}`
-		]);
+		ics(null, [`UID:slow-${id}`, `DTSTART;VALUE=DATE:${icsDay(day)}`, `SUMMARY:${title}`]);
 	const titles = [`Stored ${id}`, `Moved ${id}`, `Moved again ${id}`];
 	const url = host.feed(event(titles[0]));
 	await sql`insert into calendar_feeds (name, url, color) values (${`Feed ${id}`}, ${url}, 'teal')`;
