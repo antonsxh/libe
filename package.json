@@ -37,7 +37,7 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/geist": "5.3.1",
-		"@lucide/svelte": "^1.92.0",
+		"@lucide/svelte": "^1.94.0",
 		"drizzle-orm": "^0.45.4",
 		"postgres": "^4.3.0",
 		"qrcode-generator": "^2.0.4"
@@ -48,7 +48,7 @@
 		"@sveltejs/kit": "^3.5.3",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@tauri-apps/cli": "^2.13.1",
-		"@types/bun": "^1.4.5",
+		"@types/bun": "^1.5.0",
 		"@types/node": "^26",
 		"@types/selenium-webdriver": "^4.35.7",
 		"drizzle-kit": "^0.31.11",
@@ -57,9 +57,9 @@
 		"prettier-plugin-astro": "^1.1.2",
 		"prettier-plugin-svelte": "^4.1.1",
 		"selenium-webdriver": "4.53.0",
-		"svelte": "^5.61.1",
+		"svelte": "^5.63.0",
 		"svelte-check": "^4.8.1",
 		"typescript": "^6.0.3",
-		"vite": "^8.4.3"
+		"vite": "^8.4.4"
 	}
 }
